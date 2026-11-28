@@ -16,16 +16,130 @@ if "apps" in os.listdir():
     try: os.rmdir("apps")
     except: pass
 
-def show_logo():
-    readonly = "#" if storage.getmount("/").readonly else ""
-    pprint(readonly + "MatrixBOX(", line=0, color="yellow", hr="¨", _refresh=False, overlay=True)
-    #pprint("", line=0, color="brightwhite", overlay=True)
-    pprint(readonly + "Matrix", line=0, color="brightwhite", overlay=True)
+# Logo: rows 1-2 of the panel (y 1..12), left-aligned on every screen.
+# "Matrix" (font_small, bright white) and "BOX" (font_large, yellow; red while
+# the filesystem is read-only). Words are placed by their ink, so the blank
+# rows in the glyph cells don't push the logo out of its band.
+_LOGO_BAND_TOP = 1
+_LOGO_BAND_H = 12
+_LOGO_DROP = (-9, -5, -2, 0, 1, 0)  # BOX letter y-offsets while falling; the 1 px overshoot settles
+_LOGO_STAGGER = 4                   # frames between one BOX letter starting its drop and the next
+_LOGO_SLIDE = 8                     # frames for "Matrix" to slide in from the left
+_LOGO_FRAME_S = 0.05
+_LOGO_MATRIX_COLOR = 2              # brightwhite
+_LOGO_BOX_COLOR = 11                # orange (palette index, matches the website)
+_LOGO_RO_COLOR = 4                  # red
+_LOGO_UP = 1                       # pixels the logo sits above the centre of its band (leaves the row below clearer)
 
+def _logo_ink(font, text):
+    """(top, bottom) pixel rows that have ink in text, relative to the glyph origin."""
+    top, bottom = font["fontheight"], -1
+    for ch in text:
+        if ch not in font:
+            continue
+        g = font[ch]
+        for h in range(font["fontheight"]):
+            bits = g[h + 1]
+            if isinstance(bits, int) and bits:
+                if h < top: top = h
+                if h > bottom: bottom = h
+    return top, bottom
 
+def _logo_layout():
+    """Origins for 'Matrix' and 'BOX': both left-aligned at x=0 (BOX after Matrix),
+    their ink bottom-aligned, and the pair centred vertically in the band."""
+    fs, fl = load_screen.font_small, load_screen.font_large
+    gap = 2
+    mat_w = load_screen.strlen("Matrix", fs)
+    mat_top, mat_bot = _logo_ink(fs, "Matrix")
+    box_top, box_bot = _logo_ink(fl, "BOX")
+    ink_h = box_bot - box_top + 1
+    box_y = _LOGO_BAND_TOP + (_LOGO_BAND_H - ink_h) // 2 - box_top - _LOGO_UP
+    mat_y = box_y + box_bot - mat_bot
+    return (0, mat_y), (mat_w + gap, box_y)
 
+def _logo_box_color():
+    try:
+        return _LOGO_RO_COLOR if storage.getmount("/").readonly else _LOGO_BOX_COLOR
+    except Exception:
+        return _LOGO_BOX_COLOR
 
-show_logo()
+def _logo_glyph(ch, x, y, font, color):
+    # Same bit convention as load_screen.pprint(); returns the glyph advance.
+    win = load_screen.window
+    if ch not in font:
+        return 3
+    g = font[ch]
+    gw = g[0]
+    for w in range(gw):
+        px = x + w
+        if not 0 <= px < win.width:
+            continue
+        for h in range(font["fontheight"]):
+            py = y + h
+            bits = g[h + 1]
+            if isinstance(bits, int) and 0 <= py < win.height and (bits >> (gw - w)) & 1:
+                win[px, py] = color
+    return gw
+
+def _logo_text(text, x, y, font, color):
+    for ch in text:
+        x += _logo_glyph(ch, x, y, font, color)
+
+def _logo_clear():
+    # Starts at row 0: the drop frames draw letters up into row 0, and nothing else would clear it.
+    win = load_screen.window
+    for y in range(0, _LOGO_BAND_TOP + _LOGO_BAND_H):
+        for x in range(win.width):
+            win[x, y] = 0
+
+def logo_static():
+    """The logo as it sits on rows 1-2 once the intro is over."""
+    _logo_clear()
+    (mx, my), (bx, by) = _logo_layout()
+    _logo_text("Matrix", mx, my, load_screen.font_small, _LOGO_MATRIX_COLOR)
+    _logo_text("BOX", bx, by, load_screen.font_large, _logo_box_color())
+
+show_logo = logo_static  # web_interface redraws the logo through this name
+
+def logo_intro():
+    """Startup intro: 'Matrix' slides in from the left first, then the letters of
+    BOX drop into place one after another. A button press skips to the final logo."""
+    load_screen.window.fill(0)  # also clears the boot text
+    fs, fl = load_screen.font_small, load_screen.font_large
+    (mx, my), (bx, by) = _logo_layout()
+    color = _logo_box_color()
+    mat_w = load_screen.strlen("Matrix", fs)
+    letters = []
+    x = bx
+    for ch in "BOX":
+        letters.append((ch, x))
+        x += fl[ch][0]
+    drop_start = _LOGO_SLIDE  # BOX starts dropping once "Matrix" has landed
+    total = drop_start + (len(letters) - 1) * _LOGO_STAGGER + len(_LOGO_DROP)
+    for f in range(total):
+        _logo_clear()
+        if f < _LOGO_SLIDE:
+            k = f + 1
+            sx = mx + (-mat_w - mx) * (_LOGO_SLIDE - k) // _LOGO_SLIDE
+        else:
+            sx = mx
+        _logo_text("Matrix", sx, my, fs, _LOGO_MATRIX_COLOR)
+        for i, (ch, lx) in enumerate(letters):
+            step = f - drop_start - i * _LOGO_STAGGER
+            if step < 0:
+                continue
+            dy = _LOGO_DROP[step] if step < len(_LOGO_DROP) else 0
+            _logo_glyph(ch, lx, by + dy, fl, color)
+        load_screen.display.refresh()
+        if check_if_button_pressed():
+            break
+        time.sleep(_LOGO_FRAME_S)
+    logo_static()
+    # Always push the final state to the panel: a skipped intro would otherwise
+    # stay on its last mid-drop frame until the home screen next refreshes.
+    load_screen.display.refresh()
+logo_intro()
 
 wifi.radio.tx_power = 9.0
 pool = socketpool.SocketPool(wifi.radio)
@@ -135,26 +249,25 @@ def installed_apps():
 def show_first_app():
     try: load_settings.installed_apps_list[1]
     except: load_settings.installed_apps_list = installed_apps()
-    pprint(load_settings.installed_apps_list[0], line=-1, color="yellow", clear=True, _refresh=True)
+    pprint(load_settings.installed_apps_list[0], line=-1, color="orange", clear=True, _refresh=True)
 
 def render_home_screen():
     # Single place that draws the persistent LED screen -- other functions
-    # call this instead of drawing their own version.
+    # call this instead of drawing their own version. Rows 1-2 are the logo,
+    # rows 3-5 the home screen (row 5 is the app name, see show_first_app).
     clearscreen(lines=True)
-    show_logo()  # clearscreen(lines=True) above also wipes the logo overlay -- redraw it
+    logo_static()  # clearscreen(lines=True) above also wiped the logo -- redraw it
     if wifi.radio.connected:
         _wifi_address = f"IP: {wifi.radio.ipv4_address}" if wifi.radio.ipv4_address else "OFFLINE"
-        pprint(_wifi_address, line=1)
+        pprint(_wifi_address, line=2)
         if wlan.STATUS:
             # Full message is in the Settings error box; screen is too narrow for it.
-            pprint("Read-only filesystem", line=2, color="red")
-            pprint("Restart to fix", line=3, color="red")
+            pprint("READ-ONLY", line=3, color="red")
         else:
-            pprint("Select app:", line=2)
+            pprint("Select app:", line=3)
         show_first_app()
     elif wifi.radio.ap_active:
         wlan.show_setup_on_led()
-
 def next_program_in_list(run=False):
     try: load_settings.installed_apps_list[1]
     except: load_settings.installed_apps_list = installed_apps()
