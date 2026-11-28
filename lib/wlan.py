@@ -115,7 +115,7 @@ def show_setup_on_led():
     # Show wifi name and device IP for setup instructions.
     # One space per pixel so name and IP align.
     pprint("1. Connect to WiFi", line=1)
-    pprint(f"       {macid}", line=2, color="yellow")
+    pprint(f"       {macid}", line=2, color="orange")
     pprint("2. Go to", line=3)
     pprint(f"       http://{wifi.radio.ipv4_address_ap!s}", line=4)
 
