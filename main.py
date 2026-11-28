@@ -17,7 +17,7 @@ if "apps" in os.listdir():
     except: pass
 
 # Logo: rows 1-2 of the panel (y 1..12), left-aligned on every screen.
-# "Matrix" (font_small, bright white) and "BOX" (font_large, yellow; red while
+# "Matrix" (font_small, bright white) and "BOX" (font_large, orange; red while
 # the filesystem is read-only). Words are placed by their ink, so the blank
 # rows in the glyph cells don't push the logo out of its band.
 _LOGO_BAND_TOP = 1
@@ -277,7 +277,7 @@ def next_program_in_list(run=False):
     print(load_settings.installed_apps_list)
     load_settings.installed_apps_list.append(load_settings.installed_apps_list[0])
     load_settings.installed_apps_list.pop(0)
-    scroll_line(load_settings.installed_apps_list[0], color="yellow")
+    scroll_line(load_settings.installed_apps_list[0], color="orange")
 
 def check_for_button_next_program():
     global screensaver
