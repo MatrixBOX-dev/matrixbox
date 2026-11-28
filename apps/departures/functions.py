@@ -269,6 +269,11 @@ def wifiattempt(errmsg=True, _timeout=None, skipversion=False):
     if "no_dhcp" in os.listdir(): manual_dns()
     #if varinit.settings["ssid"] == "my_ssid": return
     if wifi.radio.connected == True: return
+    # The navbar's WiFi menu saves ssid/password to the shared settings (__main__.settings),
+    # so take the current values from there instead of this app's own copy.
+    import __main__
+    varinit.settings["ssid"] = __main__.settings.get("ssid", varinit.settings["ssid"])
+    varinit.settings["password"] = __main__.settings.get("password", varinit.settings["password"])
     try:
         wifi.radio.enabled = True
         wifi.radio.connect(ssid=varinit.settings["ssid"], password=varinit.settings["password"].replace("%23","#"), timeout=_timeout)

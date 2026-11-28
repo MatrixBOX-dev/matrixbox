@@ -71,32 +71,7 @@ PAGE_TPL = """<!DOCTYPE html>
 <html><head><meta name="viewport" content="width=device-width,initial-scale=1" charset="UTF-8">
 <link href="data:image/jpeg;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAJcEhZcwAADsQAAA7EAZUrDhsAAAA/SURBVDhPY2RgYPgPxGQDsAFAAOGRCBgZGREGgDikAJgeJiifbDDwBuAMRPQwwaVmGITBqAHUykwQLjmAgQEA3oYYFR16cP8AAAAASUVORK5CYII=" rel="icon" type="image/x-icon"/>
 <title>{TITLE}</title><style>{CSS}</style></head><body>
-<nav class="navbar">
-<a class="nav-x" href="/exit" title="Exit" style="margin-left:0;margin-right:4px">&#8592;</a>
-<span class="nav-title">{HEADER}</span>
-<form method="post" action="/" class="wifi-nav-form">
-<details class="wifi-nav">
-<summary>&#9881; {T_WIFI_LABEL}</summary>
-<div class="wifi-nav-panel">
-<div class="form-row">
-<div class="col">
-<label for="ssid"><a href="#" onclick="doScan();return false" title="Scan">&#128268;</a> {T_WIFI_LABEL}</label>
-<select id="ssid" class="form-control" name="ssid" data-p="ssid" data-e="change" {NET_DIS}>{SSID_OPTIONS}</select>
-</div>
-<div class="col">
-<label for="password">{T_PASSWORD}</label>
-<input type="text" id="password" class="form-control" name="password" placeholder="*******" data-p="password" data-e="blur" data-enc="1" {NET_DIS}>
-</div>
-</div>
-<button type="button" class="btn btn-outline-secondary btn-sm" id="connect_wifi" style="margin-top:8px" data-u="/?connect_wifi=true" {NET_DIS}>{T_CONNECT}</button>
-</div>
-</details>
-</form>
-<div class="nav-info"><span id="clk"></span><span>{IP_DISPLAY}</span></div>
-{SIG_BARS}
-<button type="button" class="nav-led{LED_OFF_CLS}" id="ledbtn" onclick="fetch('/?onoff=active').then(function(){document.getElementById('ledbtn').classList.toggle('led-off')})" title="Turn display on/off">&#x1F4A1;</button>
-<a class="nav-x" href="/exit" title="Exit">&#x2715;</a>
-</nav>
+{NAVBAR}
 <div class="page">
 <header class="brand-header">
 <button type="button" class="brand-lockup" id="brand-lockup" aria-label="Edit email address" aria-controls="signup-card" aria-expanded="true">
@@ -264,6 +239,7 @@ _PARTS.append((PAGE_TPL[_tpl_last:], ""))
 
 def html():
     import varinit, functions
+    from web_interface import navbar, NAV_CSS
     num = varinit.screen_selector
     s = varinit.settings
     stn = s["stations"][num]
@@ -654,8 +630,10 @@ def html():
 
     # build page using pre-split template (single pass, no scanning)
     _v = {
-        "CSS": css, "TITLE": T["title"],
-        "HEADER": T["title"],
+        # Shared navbar (web_interface) with its WiFi menu; NAV_CSS goes after
+        # this app's own CSS so its navbar rules win over the older ones in css.py.
+        "CSS": css + NAV_CSS, "TITLE": T["title"],
+        "NAVBAR": navbar(T["title"], app=True),
         "USER_EMAIL": str(s.get("user", "")).replace("&", "&amp;").replace('"', "&quot;").replace("<", "&lt;").replace(">", "&gt;"),
         "LED_OFF_CLS": led_off_cls,
         "SIG_BARS": sig_bars,
