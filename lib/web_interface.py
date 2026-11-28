@@ -582,11 +582,7 @@ function del"""+dir+"""(e){_busyWait("/?delete="""+dir+"""",e.currentTarget)}</s
     return applist
 
 
-def css():
-    return """
-:root{--bg:#08080f;--surface:#111118;--surface2:#1c1c2a;--surface3:#26263a;--accent:#7c6fff;--accent2:#00d4ff;--text:#eeeef5;--muted:#7070a0;--border:rgba(120,120,255,.1);--r:10px;--r-lg:16px;--shadow:0 4px 24px rgba(0,0,0,.5)}
-*{box-sizing:border-box;margin:0;padding:0}
-body{background:var(--bg);color:var(--text);font-family:'Segoe UI',system-ui,-apple-system,sans-serif;min-height:100vh;padding-bottom:40px}
+NAV_CSS = """
 .navbar{position:sticky;top:0;z-index:100;background:rgba(8,8,15,.85);border-bottom:1px solid var(--border);padding:0 16px;display:flex;align-items:center;height:52px;gap:6px;backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
 .nav-brand{font-weight:800;font-size:.9rem;color:#fff;margin-right:6px;text-decoration:none;letter-spacing:-.2px;flex-shrink:0}
 .nav-sep{color:var(--muted);opacity:.5;margin-right:6px;font-size:.85rem;flex-shrink:0}
@@ -619,6 +615,30 @@ body{background:var(--bg);color:var(--text);font-family:'Segoe UI',system-ui,-ap
 .nav-info,.nav-perf{display:none}
 .nav-menu-info{display:block}
 }
+.wifi-nav{position:relative;flex-shrink:0}
+.wifi-nav>summary{height:30px;display:flex;align-items:center;padding:0 8px;border:1px solid var(--border);border-radius:8px;color:var(--muted);font-size:.65rem;letter-spacing:.3px;white-space:nowrap;list-style:none;cursor:pointer}
+.wifi-nav>summary::-webkit-details-marker{display:none}
+.wifi-nav[open]>summary{color:var(--text);border-color:var(--accent)}
+.wifi-nav-panel{position:absolute;right:0;top:calc(100% + 8px);width:min(300px,calc(100vw - 28px));padding:12px;background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);box-shadow:var(--shadow);z-index:110;display:flex;flex-direction:column;gap:8px}
+.wifi-nav-row{display:flex;align-items:center;justify-content:space-between}
+.wifi-nav-panel label{font-size:.68rem;color:var(--muted)}
+.wifi-nav-panel select,.wifi-nav-panel input{width:100%;height:34px;padding:0 8px;font-size:.8rem;color:var(--text);background:var(--surface2);border:1px solid var(--border);border-radius:8px;font-family:inherit}
+.wifi-nav-rescan{background:none;border:1px solid var(--border);border-radius:6px;color:var(--muted);cursor:pointer;width:28px;height:24px;font-size:.85rem}
+.wifi-nav-rescan:hover{color:var(--text)}
+.wifi-nav-rescan:disabled{opacity:.4}
+.wifi-nav-connect{height:34px;border-radius:8px;border:none;background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;font-weight:600;cursor:pointer;font-family:inherit}
+.wifi-nav-connect:disabled{opacity:.5}
+@keyframes reboot-blink{0%,100%{color:#ff6060;border-color:rgba(255,96,96,.7);background:rgba(255,96,96,.15)}50%{color:var(--muted);border-color:var(--border);background:transparent}}
+.nav-x.reboot-needed{animation:reboot-blink 1s ease-in-out infinite}
+"""
+
+
+def css():
+    return """
+:root{--bg:#08080f;--surface:#111118;--surface2:#1c1c2a;--surface3:#26263a;--accent:#7c6fff;--accent2:#00d4ff;--text:#eeeef5;--muted:#7070a0;--border:rgba(120,120,255,.1);--r:10px;--r-lg:16px;--shadow:0 4px 24px rgba(0,0,0,.5)}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font-family:'Segoe UI',system-ui,-apple-system,sans-serif;min-height:100vh;padding-bottom:40px}
+""" + NAV_CSS + """
 .page{max-width:480px;margin:0 auto;padding:16px 14px}
 .logo{text-align:center;padding:26px 0 18px}
 .logo h1{font-size:1.8rem;font-weight:800;color:#fff;letter-spacing:-.5px}
@@ -685,8 +705,6 @@ input[type="color"]::-webkit-color-swatch{border:none;border-radius:5px}
 .error-msg{color:#ff7070;font-size:.82rem;margin-top:10px;text-align:center}
 @keyframes spin{to{transform:rotate(360deg)}}
 @keyframes store-pulse{0%,100%{box-shadow:0 2px 12px rgba(0,176,80,.3),0 0 0 0 rgba(220,220,255,0)}60%{box-shadow:0 2px 12px rgba(0,176,80,.3),0 0 0 5px rgba(220,220,255,.22)}}
-@keyframes reboot-blink{0%,100%{color:#ff6060;border-color:rgba(255,96,96,.7);background:rgba(255,96,96,.15)}50%{color:var(--muted);border-color:var(--border);background:transparent}}
-.nav-x.reboot-needed{animation:reboot-blink 1s ease-in-out infinite}
 .busy-warn{position:fixed;top:52px;left:0;right:0;background:linear-gradient(90deg,#c8a800,#f5e040);color:#111;text-align:center;font-weight:700;font-size:.86rem;padding:10px;z-index:200;letter-spacing:.3px}
 """
 
@@ -727,6 +745,54 @@ _NAV_ICON_PATHS = {
 def _nav_icon(name):
     return f'<svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">{_NAV_ICON_PATHS[name]}</svg>'
 
+_WIFI_NAV_JS = """
+(function(){
+  var ss=document.getElementById('nav-ssid'); if(!ss) return;
+  var man=document.getElementById('nav-ssid-manual'), pw=document.getElementById('nav-password');
+  var rs=document.getElementById('nav-rescan'), cn=document.getElementById('nav-connect');
+  function sendSSID(v,ch){fetch('/system/wifi/ssid?v='+encodeURIComponent(v)+'&channel='+(ch||''),{method:'POST'});}
+  function applySel(){
+    if(ss.value==='__manual__'){man.style.display='block';return;}
+    man.style.display='none';
+    sendSSID(ss.value, ss.options[ss.selectedIndex].getAttribute('data-ch'));
+  }
+  ss.addEventListener('change',applySel);
+  man.addEventListener('blur',function(){if(man.value)sendSSID(man.value,'');});
+  pw.addEventListener('blur',function(){if(pw.value)fetch('/system/wifi/password?v='+encodeURIComponent(pw.value),{method:'POST'});});
+  rs.addEventListener('click',function(){
+    var cur=ss.value==='__manual__'?man.value:ss.value;
+    rs.disabled=true;
+    fetch('/system/wifi/scan?current='+encodeURIComponent(cur)).then(function(r){return r.text();})
+      .then(function(h){ss.innerHTML=h;applySel();}).finally(function(){rs.disabled=false;});
+  });
+  cn.addEventListener('click',function(){
+    cn.disabled=true;
+    fetch('/system/wifi/connect').then(function(){location.reload();}).catch(function(){cn.disabled=false;});
+  });
+})();
+"""
+
+def _wifi_nav():
+    # WiFi menu in the navbar, on every page and app. Uses the same
+    # /system/wifi/* routes as the settings card (wlan.py), so it writes the
+    # shared settings. The picker starts with the stored network only; the
+    # rescan button scans on demand (scanning while connected can drop the AP).
+    import wlan
+    ssid = str(settings.get("ssid", ""))
+    return ('<details class="wifi-nav">'
+            '<summary title="WiFi">&#9881; WiFi</summary>'
+            '<div class="wifi-nav-panel">'
+            '<div class="wifi-nav-row"><label for="nav-ssid">Network</label>'
+            '<button type="button" class="wifi-nav-rescan" id="nav-rescan" title="Rescan for networks">&#x21bb;</button></div>'
+            '<select id="nav-ssid">' + wlan._current_options(ssid) + '</select>'
+            '<input type="text" id="nav-ssid-manual" placeholder="Network name" style="display:none">'
+            '<label for="nav-password">Password</label>'
+            '<input type="password" id="nav-password" placeholder="Enter password" autocomplete="off">'
+            '<button type="button" class="wifi-nav-connect" id="nav-connect">Connect</button>'
+            '</div>'
+            '<script>' + _WIFI_NAV_JS + '</script>'
+            '</details>')
+
 def navbar(title=None, app=False):
     # Shared navbar: logo always top-left (doubles as back/home), only the
     # title and the menu's last item (Restart Device vs Exit App) vary.
@@ -758,6 +824,7 @@ def navbar(title=None, app=False):
 <div class="nav-spacer"></div>
 <div class="nav-info">{ro_badge}<span id="clk"></span><span>{ip}</span></div>
 {_sig_bars(rssi)}
+{_wifi_nav()}
 <div class="nav-perf" id="perf" title="Main loop time / free memory">
 <div class="nav-perf-row"><span class="nav-perf-label">LOOP</span><span id="perf-loop">{perf['loop_ms']}ms</span></div>
 <div class="nav-perf-row"><span class="nav-perf-label">MEM</span><span id="perf-mem">{perf['mem_pct']}% ({perf['mem_free']} free)</span></div>
