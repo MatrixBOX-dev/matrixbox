@@ -267,6 +267,7 @@ def render_home_screen():
             pprint("Select app:", line=3)
         show_first_app()
     elif wifi.radio.ap_active:
+        load_screen.window.fill(0)
         wlan.show_setup_on_led()
 def next_program_in_list(run=False):
     try: load_settings.installed_apps_list[1]
