@@ -120,6 +120,14 @@ def show_setup_on_led():
     pprint(f"       http://{wifi.radio.ipv4_address_ap!s}", line=4)
 
 
+def show_status_on_led():
+    # Last connection error (STATUS) on line 5, in red. Cleared when there is none.
+    if STATUS:
+        pprint(STATUS, line=5, color="red")
+    else:
+        pprint("", line=5)
+
+
 def _current_options(current_ssid=""):
     """No-scan option list: stored ssid (if any) plus "Enter manually..."."""
     if current_ssid:
