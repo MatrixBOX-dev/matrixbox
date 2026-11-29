@@ -262,13 +262,14 @@ def render_home_screen():
         pprint(_wifi_address, line=2)
         if wlan.STATUS:
             # Full message is in the Settings error box; screen is too narrow for it.
-            pprint("READ-ONLY", line=3, color="red")
+            pprint("READ-ONLY", line=5, color="red")
         else:
             pprint("Select app:", line=3)
         show_first_app()
     elif wifi.radio.ap_active:
         load_screen.window.fill(0)
         wlan.show_setup_on_led()
+        wlan.show_status_on_led()
 def next_program_in_list(run=False):
     try: load_settings.installed_apps_list[1]
     except: load_settings.installed_apps_list = installed_apps()
@@ -315,6 +316,7 @@ while 1:
             wifi.radio.tx_power += 1
             if wifi.radio.tx_power == 21: wifi.radio.tx_power = 18
             check_network_again_timer = wlan.connect_to_network(timeout=3, silent=True)
+            wlan.show_status_on_led()  # show this attempt's error (or clear it) on line 5
         if wifi.radio.connected: wifi.radio.stop_ap()
         
     while wifi.radio.connected or wifi.radio.ap_active:
