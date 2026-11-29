@@ -16,7 +16,7 @@ def _show_display(msg=None, color="green"):
         from __main__ import display, pprint, refresh
         display.root_group.hidden = False
         if msg:
-            pprint(msg, line=0, color=color)
+            pprint(msg, line=-1, color=color)  # last row (line -1 = max_lines - 1), same as the home screen's app name
         refresh()
     except: pass
 
