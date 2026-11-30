@@ -114,16 +114,16 @@ def is_connected():
 def show_setup_on_led():
     # Show wifi name and device IP for setup instructions.
     # One space per pixel so name and IP align.
-    pprint("1. Connect to WiFi", line=1)
-    pprint(f"       {macid}", line=2, color="orange")
-    pprint("2. Go to", line=3)
-    pprint(f"       http://{wifi.radio.ipv4_address_ap!s}", line=4)
+    pprint("1. Connect to WiFi", line=0)
+    pprint(f"       {macid}", line=1, color="orange")
+    pprint("2. Go to", line=2)
+    pprint(f"       http://{wifi.radio.ipv4_address_ap!s}", line=3)
 
 
 def show_status_on_led():
     # Last connection error (STATUS) on line 5, in red. Cleared when there is none.
     if STATUS:
-        pprint(STATUS, line=5, color="red")
+        pprint(STATUS, line=4, color="red")
     else:
         pprint("", line=5)
 
