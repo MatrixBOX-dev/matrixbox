@@ -26,8 +26,12 @@ country_and_operators = {
   "at":[["wl","Vienna"]],
   "es":[["barcelona","Barcelona (AMB)"]],
   "ie":[["all","All real-time operators"]],
-  "de":[["local","Germany (gtfs.de)"],["db_trains","DB-trains (Deutsche Bahn)"],["be","Berlin (Unofficial API)"],["vbb","VBB/BVG (Berlin-Brandenburg)"],["vrr","VRR (Rhein-Ruhr)"],["kvv","KVV (Karlsruhe)"],["rmv","RMV (Frankfurt)"],["hochbahn","HVV (Hamburg etc.)"],["vrn","VRN (Rhein-Neckar)"],["vbn","VBN (Bremen-Niedersachsen)"],["vvo","VVO (Dresden)"],["gvh","GVH (Hannover)"]]
+  "de":[["local","Germany (gtfs.de)"],["db_trains","DB-trains (Deutsche Bahn)"],["be","Berlin (Unofficial API)"],["vbb","VBB/BVG (Berlin-Brandenburg)"],["vrr","VRR (Rhein-Ruhr)"],["kvv","KVV (Karlsruhe)"],["rmv","RMV (Frankfurt)"],["hochbahn","HVV (Hamburg etc.)"],["vrn","VRN (Rhein-Neckar)"],["vbn","VBN (Bremen-Niedersachsen)"],["vvo","VVO (Dresden)"],["bsvg","BSVG (Braunschweig)"],["gvh","GVH (Hannover)"],["vag","VAG/VGN (Bayern)"]]
 }
+
+# Where users register for their own Rejseplanen API key.
+DK_REGISTER_URL = "https://labs.rejseplan.dk/hc/da"
+
 
 def _opt(val, cur, label):
     s = " selected" if str(val) == str(cur) else ""
@@ -67,32 +71,7 @@ PAGE_TPL = """<!DOCTYPE html>
 <html><head><meta name="viewport" content="width=device-width,initial-scale=1" charset="UTF-8">
 <link href="data:image/jpeg;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAJcEhZcwAADsQAAA7EAZUrDhsAAAA/SURBVDhPY2RgYPgPxGQDsAFAAOGRCBgZGREGgDikAJgeJiifbDDwBuAMRPQwwaVmGITBqAHUykwQLjmAgQEA3oYYFR16cP8AAAAASUVORK5CYII=" rel="icon" type="image/x-icon"/>
 <title>{TITLE}</title><style>{CSS}</style></head><body>
-<nav class="navbar">
-<a class="nav-x" href="/exit" title="Exit" style="margin-left:0;margin-right:4px">&#8592;</a>
-<span class="nav-title">{HEADER}</span>
-<form method="post" action="/" class="wifi-nav-form">
-<details class="wifi-nav">
-<summary>&#9881; {T_WIFI_LABEL}</summary>
-<div class="wifi-nav-panel">
-<div class="form-row">
-<div class="col">
-<label for="ssid"><a href="#" onclick="doScan();return false" title="Scan">&#128268;</a> {T_WIFI_LABEL}</label>
-<select id="ssid" class="form-control" name="ssid" data-p="ssid" data-e="change" {NET_DIS}>{SSID_OPTIONS}</select>
-</div>
-<div class="col">
-<label for="password">{T_PASSWORD}</label>
-<input type="text" id="password" class="form-control" name="password" placeholder="*******" data-p="password" data-e="blur" data-enc="1" {NET_DIS}>
-</div>
-</div>
-<button type="button" class="btn btn-outline-secondary btn-sm" id="connect_wifi" style="margin-top:8px" data-u="/?connect_wifi=true" {NET_DIS}>{T_CONNECT}</button>
-</div>
-</details>
-</form>
-<div class="nav-info"><span id="clk"></span><span>{IP_DISPLAY}</span></div>
-{SIG_BARS}
-<button type="button" class="nav-led{LED_OFF_CLS}" id="ledbtn" onclick="fetch('/?onoff=active').then(function(){document.getElementById('ledbtn').classList.toggle('led-off')})" title="Turn display on/off">&#x1F4A1;</button>
-<a class="nav-x" href="/exit" title="Exit">&#x2715;</a>
-</nav>
+{NAVBAR}
 <div class="page">
 <header class="brand-header">
 <button type="button" class="brand-lockup" id="brand-lockup" aria-label="Edit email address" aria-controls="signup-card" aria-expanded="true">
@@ -117,6 +96,7 @@ PAGE_TPL = """<!DOCTYPE html>
 <div class="dropdown-content">{COMBINED_LIST}</div></div>
 </div>
 {DSA_PROVIDER_SECTION}
+{DK_KEY_SECTION}
 <div id="screenbtns" style="{SCREEN_BTN_DISP}display:flex;align-items:center;gap:6px">
 <span style="font-size:.68rem;color:var(--muted);text-transform:uppercase;letter-spacing:.5px">Editing</span>
 {SCREEN_BUTTONS}
@@ -205,9 +185,9 @@ function _ck(){var d=new Date(),h=d.getHours(),m=d.getMinutes();document.getElem
 var OPS=JSON.parse(document.getElementById('opsdata').textContent);var STN=JSON.parse(document.getElementById('stndata').textContent);
 function toggleDropdown(e){e.stopPropagation();document.getElementById('opdd').classList.toggle('open');}
 document.addEventListener('click',function(e){var dd=document.getElementById('opdd');if(dd&&!dd.contains(e.target))dd.classList.remove('open');});
-function pickScr(n){fetch('/?screen='+n);var d=STN[n];if(!d)return;document.querySelectorAll('.scr-btn').forEach(function(b){b.classList.toggle('act',b.textContent==String(n));});var co=d.co,op=d.op.toLowerCase();var el=document.querySelector('.dd-grid img[data-c="'+co+'"]');var f=el?el.outerHTML.replace(/dd-sel/g,'')+' ':'';var nm=d.op?d.op.toUpperCase():'OPERATOR';var ops=OPS[co]||[];for(var i=0;i<ops.length;i++){if(ops[i][0]===op){nm=ops[i][1];break;}}document.getElementById('opbtn').innerHTML=f+nm+' &#9660;';document.getElementById('sstring').placeholder=d.ms||'';var cb={METRO:d.M,BUS:d.B,TRAIN:d.T,TRAM:d.R,SHIP:d.S,r:d.r,g:d.g,b:d.b};for(var k in cb){var e=document.getElementById(k);if(e)e.checked=!!cb[k];}var sl=document.getElementById('slsection');if(sl)sl.style.display=op==='sl'?'':'none';var nb=document.getElementById('night_buses');if(nb)nb.checked=!!d.bo;var of2=document.getElementById('offset');if(of2)of2.value=d.of;var di=document.getElementById('direction');if(di)di.value=d.di;}
+function pickScr(n){fetch('/?screen='+n);var d=STN[n];if(!d)return;document.querySelectorAll('.scr-btn').forEach(function(b){b.classList.toggle('act',b.textContent==String(n));});var co=d.co,op=d.op.toLowerCase();var el=document.querySelector('.dd-grid img[data-c="'+co+'"]');var f=el?el.outerHTML.replace(/dd-sel/g,'')+' ':'';var nm=d.op?d.op.toUpperCase():'OPERATOR';var ops=OPS[co]||[];for(var i=0;i<ops.length;i++){if(ops[i][0]===op){nm=ops[i][1];break;}}document.getElementById('opbtn').innerHTML=f+nm+' &#9660;';document.getElementById('sstring').placeholder=d.ms||'';var cb={METRO:d.M,BUS:d.B,TRAIN:d.T,TRAM:d.R,SHIP:d.S,r:d.r,g:d.g,b:d.b};for(var k in cb){var e=document.getElementById(k);if(e)e.checked=!!cb[k];}var sl=document.getElementById('slsection');if(sl)sl.style.display=op==='sl'?'':'none';var dk=document.getElementById('dk_key_section');if(dk)dk.style.display=(co==='dk'&&op==='dk_rt')?'':'none';var nb=document.getElementById('night_buses');if(nb)nb.checked=!!d.bo;var of2=document.getElementById('offset');if(of2)of2.value=d.of;var di=document.getElementById('direction');if(di)di.value=d.di;}
 function pickC(c){var d=document.getElementById('ddops');d.innerHTML='';var ops=OPS[c]||[];for(var i=0;i<ops.length;i++){var a=document.createElement('a');a.href='#';a.textContent=ops[i][1];(function(cc,code,name){a.onclick=function(e){e.preventDefault();chCO(cc,code,name);return false;};})(c,ops[i][0],ops[i][1]);d.appendChild(a);}document.querySelectorAll('.dd-grid img').forEach(function(im){im.classList.toggle('dd-sel',im.dataset.c===c);});}
-function chCO(c,o,n){fetch('/?country='+c+'&operator='+o);var el=document.querySelector('.dd-grid img[data-c="'+c+'"');var f='';if(el)f=el.outerHTML.replace(/dd-sel/g,'')+' ';document.getElementById('opbtn').innerHTML=f+n+' &#9660;';document.getElementById('opbtn').style.animation='';document.getElementById('sstring').style.animation='guide-pulse 2.5s ease-in-out infinite';var sl=document.getElementById('slsection');if(sl)sl.style.display=o==='sl'?'':'none';document.getElementById('opdd').classList.remove('open');}
+function chCO(c,o,n){fetch('/?country='+c+'&operator='+o);var el=document.querySelector('.dd-grid img[data-c="'+c+'"');var f='';if(el)f=el.outerHTML.replace(/dd-sel/g,'')+' ';document.getElementById('opbtn').innerHTML=f+n+' &#9660;';document.getElementById('opbtn').style.animation='';document.getElementById('sstring').style.animation='guide-pulse 2.5s ease-in-out infinite';var sl=document.getElementById('slsection');if(sl)sl.style.display=o==='sl'?'':'none';var dk=document.getElementById('dk_key_section');if(dk)dk.style.display=(c==='dk'&&o==='dk_rt')?'':'none';document.getElementById('opdd').classList.remove('open');}
 function doSearch(){var s=document.getElementById('sstring').value;if(!s)return;var b=document.getElementById('searchbtn');b.disabled=true;b.innerHTML='<span class="spin"></span>';fetch('/search?sstring='+encodeURIComponent(s)).then(function(r){return r.text();}).then(function(h){var sel=document.getElementById('newstation');sel.innerHTML=h;sel.disabled=false;sel.style.borderColor='#ff6060';sel.style.animation='guide-pulse 2.5s ease-in-out infinite';document.getElementById('sstring').style.animation='';b.disabled=false;b.textContent='{T_SEARCH}';}).catch(function(){b.disabled=false;b.textContent='{T_SEARCH}';});}
 function doScan(){fetch('/checknet').then(function(r){return r.text();}).then(function(h){var sel=document.getElementById('ssid');sel.innerHTML=h;sel.disabled=false;document.getElementById('password').disabled=false;document.getElementById('connect_wifi').disabled=false;}).catch(function(){});}
 
@@ -265,6 +245,7 @@ _PARTS.append((PAGE_TPL[_tpl_last:], ""))
 
 def html():
     import varinit, functions
+    from web_interface import navbar, NAV_CSS
     num = varinit.screen_selector
     s = varinit.settings
     stn = s["stations"][num]
@@ -521,6 +502,7 @@ def html():
         _opt(1, s.get("dsa_api_provider", 1), "Bahn.de: ICE/IC/Regional/SBahn")
         + _opt(2, s.get("dsa_api_provider", 1), "Bahn.de: all services")
         + _opt(3, s.get("dsa_api_provider", 1), "VVO Dresden (EFA)")
+        + _opt(4, s.get("dsa_api_provider", 1), "Germany (gtfs.de)")
     )
     _dsa_layout_opts = (
         _opt(1, s.get("dsa_layout", 1), "Layout 1")
@@ -543,6 +525,21 @@ def html():
         + _chk("dsa_summer_time", s.get("dsa_summer_time", 0), "/?dsa_summer_time=switch",
                "Summer time (DST, +1h)")
         + '</div>'
+    )
+
+    # Own Rejseplanen API key (Denmark real-time only). Shown only for dk/dk_rt;
+    # when empty, departures keep coming through the standard server.
+    _dk_key_val = str(s.get("dk_api_key", "")).replace("&", "&amp;").replace('"', "&quot;").replace("<", "&lt;").replace(">", "&gt;")
+    _dk_key_disp = "" if (co == "dk" and stn["operator"].lower() == "dk_rt") else "display:none;"
+    dk_key_html = (
+        '<div id="dk_key_section" style="flex:1 1 100%;margin-top:10px;' + _dk_key_disp + '">'
+        '<small style="display:block;margin-bottom:6px">Because of a hard rate limit from Rejseplanen, we are not always able to provide live data. '
+        'By registering for your own API key at <a href="' + DK_REGISTER_URL + '" target="_blank" rel="noopener noreferrer">' + DK_REGISTER_URL + '</a> '
+        'you can get the data yourself.</small>'
+        '<label for="dk_api_key" class="control-label">Own API key (optional)</label>'
+        '<input type="text" id="dk_api_key" class="form-control" value="' + _dk_key_val + '" '
+        'placeholder="Rejseplanen accessId" data-p="dk_api_key" data-e="blur" data-enc="1">'
+        '</div>'
     )
 
     # downloaded skin files (Advanced): a delete button for whichever plugin
@@ -639,8 +636,10 @@ def html():
 
     # build page using pre-split template (single pass, no scanning)
     _v = {
-        "CSS": css, "TITLE": T["title"],
-        "HEADER": T["title"],
+        # Shared navbar (web_interface) with its WiFi menu; NAV_CSS goes after
+        # this app's own CSS so its navbar rules win over the older ones in css.py.
+        "CSS": css + NAV_CSS, "TITLE": T["title"],
+        "NAVBAR": navbar(T["title"], app=True),
         "USER_EMAIL": str(s.get("user", "")).replace("&", "&amp;").replace('"', "&quot;").replace("<", "&lt;").replace(">", "&gt;"),
         "LED_OFF_CLS": led_off_cls,
         "SIG_BARS": sig_bars,
@@ -684,6 +683,7 @@ def html():
         "UBAHN_SETTINGS_SECTION": ubahn_settings_html,
         "OPERATOR_PICKER_DISP": operator_picker_disp,
         "DSA_PROVIDER_SECTION": dsa_provider_html,
+        "DK_KEY_SECTION": dk_key_html,
         "SKIN_DELETE_SECTION": skin_delete_html,
         "DEVIATIONS_SECTION": devs_html,
         "SLEEP_CHK": sleep_html, "BUTTON_MODE_CHK": button_mode_html, "SHOW_STATION_CHK": show_stn_html,

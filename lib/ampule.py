@@ -18,6 +18,54 @@ _loop_ms = 0
 def loop_time_ms():
     return round(_loop_ms, 1)
 
+def url_decoder(s):
+    """Decode a www-form-urlencoded string ('+' -> space, %XX -> byte).
+
+    Request.params values are left raw (see __parse_params below), so any
+    route handler that needs free-text input (query values that may contain
+    spaces, punctuation, or non-ASCII) should decode it with this first.
+    """
+    out = bytearray()
+    s = s.replace("+", " ")
+    i = 0
+    while i < len(s):
+        c = s[i]
+        if c == "%" and i + 2 < len(s):
+            try:
+                out.append(int(s[i + 1:i + 3], 16))
+                i += 3
+                continue
+            except ValueError:
+                pass
+        out.extend(c.encode("utf-8"))
+        i += 1
+    try:
+        return bytes(out).decode("utf-8")
+    except UnicodeError:
+        return s
+
+def parse_qs(body):
+    """Parse an application/x-www-form-urlencoded body into a dict.
+
+    Both keys and values are decoded with url_decoder(). For a repeated
+    key, the last occurrence wins -- this matches web_components.checkbox()'s
+    zero_fallback pattern, where a checked box's own "1" is placed after its
+    always-present hidden "0" in form/DOM order, so FormData submits
+    "field=0&field=1" when checked and only "field=0" when unchecked.
+    """
+    params = {}
+    if not body:
+        return params
+    for pair in body.split("&"):
+        if not pair:
+            continue
+        key, sep, value = pair.partition("=")
+        key = url_decoder(key)
+        if sep:
+            value = url_decoder(value)
+        params[key] = value
+    return params
+
 class Request:
     def __init__(self, method, full_path):
         self.method = method
@@ -194,7 +242,8 @@ def listen(socket):
             __send_response(client, status, headers, body)
         else:
             #__send_response(client, 404, {}, "Not found") # 2026-09-06 Trying to fix web-UI bug 
-            __send_response(client, 200, {}, """<meta http-equiv="refresh" content="0; url=../" />""")
+            #__send_response(client, 200, {}, """<meta http-equiv="refresh" content="0; url=../" />""")
+            __send_response(client, 302, {"Location": "/"}, "")
     except BaseException as e:
         print("Error with request:", e)
         try:

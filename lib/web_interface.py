@@ -12,7 +12,7 @@ _FAVICON_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><def
 exitbutton = """<html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><link rel="icon" type="image/svg+xml" href="/system/favicon.svg"><style>body{background:#08080f;color:#eeeef5;font-family:system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;gap:16px;margin:0}a.xbtn{display:inline-flex;align-items:center;gap:8px;padding:12px 28px;border-radius:10px;background:linear-gradient(135deg,#e03c3c,#ff6060);color:#fff;font-weight:700;font-size:.95rem;text-decoration:none;box-shadow:0 2px 14px rgba(224,60,60,.35)}.lbl{color:#7070a0;font-size:.75rem;text-transform:uppercase;letter-spacing:1.5px}</style></head><body><p class="lbl">App Running</p><a class="xbtn" href="/exit">&#x2715; Exit App</a>"""
 backbutton = """<a class="back-btn" href="../">&#8592; Back</a>"""
 bootloaderbutton = """<button class="btn btn-danger" onclick="if(confirm('Enter bootloader mode?'))fetch('/bootloader',{method:'POST'})">&#x26A1; Bootloader</button>"""
-unlock = """<button type="button" class="btn btn-full btn-warning" onclick="fetch('/system/settings?unlock=true', {method: 'POST'})">&#x1F513; Unlock</button>"""
+unlock = """<button type="button" class="btn btn-full btn-danger" onclick="fetch('/system/settings?unlock=true', {method: 'POST'})">&#x1F513; Unlock</button>"""
 # -- LED on/off toggle ---------------------------------------------------------
 _led_off = False
 
@@ -234,9 +234,13 @@ def _bootstrapper_urls(app):
         return raw, files
     except: return None, None
 
-def install_app(app):
+def install_app(app, third_party=False):
     if app == "system": app = "/"
-    _ext_raw, _ext_files = _bootstrapper_urls(app) if app != "/" else (None, None)
+    _ext_prefix = ""
+    if third_party:
+        _ext_raw, _ext_files, _ext_prefix = _third_party_bootstrapper_urls(app)
+    else:
+        _ext_raw, _ext_files = _bootstrapper_urls(app) if app != "/" else (None, None)
     print("Install: ", app)
     applist = load_settings.latest_available_apps
     _files = _ext_files if _ext_files is not None else applist.get(app, [])
@@ -267,7 +271,7 @@ def install_app(app):
                     except: pass
             print("File: ", file)
             _draw_progress(x, no_of_files, file)
-            _url = (_ext_raw + file) if _ext_raw else (settings["repository_url"] + ("apps/" + app + "/" if app != "/" else "") + file)
+            _url = (_ext_raw + _ext_prefix + file) if _ext_raw else (settings["repository_url"] + ("apps/" + app + "/" if app != "/" else "") + file)
             resp = requests.get(_url)
             print(resp.status_code)
             if resp.status_code != 200:
@@ -340,6 +344,8 @@ def _repo_api_base():
     return parts[1], parts[2]
 
 _cached_apps = None
+_THIRD_PARTY_APPS_API = "https://api.github.com/repos/MatrixBOX-dev/3rd_party_apps/git/trees/main?recursive=1"
+_THIRD_PARTY_APPS_RAW = "https://raw.githubusercontent.com/MatrixBOX-dev/3rd_party_apps/refs/heads/main/"
 
 def get_updates(force=False):
     global _cached_apps
@@ -350,8 +356,14 @@ def get_updates(force=False):
         owner, repo = _repo_api_base()
         url = f"https://api.github.com/repos/{owner}/{repo}/git/trees/main?recursive=1"
         resp = requests.get(url, headers={"User-Agent": "MatrixBox"}, timeout=10)
-        tree = json.loads(resp.text)["tree"]
-        resp.close()
+        try:
+            if resp.status_code != 200:
+                raise RuntimeError("catalog request returned HTTP " + str(resp.status_code))
+            tree = json.loads(resp.text)["tree"]
+        finally:
+            resp.close()
+        if not isinstance(tree, list):
+            raise ValueError("catalog response does not contain a file tree")
         apps = {}
         root_files = []
         for item in tree:
@@ -388,20 +400,97 @@ def get_updates(force=False):
                     _remote_vers[k] = fn[1:]
                     break
         load_settings.remote_versions = _remote_vers
-        _remote_ver_data = {}
-        for k, ver in _remote_vers.items():
-            if k in ("/", "lib"): continue
-            try:
-                vr = requests.get(settings["repository_url"] + "apps/" + k + "/v" + ver, headers={"User-Agent": "MatrixBox"}, timeout=5)
-                _remote_ver_data[k] = json.loads(vr.text)
-                vr.close()
-            except: pass
-        load_settings.remote_ver_data = _remote_ver_data
+        # App metadata (description, icon, changelog) is loaded lazily per app by the page
+        load_settings.remote_ver_data = {}
         _cached_apps = apps
     except Exception as e:
         print("get_updates error:", e)
-        apps = _cached_apps if _cached_apps else {}
+        apps = None
     return apps
+
+def _get_third_party_apps():
+    resp = requests.get(_THIRD_PARTY_APPS_API, headers={"User-Agent": "MatrixBox"}, timeout=10)
+    try:
+        if resp.status_code != 200:
+            raise RuntimeError("third-party catalog request returned HTTP " + str(resp.status_code))
+        tree = json.loads(resp.text)["tree"]
+    finally:
+        resp.close()
+    if not isinstance(tree, list):
+        raise ValueError("third-party catalog response does not contain a file tree")
+    apps = set()
+    for item in tree:
+        path = item.get("path", "")
+        parts = path.split("/")
+        if (item.get("type") == "blob" and len(parts) == 2 and
+                parts[1] == "__init__.py" and
+                all(c in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-" for c in parts[0])):
+            apps.add(parts[0])
+    return sorted(apps)
+
+def _third_party_bootstrapper_urls(app):
+    if not app or not all(c in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-" for c in app):
+        raise ValueError("invalid third-party app name")
+    response = requests.get(_THIRD_PARTY_APPS_RAW + app + "/__init__.py",
+                            headers={"User-Agent": "MatrixBox"}, timeout=10)
+    try:
+        if response.status_code != 200:
+            raise RuntimeError("third-party app source returned HTTP " + str(response.status_code))
+        content = response.text
+    finally:
+        response.close()
+    raw = api = prefix = None
+    for line in content.split("\n"):
+        line = line.strip()
+        if line.startswith("_RAW"):
+            raw = line.split('"')[1]
+        elif line.startswith("_API"):
+            api = line.split('"')[1]
+        elif line.startswith("_PREFIX"):
+            prefix = line.split('"')[1]
+    if not (raw and api and prefix):
+        raise ValueError("third-party app is missing its _RAW, _API, or _PREFIX source")
+    if prefix.startswith("/") or not prefix.endswith("/") or ".." in prefix.split("/"):
+        raise ValueError("third-party app has an invalid _PREFIX")
+    response = requests.get(api, headers={"User-Agent": "MatrixBOX"}, timeout=10)
+    try:
+        if response.status_code != 200:
+            raise RuntimeError("third-party app file list returned HTTP " + str(response.status_code))
+        tree = json.loads(response.text)["tree"]
+    finally:
+        response.close()
+    if not isinstance(tree, list):
+        raise ValueError("third-party app response does not contain a file tree")
+    files = []
+    for item in tree:
+        path = item.get("path", "")
+        if item.get("type") != "blob" or not path.startswith(prefix):
+            continue
+        relative_path = path[len(prefix):]
+        if relative_path and not relative_path.startswith("/") and ".." not in relative_path.split("/"):
+            files.append(relative_path)
+    if not files:
+        raise ValueError("third-party app has no downloadable files")
+    return raw, files, prefix
+
+def _third_party_app_metadata(app):
+    raw, files, prefix = _third_party_bootstrapper_urls(app)
+    version_files = [name for name in files
+                     if name.startswith("v") and name[1:2].isdigit()]
+    if not version_files:
+        return raw, files, prefix, "", {}
+    version_file = max(version_files)
+    response = requests.get(raw + prefix + version_file,
+                            headers={"User-Agent": "MatrixBox"}, timeout=10)
+    try:
+        if response.status_code != 200:
+            raise RuntimeError("third-party app version info returned HTTP " + str(response.status_code))
+        metadata = json.loads(response.text)
+    finally:
+        response.close()
+    if not isinstance(metadata, dict):
+        raise ValueError("third-party app version info is not an object")
+    return raw, files, prefix, version_file[1:], metadata
 
 def _ver_detail_html(data, ver):
     html = ""
@@ -414,9 +503,32 @@ def _ver_detail_html(data, ver):
         html += '<div style="font-size:.71rem;color:#888;margin-top:4px;line-height:1.6">' + lines + '</div>'
     return html
 
+def _app_icon_html(vd):
+    """Renders an app's icon as emoji, base64 raster image, or inline SVG --
+    shared by list_available_apps() (first-party) and _f_third_party() (3rd
+    party), which both receive the same {emoji, icon} metadata shape."""
+    emoji = vd.get('emoji', '')
+    if emoji:
+        return f'<span style="font-size:.95rem;margin-right:5px;flex-shrink:0">{emoji}</span>'
+    icon = vd.get('icon', 0)
+    if not (isinstance(icon, str) and icon):
+        return ''
+    if icon[:1] == '<':
+        return ('<div style="width:20px;height:20px;flex-shrink:0;margin-right:6px;border-radius:4px;overflow:hidden">'
+                + icon.replace('<svg ', '<svg width="100%" height="100%" ', 1) + '</div>')
+    mime = 'image/jpeg' if icon[:4] == '/9j/' else 'image/png'
+    return ('<img src="data:' + mime + ';base64,' + icon
+            + '" width="20" height="20" style="width:20px;height:20px;border-radius:4px;'
+              'object-fit:cover;flex-shrink:0;margin-right:6px;vertical-align:middle">')
+
 def list_available_apps(apps):
     print("Apps: ", apps)
-    load_settings.latest_available_apps = apps
+    load_settings.latest_available_apps = apps if apps is not None else {}
+    if apps is None:
+        return """<div style="text-align:center;padding:16px">
+<p style="color:#ff7777;margin-bottom:12px">Store loading failed. Check your connection and try again.</p>
+<button class="btn btn-sm btn-warning" onclick="_loadStore(true)">&#x21BB; Try again</button>
+</div>"""
     remote_vers = getattr(load_settings, 'remote_versions', {})
     sys_l = _app_ver("lib") or _app_ver("/")
     sys_r = remote_vers.get("/", "")
@@ -426,11 +538,14 @@ def list_available_apps(apps):
         sys_btn = '<button class="btn btn-sm" style="background:linear-gradient(135deg,#00c85d,#00e676);color:#000;border:2px solid #f0c800" onclick="installsystem(event)">&#x21BB; Update</button>'
     else:
         sys_btn = '<button class="btn btn-sm btn-warning" onclick="installsystem(event)">&#x21BB; Reinstall</button>'
-    applist = '<div class="download-item"><div><span class="download-name">&#x1F4E6; System</span><div style="font-size:.7rem;color:#f0c800;margin-top:2px">' + sys_ver + '</div></div>' + sys_btn + """\n    <script>function _busyWait(url,btn){
-    var old=btn.innerHTML;btn.disabled=true;btn.innerHTML='<span style="display:inline-block;width:14px;height:14px;border:2px solid #fff;border-top-color:transparent;border-radius:50%;animation:spin .6s linear infinite"></span>';
-    var w=document.createElement('div');w.className='busy-warn';w.textContent='\u26A0 Writing to disk \u2014 do not turn off!';document.body.appendChild(w);
-    fetch(url,{method:"POST"}).then(function(){w.remove();nav('/f/download')}).catch(function(){w.remove();btn.innerHTML=old;btn.disabled=false});}
-    function installsystem(e){_busyWait("/?install=system",e.currentTarget)}</script></div>"""
+    applist = '<div class="download-item"><div><span class="download-name">&#x1F4E6; System</span><div style="font-size:.7rem;color:#f0c800;margin-top:2px">' + sys_ver + '</div></div>' + sys_btn + """\n    <script>function installsystem(e){_busyWait("/?install=system",e.currentTarget)}</script></div>"""
+
+    pending = []
+    _rvd = getattr(load_settings, 'remote_ver_data', {})
+    for dir in apps:
+        if dir == "/" or dir == "lib": continue
+        r_ver = remote_vers.get(dir, "")
+        if r_ver and dir not in _rvd: pending.append([dir, r_ver])
 
     for dir in apps:
         if dir == "/" or dir == "lib": continue
@@ -449,31 +564,25 @@ def list_available_apps(apps):
             _vn = f'v{l_ver}' if l_ver else ''
             _vn_span = f'<span style="font-size:.75rem;color:#f0c800;font-weight:600;margin-left:6px">{_vn}</span>' if _vn else ''
             _upd_note = f'<div style="font-size:.7rem;color:#f0c800;margin-top:1px">&#x2192; v{r_ver} available</div>' if (r_ver and l_ver and r_ver != l_ver) else ''
-            _emoji = _vd.get('emoji', '')
-            _icon = _vd.get('icon', 0)
-            _icon_html = (f'<span style="font-size:.95rem;margin-right:5px;flex-shrink:0">{_emoji}</span>') if _emoji else (('<img src="data:' + ('image/jpeg' if _icon[:4]=='/9j/' else 'image/png') + ';base64,' + _icon + '" width="20" height="20" style="width:20px;height:20px;border-radius:4px;object-fit:cover;flex-shrink:0;margin-right:6px;vertical-align:middle">') if _icon[:1] != '<' else ('<div style="width:20px;height:20px;flex-shrink:0;margin-right:6px;border-radius:4px;overflow:hidden">' + _icon.replace('<svg ', '<svg width="100%" height="100%" ', 1) + '</div>')) if (isinstance(_icon, str) and _icon) else ''
+            _icon_html = '<span id="ic-' + dir + '" style="display:contents">' + _app_icon_html(_vd) + '</span>'
             _vrow = f'<div><span style="font-size:.92rem;font-weight:700;color:#fff">{dir}</span>{_vn_span}</div><div style="font-size:.7rem;color:var(--muted);margin-top:1px">{sz}</div>{_upd_note}'
             applist += f'<div class="download-item" style="flex-direction:column;align-items:stretch"><div style="display:flex;align-items:flex-start;justify-content:space-between"><div style="display:flex;min-width:0;flex:1">{_icon_html}<div style="min-width:0">{_vrow}</div></div><div style="display:flex;gap:6px;flex-shrink:0;margin-left:8px">' + _run_button_html(dir) + upd_btn + """<button class="btn btn-sm" style="background:#ff4b4b;color:#fff;padding:7px 9px" onclick="if(confirm('Delete """+dir+"""?'))del"""+dir+"""(event)">&#x2715;</button>
 <script>function install"""+dir+"""(e){_busyWait("/?install="""+dir+"""",e.currentTarget)}
-function del"""+dir+"""(e){_busyWait("/?delete="""+dir+"""",e.currentTarget)}</script></div></div>""" + _vdh + '</div>'
+function del"""+dir+"""(e){_busyWait("/?delete="""+dir+"""",e.currentTarget)}</script></div></div>""" + '<div id="dt-' + dir + '" data-ver="' + (l_ver or r_ver) + '">' + _vdh + '</div></div>'
         else:
             _vd = getattr(load_settings, 'remote_ver_data', {}).get(dir, {})
             _vdh = _ver_detail_html(_vd, r_ver)
             _vn_span = f'<span style="font-size:.75rem;color:#f0c800;font-weight:600;margin-left:6px">v{r_ver}</span>' if r_ver else ''
-            _emoji = _vd.get('emoji', '')
-            _icon = _vd.get('icon', 0)
-            _icon_html = (f'<span style="font-size:.95rem;margin-right:5px;flex-shrink:0">{_emoji}</span>') if _emoji else (('<img src="data:' + ('image/jpeg' if _icon[:4]=='/9j/' else 'image/png') + ';base64,' + _icon + '" width="20" height="20" style="width:20px;height:20px;border-radius:4px;object-fit:cover;flex-shrink:0;margin-right:6px;vertical-align:middle">') if _icon[:1] != '<' else ('<div style="width:20px;height:20px;flex-shrink:0;margin-right:6px;border-radius:4px;overflow:hidden">' + _icon.replace('<svg ', '<svg width="100%" height="100%" ', 1) + '</div>')) if (isinstance(_icon, str) and _icon) else ''
+            _icon_html = '<span id="ic-' + dir + '" style="display:contents">' + _app_icon_html(_vd) + '</span>'
             _vrow = f'<div><span style="font-size:.92rem;font-weight:400;color:var(--muted)">{dir}</span>{_vn_span}</div>'
             applist += f'<div class="download-item" style="flex-direction:column;align-items:stretch"><div style="display:flex;align-items:flex-start;justify-content:space-between"><div style="display:flex;min-width:0;flex:1">{_icon_html}<div style="min-width:0">{_vrow}</div></div>' + """<button class="btn btn-sm btn-success" style="flex-shrink:0;margin-left:8px" onclick="install"""+dir+"""(event)">&#x2B07; Install</button>
-<script>function install"""+dir+"""(e){_busyWait("/?install="""+dir+"""",e.currentTarget)}</script></div>""" + _vdh + '</div>'
+<script>function install"""+dir+"""(e){_busyWait("/?install="""+dir+"""",e.currentTarget)}</script></div>""" + '<div id="dt-' + dir + '" data-ver="' + r_ver + '">' + _vdh + '</div></div>'
+    if pending:
+        applist += "<div id='sd-pending' hidden data-base='" + settings["repository_url"] + "' data-apps='" + json.dumps(pending) + "'></div>"
     return applist
 
 
-def css():
-    return """
-:root{--bg:#08080f;--surface:#111118;--surface2:#1c1c2a;--surface3:#26263a;--accent:#7c6fff;--accent2:#00d4ff;--text:#eeeef5;--muted:#7070a0;--border:rgba(120,120,255,.1);--r:10px;--r-lg:16px;--shadow:0 4px 24px rgba(0,0,0,.5)}
-*{box-sizing:border-box;margin:0;padding:0}
-body{background:var(--bg);color:var(--text);font-family:'Segoe UI',system-ui,-apple-system,sans-serif;min-height:100vh;padding-bottom:40px}
+NAV_CSS = """
 .navbar{position:sticky;top:0;z-index:100;background:rgba(8,8,15,.85);border-bottom:1px solid var(--border);padding:0 16px;display:flex;align-items:center;height:52px;gap:6px;backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
 .nav-brand{font-weight:800;font-size:.9rem;color:#fff;margin-right:6px;text-decoration:none;letter-spacing:-.2px;flex-shrink:0}
 .nav-sep{color:var(--muted);opacity:.5;margin-right:6px;font-size:.85rem;flex-shrink:0}
@@ -506,6 +615,30 @@ body{background:var(--bg);color:var(--text);font-family:'Segoe UI',system-ui,-ap
 .nav-info,.nav-perf{display:none}
 .nav-menu-info{display:block}
 }
+.wifi-nav{position:relative;flex-shrink:0}
+.wifi-nav>summary{height:30px;display:flex;align-items:center;padding:0 8px;border:1px solid var(--border);border-radius:8px;color:var(--muted);font-size:.65rem;letter-spacing:.3px;white-space:nowrap;list-style:none;cursor:pointer}
+.wifi-nav>summary::-webkit-details-marker{display:none}
+.wifi-nav[open]>summary{color:var(--text);border-color:var(--accent)}
+.wifi-nav-panel{position:absolute;right:0;top:calc(100% + 8px);width:min(300px,calc(100vw - 28px));padding:12px;background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);box-shadow:var(--shadow);z-index:110;display:flex;flex-direction:column;gap:8px}
+.wifi-nav-row{display:flex;align-items:center;justify-content:space-between}
+.wifi-nav-panel label{font-size:.68rem;color:var(--muted)}
+.wifi-nav-panel select,.wifi-nav-panel input{width:100%;height:34px;padding:0 8px;font-size:.8rem;color:var(--text);background:var(--surface2);border:1px solid var(--border);border-radius:8px;font-family:inherit}
+.wifi-nav-rescan{background:none;border:1px solid var(--border);border-radius:6px;color:var(--muted);cursor:pointer;width:28px;height:24px;font-size:.85rem}
+.wifi-nav-rescan:hover{color:var(--text)}
+.wifi-nav-rescan:disabled{opacity:.4}
+.wifi-nav-connect{height:34px;border-radius:8px;border:none;background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;font-weight:600;cursor:pointer;font-family:inherit}
+.wifi-nav-connect:disabled{opacity:.5}
+@keyframes reboot-blink{0%,100%{color:#ff6060;border-color:rgba(255,96,96,.7);background:rgba(255,96,96,.15)}50%{color:var(--muted);border-color:var(--border);background:transparent}}
+.nav-x.reboot-needed{animation:reboot-blink 1s ease-in-out infinite}
+"""
+
+
+def css():
+    return """
+:root{--bg:#08080f;--surface:#111118;--surface2:#1c1c2a;--surface3:#26263a;--accent:#7c6fff;--accent2:#00d4ff;--text:#eeeef5;--muted:#7070a0;--border:rgba(120,120,255,.1);--r:10px;--r-lg:16px;--shadow:0 4px 24px rgba(0,0,0,.5)}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font-family:'Segoe UI',system-ui,-apple-system,sans-serif;min-height:100vh;padding-bottom:40px}
+""" + NAV_CSS + """
 .page{max-width:480px;margin:0 auto;padding:16px 14px}
 .logo{text-align:center;padding:26px 0 18px}
 .logo h1{font-size:1.8rem;font-weight:800;color:#fff;letter-spacing:-.5px}
@@ -564,13 +697,14 @@ input[type="color"]::-webkit-color-swatch{border:none;border-radius:5px}
 .seg button{flex:1;padding:6px 10px;border:none;border-radius:8px;font-size:.8rem;font-weight:600;cursor:pointer;background:none;color:var(--muted);transition:all .15s}
 .seg button.on{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;box-shadow:0 2px 8px rgba(124,111,255,.3)}
 .action-row{display:flex;gap:8px;flex-wrap:wrap}.action-row-fill{flex-wrap:nowrap}.action-row-fill .btn{flex:1;min-width:0;padding-left:4px;padding-right:4px;justify-content:center;text-align:center}
+.settings-actions{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,3fr);gap:8px}
+.settings-actions .btn{min-width:0;padding-left:4px;padding-right:4px}
+.settings-actions .btn-danger{font-size:.8rem}
 .back-btn{display:inline-flex;align-items:center;gap:6px;color:var(--muted);text-decoration:none;font-size:.83rem;padding:8px 13px;border-radius:var(--r);background:var(--surface);border:1px solid var(--border);margin-top:14px;transition:color .15s,border-color .15s}
 .back-btn:hover{color:var(--text);border-color:var(--accent)}
 .error-msg{color:#ff7070;font-size:.82rem;margin-top:10px;text-align:center}
 @keyframes spin{to{transform:rotate(360deg)}}
 @keyframes store-pulse{0%,100%{box-shadow:0 2px 12px rgba(0,176,80,.3),0 0 0 0 rgba(220,220,255,0)}60%{box-shadow:0 2px 12px rgba(0,176,80,.3),0 0 0 5px rgba(220,220,255,.22)}}
-@keyframes reboot-blink{0%,100%{color:#ff6060;border-color:rgba(255,96,96,.7);background:rgba(255,96,96,.15)}50%{color:var(--muted);border-color:var(--border);background:transparent}}
-.nav-x.reboot-needed{animation:reboot-blink 1s ease-in-out infinite}
 .busy-warn{position:fixed;top:52px;left:0;right:0;background:linear-gradient(90deg,#c8a800,#f5e040);color:#111;text-align:center;font-weight:700;font-size:.86rem;padding:10px;z-index:200;letter-spacing:.3px}
 """
 
@@ -611,6 +745,54 @@ _NAV_ICON_PATHS = {
 def _nav_icon(name):
     return f'<svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">{_NAV_ICON_PATHS[name]}</svg>'
 
+_WIFI_NAV_JS = """
+(function(){
+  var ss=document.getElementById('nav-ssid'); if(!ss) return;
+  var man=document.getElementById('nav-ssid-manual'), pw=document.getElementById('nav-password');
+  var rs=document.getElementById('nav-rescan'), cn=document.getElementById('nav-connect');
+  function sendSSID(v,ch){fetch('/system/wifi/ssid?v='+encodeURIComponent(v)+'&channel='+(ch||''),{method:'POST'});}
+  function applySel(){
+    if(ss.value==='__manual__'){man.style.display='block';return;}
+    man.style.display='none';
+    sendSSID(ss.value, ss.options[ss.selectedIndex].getAttribute('data-ch'));
+  }
+  ss.addEventListener('change',applySel);
+  man.addEventListener('blur',function(){if(man.value)sendSSID(man.value,'');});
+  pw.addEventListener('blur',function(){if(pw.value)fetch('/system/wifi/password?v='+encodeURIComponent(pw.value),{method:'POST'});});
+  rs.addEventListener('click',function(){
+    var cur=ss.value==='__manual__'?man.value:ss.value;
+    rs.disabled=true;
+    fetch('/system/wifi/scan?current='+encodeURIComponent(cur)).then(function(r){return r.text();})
+      .then(function(h){ss.innerHTML=h;applySel();}).finally(function(){rs.disabled=false;});
+  });
+  cn.addEventListener('click',function(){
+    cn.disabled=true;
+    fetch('/system/wifi/connect').then(function(){location.reload();}).catch(function(){cn.disabled=false;});
+  });
+})();
+"""
+
+def _wifi_nav():
+    # WiFi menu in the navbar, on every page and app. Uses the same
+    # /system/wifi/* routes as the settings card (wlan.py), so it writes the
+    # shared settings. The picker starts with the stored network only; the
+    # rescan button scans on demand (scanning while connected can drop the AP).
+    import wlan
+    ssid = str(settings.get("ssid", ""))
+    return ('<details class="wifi-nav">'
+            '<summary title="WiFi">&#9881; WiFi</summary>'
+            '<div class="wifi-nav-panel">'
+            '<div class="wifi-nav-row"><label for="nav-ssid">Network</label>'
+            '<button type="button" class="wifi-nav-rescan" id="nav-rescan" title="Rescan for networks">&#x21bb;</button></div>'
+            '<select id="nav-ssid">' + wlan._current_options(ssid) + '</select>'
+            '<input type="text" id="nav-ssid-manual" placeholder="Network name" style="display:none">'
+            '<label for="nav-password">Password</label>'
+            '<input type="password" id="nav-password" placeholder="Enter password" autocomplete="off">'
+            '<button type="button" class="wifi-nav-connect" id="nav-connect">Connect</button>'
+            '</div>'
+            '<script>' + _WIFI_NAV_JS + '</script>'
+            '</details>')
+
 def navbar(title=None, app=False):
     # Shared navbar: logo always top-left (doubles as back/home), only the
     # title and the menu's last item (Restart Device vs Exit App) vary.
@@ -642,6 +824,7 @@ def navbar(title=None, app=False):
 <div class="nav-spacer"></div>
 <div class="nav-info">{ro_badge}<span id="clk"></span><span>{ip}</span></div>
 {_sig_bars(rssi)}
+{_wifi_nav()}
 <div class="nav-perf" id="perf" title="Main loop time / free memory">
 <div class="nav-perf-row"><span class="nav-perf-label">LOOP</span><span id="perf-loop">{perf['loop_ms']}ms</span></div>
 <div class="nav-perf-row"><span class="nav-perf-label">MEM</span><span id="perf-mem">{perf['mem_pct']}% ({perf['mem_free']} free)</span></div>
@@ -705,7 +888,7 @@ function sav(e){{e.preventDefault();var b=new URLSearchParams(new FormData(e.tar
 def _preset_buttons():
     def _pbtn(label, s, w, h, svg, rot=None):
         rot_js = f"var _r=document.getElementById('rotation');if(_r){{_r.value={rot};var _rv=document.getElementById('v_rotation');if(_rv)_rv.textContent={rot};}}" if rot is not None else ""
-        return f'<button class="btn btn-sm" onclick="if(confirm(\'Switch to {label} ({w}x{h})? Device will reboot.\')){{var _ew=document.getElementById(\'width\');if(_ew){{_ew.value={w};var _vw=document.getElementById(\'v_width\');if(_vw)_vw.textContent={w};}}var _eh=document.getElementById(\'height\');if(_eh){{_eh.value={h};var _vh=document.getElementById(\'v_height\');if(_vh)_vh.textContent={h};}}{rot_js}fetch(\'/system/preset?s={s}\',{{method:\'POST\'}})}}" title="{label} {w}x{h}">{svg}<br><span style="font-size:.6rem">{label}</span></button>'
+        return f'<button class="btn btn-sm" onclick="var _ew=document.getElementById(\'width\');if(_ew){{_ew.value={w};var _vw=document.getElementById(\'v_width\');if(_vw)_vw.textContent={w};}}var _eh=document.getElementById(\'height\');if(_eh){{_eh.value={h};var _vh=document.getElementById(\'v_height\');if(_vh)_vh.textContent={h};}}{rot_js}fetch(\'/system/preset?s={s}\',{{method:\'POST\'}})" title="{label} {w}x{h}">{svg}<br><span style="font-size:.6rem">{label}</span></button>'
     return ''.join([
         _pbtn('XS','xs',64,32,'<svg width="20" height="16" viewBox="0 0 20 16"><rect x="4" y="4" width="12" height="8" rx="1" fill="black" stroke="currentColor" stroke-width="1.5"/></svg>'),
         _pbtn('X','x',128,32,'<svg width="28" height="16" viewBox="0 0 28 16"><rect x="2" y="4" width="24" height="8" rx="1" fill="black" stroke="currentColor" stroke-width="1.5"/></svg>'),
@@ -761,50 +944,44 @@ def _apps_content():
 def select_app():
     return _shell(_apps_content())
 
-@ampule.route('/settingsx')
-def _settings(request):
-    global settings
-    print(__main__.settings)
-    return (200, {}, str(settings))
-
 @ampule.route('/', method="POST")
 def webinterface_post(request):
     global settings
     print("POSTED! ", request.params)
-    try:
-        pairs = request.body.split('&')
-        parsed_data = {}
-        for pair in pairs:
-            key, value = pair.split('=')
-            parsed_data[key] = url_decoder(value)
-        request.params = parsed_data
-        print(parsed_data)
-        print("POSTED body:", request.body)
-        for setting in parsed_data:
-            if parsed_data[setting] or setting in ("autostart", "screensaver"):
-                try:
-                    val = parsed_data[setting]
-                    if setting not in ("autostart", "screensaver") and setting in settings and type(settings[setting]) is int:
-                        val = int(val)
-                    settings[setting] = val
-                except: pass
-        clearscreen(True)
-        if not savesettings(settings):
-            wlan.STATUS = "Couldn't save settings (read-only filesystem)"
-        clearscreen(False)
-        __main__.autostart = settings.get("autostart", False)
-        __main__.screensaver_app = settings.get("screensaver", "")
-        try: apply_display_settings()
-        except Exception as e: print("apply_display_settings:", e)
-        render_home_screen()
-        return (200, {}, """<meta http-equiv="refresh" content="0; url=../" />""")
-    except: pass
+    # Query actions must not be consumed by the settings-body parser.
+    if not any(key in request.params for key in ("unlock", "delete", "install")):
+        try:
+            parsed_data = ampule.parse_qs(request.body)
+            request.params = parsed_data
+            print(parsed_data)
+            print("POSTED body:", request.body)
+            for setting in parsed_data:
+                if parsed_data[setting] or setting in ("autostart", "screensaver"):
+                    try:
+                        val = parsed_data[setting]
+                        if setting not in ("autostart", "screensaver") and setting in settings and type(settings[setting]) is int:
+                            val = int(val)
+                        settings[setting] = val
+                    except: pass
+            clearscreen(True)
+            if not savesettings(settings):
+                wlan.STATUS = "Couldn't save settings (read-only filesystem)"
+            clearscreen(False)
+            __main__.autostart = settings.get("autostart", False)
+            __main__.screensaver_app = settings.get("screensaver", "")
+            try: apply_display_settings()
+            except Exception as e: print("apply_display_settings:", e)
+            render_home_screen()
+            return (200, {}, """<meta http-equiv="refresh" content="0; url=../" />""")
+        except: pass
 
     try: 
         if "unlock" in request.params:
             try: 
-                with open("unlock","w") as f: f.write("")
-            except: pass
+                with open("/unlock","w") as f: f.write("")
+            except OSError as e:
+                print("Unlock failed:", e)
+                return (500, {}, "Couldn't unlock filesystem: couldn't write /unlock")
             import safemode
         if "delete" in request.params:
             dir = request.params["delete"]
@@ -854,7 +1031,7 @@ def webinterface_post(request):
             pprint("Done." if error_color != "red" else "Error!", 1, color=error_color, _clearscreen=True)
         if "install" in request.params:
             print(request.params["install"])
-            install_app(request.params["install"])
+            install_app(request.params["install"], request.params.get("third_party") == "1")
     except Exception as e: print(e)
     return (200, {}, """<meta http-equiv="refresh" content="0; url=../" />""")
 
@@ -877,7 +1054,9 @@ def preset(request):
             settings["tiles"] = 1
             if p == "xl": settings["rotation"] = 180
             savesettings(settings)
-            microcontroller.reset()
+            try: apply_display_settings()
+            except Exception as e: print("apply_display_settings:", e)
+            render_home_screen()
     return (200, {}, "")
 
 @ampule.route("/system/color_correct", method='POST')
@@ -885,7 +1064,9 @@ def color_correct(request):
     if request.params and "v" in request.params:
         settings["color_correct"] = request.params["v"] == "true"
         savesettings(settings)
-        microcontroller.reset()
+        try: apply_display_settings()
+        except Exception as e: print("apply_display_settings:", e)
+        render_home_screen()
     return (200, {}, "")
 
 @ampule.route("/system/rotate", method='POST')
@@ -917,7 +1098,7 @@ def _settings_content():
 {app_card}
 {adv_card}
 </form>
-""" + unlock + save_button(form_id="settingsform")
+""" + '<div class="settings-actions">' + unlock + save_button(form_id="settingsform") + '</div>'
 
 @ampule.route("/system/settings", method="GET")
 def settings_page(request):
@@ -930,10 +1111,7 @@ def settings_page(request):
 
 @ampule.route("/system/settings", method="POST")
 def _system_settings_save(request):
-    # webinterface_post is not settings-only -- it also handles wifi
-    # connect, unlock, and app delete/install, all chained as a fallback
-    # when the settings-body parse at its top fails -- so it stays whole,
-    # reused here rather than duplicated.
+    # Share settings saves and query actions with the home-page handler.
     return webinterface_post(request)
 
 @ampule.route("/save", method='POST')
@@ -942,20 +1120,113 @@ def _save(request):
     savesettings(settings)
     return (200, {}, '{"ok":true}')
 
-def _download_content():
+def _download_content(force=False):
     free = _free_space()
     total = _total_space()
     free_s = _fmt_size(free)
     used_pct = int((total - free) * 100 // total) if total else 0
     bar = f'<div style="margin-top:8px;height:7px;border-radius:4px;background:var(--surface3);overflow:hidden"><div style="height:100%;width:{used_pct}%;background:linear-gradient(90deg,#7c6fff,#00d4ff);border-radius:4px"></div></div><div style="display:flex;justify-content:space-between;font-size:.68rem;color:var(--muted);margin-top:4px"><span>{used_pct}% used</span><span>{free_s} free</span></div>'
-    apps = list_available_apps(get_updates())
+    # Render instantly from the in-RAM catalog; otherwise the page loads first and
+    # the slow GitHub fetch happens in /f/store while a spinner is shown.
+    if _cached_apps is not None and not force:
+        apps = list_available_apps(_cached_apps)
+        # cached list is already in the page; start detail loading once the helpers below exist
+        store_js = "_sdStart();"
+    else:
+        apps = '<div style="display:flex;justify-content:center;align-items:center;gap:10px;padding:24px 0;color:var(--muted);font-size:.85rem"><span style="display:inline-block;width:18px;height:18px;border:2px solid var(--surface3);border-top-color:var(--accent);border-radius:50%;animation:spin .6s linear infinite"></span>Loading apps...</div>'
+        store_js = "_loadStore(" + ("true" if force else "false") + ");"
     return """<div class="logo"><h1>Apps</h1><p>Install or update apps</p></div>
 <div class="card" style="padding:12px"><span style="font-size:.8rem;color:var(--muted)">Storage</span>""" + bar + """</div>
-<div class="card"><div class="section-title">Available</div>""" + str(apps) + """</div>"""
+<div class="card"><div class="section-title">Available</div><div id="store-list">""" + apps + """</div></div>
+<div class="card"><div class="section-title">About 3rd party apps</div>
+<p id="third-party-readme" style="font-size:.85rem;color:var(--muted);line-height:1.6;white-space:pre-line">Loading notice...</p></div>
+<div class="card"><div class="section-title">3rd party apps</div>
+<div id="third-party-content"><button class="btn btn-sm btn-success" onclick="_loadThirdPartyApps(this)">Load 3rd party apps</button></div></div>
+<script>
+function _busyWait(url,btn){
+    var old=btn.innerHTML;btn.disabled=true;btn.innerHTML='<span style="display:inline-block;width:14px;height:14px;border:2px solid #fff;border-top-color:transparent;border-radius:50%;animation:spin .6s linear infinite"></span>';
+    var w=document.createElement('div');w.className='busy-warn';w.textContent='\\u26A0 Writing to disk \\u2014 do not turn off!';document.body.appendChild(w);
+    fetch(url,{method:"POST"}).then(function(){w.remove();nav('/f/download')}).catch(function(){w.remove();btn.innerHTML=old;btn.disabled=false});}
+function installthirdparty(app,e){_busyWait("/?install="+encodeURIComponent(app)+"&third_party=1",e.currentTarget)}
+function _sdIcon(v){
+    var e=v.emoji||'',i=v.icon,n;
+    if(e){n=document.createElement('span');n.style.cssText='font-size:.95rem;margin-right:5px;flex-shrink:0';n.textContent=e;return n;}
+    if(typeof i!=='string'||!i)return null;
+    if(i.charAt(0)==='<'){n=document.createElement('div');n.style.cssText='width:20px;height:20px;flex-shrink:0;margin-right:6px;border-radius:4px;overflow:hidden';n.innerHTML=i.replace('<svg ','<svg width="100%" height="100%" ');return n;}
+    n=document.createElement('img');n.src='data:'+(i.indexOf('/9j/')===0?'image/jpeg':'image/png')+';base64,'+i;n.width=20;n.height=20;
+    n.style.cssText='width:20px;height:20px;border-radius:4px;object-fit:cover;flex-shrink:0;margin-right:6px;vertical-align:middle';return n;
+}
+function _sdApply(a,v){
+    var ic=document.getElementById('ic-'+a),dt=document.getElementById('dt-'+a);
+    if(!ic||!dt||!v||typeof v!=='object')return;
+    var n=_sdIcon(v),p,c,k;
+    ic.textContent='';if(n)ic.appendChild(n);
+    dt.textContent='';
+    if(v.description){p=document.createElement('div');p.style.cssText='font-size:.75rem;color:var(--muted);margin-top:3px';p.textContent=v.description;dt.appendChild(p);}
+    c=v['v'+dt.getAttribute('data-ver')];
+    if(c&&c.length){
+        p=document.createElement('div');p.style.cssText='font-size:.71rem;color:#888;margin-top:4px;line-height:1.6';
+        p.appendChild(document.createTextNode('v'+dt.getAttribute('data-ver')+':'));
+        for(k=0;k<c.length;k++){p.appendChild(document.createElement('br'));p.appendChild(document.createTextNode('-'+c[k]));}
+        dt.appendChild(p);
+    }
+}
+function _sdStart(){
+    var m=document.getElementById('sd-pending');
+    if(!m)return;
+    var apps=JSON.parse(m.getAttribute('data-apps'));
+    m.removeAttribute('id');
+    _sdRun(m.getAttribute('data-base'),apps);
+}
+function _sdRun(base,apps){
+    var miss=[];
+    function get(u){return fetch(u).then(function(r){
+        if(r.status===404)return null;
+        if(!r.ok)throw new Error(r.status);
+        return r.text().then(function(t){try{return JSON.parse(t)}catch(e){return null}});
+    });}
+    function slow(i){
+        if(i>=miss.length)return;
+        if(!document.getElementById('dt-'+miss[i]))return;
+        get('/f/store-detail?app='+encodeURIComponent(miss[i])).then(function(d){_sdApply(miss[i],d)}).catch(function(){}).then(function(){slow(i+1)});
+    }
+    Promise.all(apps.map(function(x){
+        return get(base+'apps/'+x[0]+'/v'+x[1]).then(function(d){_sdApply(x[0],d)}).catch(function(){miss.push(x[0])});
+    })).then(function(){slow(0)});
+}
+function _loadStore(force){
+    var box=document.getElementById('store-list');
+    if(!box)return;
+    box.innerHTML='<div style="display:flex;justify-content:center;align-items:center;gap:10px;padding:24px 0;color:var(--muted);font-size:.85rem"><span style="display:inline-block;width:18px;height:18px;border:2px solid var(--surface3);border-top-color:var(--accent);border-radius:50%;animation:spin .6s linear infinite"></span>Loading apps...</div>';
+    fetch('/f/store'+(force?'?reload=1':'')).then(function(r){return r.text().then(function(h){if(!r.ok)throw new Error(h);return h;})})
+    .then(function(h){if(!document.body.contains(box))return;box.innerHTML=h;_run(box);_sdStart();})
+    .catch(function(){if(!document.body.contains(box))return;box.innerHTML='<div style="text-align:center;padding:16px"><p style="color:#ff7777;margin-bottom:12px">Store loading failed. Check your connection and try again.</p><button class="btn btn-sm btn-warning" onclick="_loadStore(true)">&#x21BB; Try again</button></div>';});
+}
+function _loadThirdPartyApps(btn){
+    var box=document.getElementById('third-party-content');
+    btn.disabled=true;btn.textContent='Loading...';
+    fetch('/f/third-party').then(function(r){return r.text().then(function(h){if(!r.ok)throw new Error(h);return h;})})
+    .then(function(h){box.innerHTML=h;_run(box);})
+    .catch(function(){box.innerHTML='<p style="color:#ff7777;margin:8px 0">3rd party apps failed to load.</p><button class="btn btn-sm btn-warning" onclick="_loadThirdPartyApps(this)">Try again</button>';});
+}
+function _loadThirdPartyReadme(){
+    var notice=document.getElementById('third-party-readme');
+    if(!notice)return;
+    notice.textContent='Loading notice...';
+    fetch('/f/third-party-readme').then(function(r){
+        return r.text().then(function(text){if(!r.ok)throw new Error(text);return text;});
+    }).then(function(text){notice.textContent=text;})
+    .catch(function(){
+        notice.innerHTML='Notice could not be loaded. <button class="btn btn-sm btn-warning" onclick="_loadThirdPartyReadme()">Try again</button>';
+    });
+}
+""" + store_js + """_loadThirdPartyReadme();
+</script>"""
 
 @ampule.route('/download')
 def download(request):
-    return (200, {}, _shell(_download_content(), "Apps", "/f/download"))
+    force = request.params.get("reload") == "1"
+    return (200, {}, _shell(_download_content(force), "Apps", "/f/download"))
 
 @ampule.route("/f/apps")
 def _f_apps(request):
@@ -963,7 +1234,107 @@ def _f_apps(request):
 
 @ampule.route("/f/download")
 def _f_download(request):
-    return (200, {}, _download_content())
+    force = request.params.get("reload") == "1"
+    return (200, {}, _download_content(force))
+
+@ampule.route("/f/store")
+def _f_store(request):
+    force = request.params.get("reload") == "1"
+    return (200, {}, list_available_apps(get_updates(force)))
+
+@ampule.route("/f/store-detail")
+def _f_store_detail(request):
+    # Fallback for browsers that cannot reach raw.githubusercontent.com directly
+    app = request.params.get("app", "")
+    ver = getattr(load_settings, 'remote_versions', {}).get(app, "")
+    if not ver or app in ("/", "lib"):
+        return (404, {}, "{}")
+    cache = getattr(load_settings, 'remote_ver_data', None)
+    if cache is None:
+        cache = load_settings.remote_ver_data = {}
+    if app not in cache:
+        try:
+            vr = requests.get(settings["repository_url"] + "apps/" + app + "/v" + ver, headers={"User-Agent": "MatrixBox"}, timeout=5)
+            try:
+                cache[app] = json.loads(vr.text)
+            finally:
+                vr.close()
+        except Exception as e:
+            print("store detail error for " + app + ":", e)
+            return (503, {}, "{}")
+    return (200, {}, json.dumps(cache[app]))
+
+@ampule.route("/f/third-party")
+def _f_third_party(request):
+    try:
+        apps = _get_third_party_apps()
+    except Exception as e:
+        print("third-party app catalog error:", e)
+        return (503, {}, '<p style="color:#ff7777;margin:8px 0">3rd party apps failed to load.</p><button class="btn btn-sm btn-warning" onclick="_loadThirdPartyApps(this)">Try again</button>')
+    if not apps:
+        return (200, {}, '<p style="color:var(--muted);margin:8px 0">No 3rd party apps are available.</p>')
+    cards = ""
+    for app in apps:
+        try:
+            _, _, _, remote_version, metadata = _third_party_app_metadata(app)
+        except Exception as e:
+            print("third-party app metadata error for " + app + ":", e)
+            remote_version, metadata = "", {}
+        installed = False
+        try:
+            installed = "__init__.py" in os.listdir("/" + app)
+        except OSError:
+            pass
+        if installed:
+            local_version = _app_ver("/" + app)
+            version = "v" + local_version if local_version else _fmt_size(_dir_size("/" + app))
+            version_html = f'<span style="font-size:.75rem;color:#f0c800;font-weight:600;margin-left:6px">{version}</span>'
+            update_available = bool(remote_version and local_version != remote_version)
+            update_note = f'<div style="font-size:.7rem;color:#f0c800;margin-top:1px">&#x2192; v{remote_version} available</div>' if update_available else ""
+            install_label = "&#x21BB; Update" if update_available else "&#x21BB; Reinstall"
+            install_button = (
+                f"<button class=\"btn btn-sm\" style=\"background:linear-gradient(135deg,#00c85d,#00e676);color:#000;border:2px solid #f0c800\" onclick=\"installthirdparty('{app}',event)\">{install_label}</button>"
+                if update_available else
+                f"<button class=\"btn btn-sm btn-warning\" onclick=\"installthirdparty('{app}',event)\">{install_label}</button>"
+            )
+            actions = (
+                _run_button_html(app) +
+                install_button +
+                f"<button class=\"btn btn-sm\" style=\"background:#ff4b4b;color:#fff;padding:7px 9px\" onclick=\"if(confirm('Delete {app}?'))_busyWait('/?delete={app}',event.currentTarget)\">&#x2715;</button>"
+            )
+            size_html = f'<div style="font-size:.7rem;color:var(--muted);margin-top:1px">{_fmt_size(_dir_size("/" + app))}</div>'
+        else:
+            version_html = f'<span style="font-size:.75rem;color:#f0c800;font-weight:600;margin-left:6px">v{remote_version}</span>' if remote_version else ""
+            update_note = ""
+            actions = f"<button class=\"btn btn-sm btn-success\" onclick=\"installthirdparty('{app}',event)\">&#x2B07; Install</button>"
+            size_html = ""
+        icon_html = _app_icon_html(metadata)
+        details = _ver_detail_html(metadata, remote_version)
+        name_html = f'<div><span style="font-size:.92rem;font-weight:700;color:#fff">{app}</span>{version_html}</div>'
+        cards += (
+            '<div class="download-item" style="flex-direction:column;align-items:stretch">'
+            '<div style="display:flex;align-items:flex-start;justify-content:space-between">'
+            f'<div style="display:flex;min-width:0;flex:1">{icon_html}<div style="min-width:0">{name_html}{size_html}{update_note}</div></div>'
+            f'<div style="display:flex;gap:6px;flex-shrink:0;margin-left:8px">{actions}</div></div>'
+            + details + '</div>'
+        )
+    return (200, {}, cards)
+
+@ampule.route("/f/third-party-readme")
+def _f_third_party_readme(request):
+    url = _THIRD_PARTY_APPS_RAW + "README.md"
+    try:
+        response = requests.get(url, headers={"User-Agent": "MatrixBox"}, timeout=10)
+        try:
+            if response.status_code != 200:
+                raise RuntimeError("third-party README request returned HTTP " + str(response.status_code))
+            readme = response.text
+        finally:
+            response.close()
+    except Exception as e:
+        print("third-party README error:", e)
+        return (503, {"Content-Type": "text/plain; charset=utf-8"}, "Notice could not be loaded.")
+    return (200, {"Content-Type": "text/plain; charset=utf-8"}, readme)
 
 # Under /system/, so it stays reachable from every navbar, app or not --
 # polled every 30s.
@@ -1011,25 +1382,6 @@ def led_toggle(request):
     return (200, {}, json.dumps({"off": off}))
 
 
-def url_decoder(url):
-    url_decode = {"%C3A4":"�", "%20": " ", "%21": "!", "%22": "\"", "%23": "#", "%24": "$", "%25": "%", "%26": "&", "%27": "'", "%28": "(", "%29": ")", "%2A": "*", "%2B": "+", "%2C": ",", "%2D": "-", "%2E": ".", "%2F": "/", "%30": "0", "%31": "1", "%32": "2", "%33": "3", "%34": "4", "%35": "5", "%36": "6", "%37": "7", "%38": "8", "%39": "9", "%3A": ":", "%3B": ";", "%3C": "<", "%3D": "=", "%3E": ">", "%3F": "?", "%40": "@", "%41": "A", "%42": "B", "%43": "C", "%44": "D", "%45": "E", "%46": "F", "%47": "G", "%48": "H", "%49": "I", "%4A": "J", "%4B": "K", "%4C": "L", "%4D": "M", "%4E": "N", "%4F": "O", "%50": "P", "%51": "Q", "%52": "R", "%53": "S", "%54": "T", "%55": "U", "%56": "V", "%57": "W", "%58": "X", "%59": "Y", "%5A": "Z", "%5B": "[", "%5C": "\\", "%5D": "]", "%5E": "^", "%5F": "_", "%60": "`", "%61": "a", "%62": "b", "%63": "c", "%64": "d", "%65": "e", "%66": "f", "%67": "g", "%68": "h", "%69": "i", "%6A": "j", "%6B": "k", "%6C": "l", "%6D": "m", "%6E": "n", "%6F": "o", "%70": "p", "%71": "q", "%72": "r", "%73": "s", "%74": "t", "%75": "u", "%76": "v", "%77": "w", "%78": "x", "%79": "y", "%7A": "z", "%7B": "{", "%7C": "|", "%7D": "}", "%7E": "~", "%E2%82%AC": "\u20ac", "%E2%80%9A": "\u201a", "%C6%92": "\u0192", "%E2%80%9E": "\u201e", "%E2%80%A6": "\u2026", "%E2%80%A0": "\u2020", "%E2%80%A1": "\u2021", "%CB%86": "\u02c6", "%E2%80%B0": "\u2030", "%C5%A0": "\u0160", "%E2%80%B9": "\u2039", "%C5%92": "\u0152", "%C5%BD": "\u017d", "%E2%80%98": "\u2018", "%E2%80%99": "\u2019", "%E2%80%9C": "\u201c", "%E2%80%9D": "\u201d", "%E2%80%A2": "\u2022", "%E2%80%93": "\u2013", "%E2%80%94": "\u2014", "%CB%9C": "\u02dc", "%E2%84": "\u2122", "%C5%A1": "\u0161", "%E2%80": "\u203a", "%C5%93": "\u0153", "%C5%B8": "\u0178", "%C2%A1": "\u00a1", "%C2%A2": "\u00a2", "%C2%A3": "\u00a3", "%C2%A4": "\u00a4", "%C2%A5": "\u00a5", "%C2%A6": "\u00a6", "%C2%A7": "\u00a7", "%C2%A8": "\u00a8", "%C2%A9": "\u00a9", "%C2%AA": "\u00aa", "%C2%AB": "\u00ab", "%C2%AD": "\u00ac", "%C2%AE": "\u00ae", "%C2%AF": "\u00af", "%C2%B0": "\u00b0", "%C2%B1": "\u00b1", "%C2%B2": "\u00b2", "%C2%B3": "\u00b3", "%C2%B4": "\u00b4", "%C2%B5": "\u00b5", "%C2%B6": "\u00b6", "%C2%B7": "\u00b7", "%C2%B8": "\u00b8", "%C2%B9": "\u00b9", "%C2%BA": "\u00ba", "%C2%BB": "\u00bb", "%C2%BC": "\u00bc", "%C2%BD": "\u00bd", "%C2%BE": "\u00be", "%C2%BF": "\u00bf", "%C3%80": "\u00c0", "%C3%81": "\u00c1", "%C3%82": "\u00c2", "%C3%83": "\u00c3", "%C3%84": "\u00c4", "%C3%85": "\u00c5", "%C3%86": "\u00c6", "%C3%87": "\u00c7", "%C3%88": "\u00c8", "%C3%89": "\u00c9", "%C3%8A": "\u00ca", "%C3%8B": "\u00cb", "%C3%8C": "\u00cc", "%C3%8D": "\u00cd", "%C3%8E": "\u00ce", "%C3%8F": "\u00cf", "%C3%90": "\u00d0", "%C3%91": "\u00d1", "%C3%92": "\u00d2", "%C3%93": "\u00d3", "%C3%94": "\u00d4", "%C3%95": "\u00d5", "%C3%96": "\u00d6", "%C3%97": "\u00d7", "%C3%98": "\u00d8", "%C3%99": "\u00d9", "%C3%9A": "\u00da", "%C3%9B": "\u00db", "%C3%9C": "\u00dc", "%C3%9D": "\u00dd", "%C3%9E": "\u00de", "%C3%9F": "\u00df", "%C3%A0": "\u00e0", "%C3%A1": "\u00e1", "%C3%A2": "\u00e2", "%C3%A3": "\u00e3", "%C3%A4": "\u00e4", "%C3%A5": "\u00e5", "%C3%A6": "\u00e6", "%C3%A7": "\u00e7", "%C3%A8": "\u00e8", "%C3%A9": "\u00e9", "%C3%AA": "\u00ea", "%C3%AB": "\u00eb", "%C3%AC": "\u00ec", "%C3%AD": "\u00ed", "%C3%AE": "\u00ee", "%C3%AF": "\u00ef", "%C3%B0": "\u00f0", "%C3%B1": "\u00f1", "%C3%B2": "\u00f2", "%C3%B3": "\u00f3", "%C3%B4": "\u00f4", "%C3%B5": "\u00f5", "%C3%B6": "\u00f6", "%C3%B7": "\u00f7", "%C3%B8": "\u00f8", "%C3%B9": "\u00f9", "%C3%BA": "\u00fa", "%C3%BB": "\u00fb", "%C3%BC": "\u00fc", "%C3%BD": "\u00fd", "%C3%BE": "\u00fe", "%C3%BF": "\u00ff", 
-"%C4%8C":"\u010c",
-"%C4%86":"\u0106",
-"%C5%BD":"\u017d",
-"%C4%90":"\u0110",
-"%C5%A0":"\u0160",
-"%C4%8D":"\u010d",
-"%C4%87":"\u0107",
-"%C5%BE":"\u017e",
-"%C4%91":"\u0111",
-"%C5%A1":"\u0161",
-"%E2%82%BF":"?"}
-
-    url = url.replace("+", " ")
-    for char in url_decode: url = url.replace(char, url_decode[char])
-    return url
-
-
 ####################################################
 # REPL
 ####################################################
@@ -1062,9 +1414,9 @@ def _repl(request):
 def _ai_content():
     from load_settings import settings as _s
     _sets = _s()
-    _aip = _sets.get("ai_provider", "github")
-    _aik = _sets.get("ai_key", "")
-    _aim = _sets.get("ai_model", "openai/gpt-4o-mini")
+    _aip = _sets.get("ai_provider") or "openai"
+    _aim = json.dumps(_sets.get("ai_model") or "").replace("<", "\\u003c")
+    _key_status = "A key is stored. Leave blank to keep it for this provider." if _sets.get("ai_key") else "No key stored."
     def _sel(v): return ' selected' if _aip == v else ''
     return f"""<div class="logo"><h1>&#x1F916; AI Agent</h1><p>Chat with AI to modify your MatrixBox</p></div>
 <div class="card" id="ai-chat">
@@ -1074,28 +1426,45 @@ style="width:100%;background:var(--surface2);border:1.5px solid var(--border);bo
 <div style="display:flex;gap:8px;margin-top:8px">
 <button class="btn btn-full" id="ai-send" onclick="_aiSend()">&#x2728; Send</button>
 <button class="btn btn-sm btn-ghost" onclick="_aiClear()">Clear</button>
-<button class="btn btn-sm btn-ghost" onclick="_aiSync('refresh')" title="Download latest prompt from repo">&#x2B07; Pull</button>
-<button class="btn btn-sm btn-ghost" onclick="_aiSync('push')" title="Upload prompt to repo (owner only)">&#x2B06; Push</button>
+<button class="btn btn-sm btn-ghost" onclick="_aiSync(this)" title="Download latest prompt from repo">&#x2B07; Pull prompt</button>
+<button class="btn btn-sm btn-ghost" id="ai-restart" style="display:none" onclick="if(confirm('Restart device?'))fetch('/reset',{{method:'POST'}})">Restart device</button>
 </div>
+<p>Tools can change files and execute code on this device. Use only on a trusted network.
+Requests may take a minute per step; the device loop waits during cloud calls. Never run an unbounded loop.</p>
 </div>
 <div class="card" style="margin-top:12px"><div class="section-title">AI Settings</div>
+<p>GitHub Models was retired July 30, 2026. Neither classic nor fine-grained PATs can restore its inference API.
+GitHub Copilot access is separate. Use a provider API key, not a GitHub PAT.</p>
+<p>For OpenAI: open <a href="https://platform.openai.com/api-keys" target="_blank" rel="noopener noreferrer">API keys</a>,
+create a project key, configure API billing and usage alerts, then enter it below.
+A ChatGPT subscription does not include API billing. Use a tool-capable Chat Completions model available to your account.</p>
 <label>Provider</label>
 <select id="ai_prov" onchange="_aip2()">
-<option value="github"{_sel('github')}>GitHub Models</option>
+<option value="github"{_sel('github')}>GitHub Models (retired)</option>
 <option value="anthropic"{_sel('anthropic')}>Anthropic (Claude)</option>
 <option value="openai"{_sel('openai')}>OpenAI</option>
 <option value="gemini"{_sel('gemini')}>Google Gemini</option>
 <option value="openrouter"{_sel('openrouter')}>OpenRouter</option>
 </select>
 <label>API Key</label>
-<input type="password" id="ai_key" placeholder="Enter API key..." value="{_aik}">
+<input type="password" id="ai_key" autocomplete="new-password" placeholder="Enter provider API key...">
+<p>{_key_status}</p>
 <label>Model</label>
-<select id="ai_model"></select>
-<button class="btn btn-full" style="margin-top:8px" onclick="_aisave()">Save AI Settings</button>
+<input type="text" id="ai_model" placeholder="Provider model ID">
+<p>OpenAI/OpenRouter use native tool calling. Anthropic/Gemini retain the legacy JSON tool protocol.
+Keys are stored in settings.txt on device flash, not encrypted. Do not share that file.</p>
+<button class="btn btn-full" style="margin-top:8px" onclick="_aisave(this)">Save AI Settings</button>
+<button class="btn btn-full" style="margin-top:8px" onclick="_aiTest(this)">Test saved connection (no device tools)</button>
 </div>
 <script>
 var _aiLog=document.getElementById('ai-log');
 var _aiIn=document.getElementById('ai-input');
+var _aiBusy=false;
+function _aiJSON(url,options){{
+return fetch(url,options).then(function(r){{return r.json().then(function(d){{
+if(!r.ok)throw new Error(d.error||'HTTP '+r.status);return d;
+}})}});
+}}
 function _aiMsg(role,text){{
 var d=document.createElement('div');
 d.style.cssText='padding:8px 10px;margin:4px 0;border-radius:8px;white-space:pre-wrap;word-break:break-word;';
@@ -1106,11 +1475,16 @@ else{{d.style.background='var(--surface2)';d.style.borderLeft='3px solid var(--a
 d.textContent=text;_aiLog.appendChild(d);_aiLog.scrollTop=_aiLog.scrollHeight;}}
 function _aiSend(){{
 var msg=_aiIn.value.trim();if(!msg)return;
+if(_aiBusy)return;
+if(msg.length>4000){{_aiMsg('error','Message exceeds 4000 characters.');return;}}
+_aiBusy=true;
 _aiMsg('user',msg);_aiIn.value='';
 var btn=document.getElementById('ai-send');btn.disabled=true;btn.textContent='Thinking...';
-fetch('/ai/chat',{{method:'POST',body:msg}}).then(function(r){{return r.json()}}).then(function(d){{
+_aiJSON('/ai/chat',{{method:'POST',body:msg}}).then(function(d){{
 if(d.reply)_aiMsg('assistant',d.reply);
-else if(d.error)_aiMsg('error',d.error);
+if(d.error)_aiMsg('error',d.error);
+if(d.complete===false&&!d.error)_aiMsg('error','Task incomplete.');
+document.getElementById('ai-restart').style.display=d.restart_required?'':'none';
 if(d.results&&d.results.length){{
 d.results.forEach(function(r){{
 var s=r.tool+(r.path?' '+r.path:'')+(r.ok?' OK':' FAILED');
@@ -1122,27 +1496,38 @@ if(r.content)s+='\\n'+r.content.substring(0,500);
 _aiMsg('tool',s);
 }});}}
 }}).catch(function(e){{_aiMsg('error','Connection error: '+e.message);
-}}).finally(function(){{btn.disabled=false;btn.innerHTML='&#x2728; Send';}});
+}}).finally(function(){{_aiBusy=false;btn.disabled=false;btn.innerHTML='&#x2728; Send';}});
 }}
 function _aiClear(){{
 if(!confirm('Clear conversation history?'))return;
-fetch('/ai/clear',{{method:'POST'}}).then(function(){{_aiLog.innerHTML='';_aiMsg('assistant','History cleared. How can I help?');}});
+if(_aiBusy){{_aiMsg('error','Wait for the current request to finish.');return;}}
+_aiJSON('/ai/clear',{{method:'POST'}}).then(function(){{_aiLog.innerHTML='';_aiMsg('assistant','History cleared. How can I help?');}}).catch(function(e){{_aiMsg('error',e.message);}});
 }}
-function _aiSync(action){{
-var btn=event.target;btn.disabled=true;var t=btn.textContent;btn.textContent='...';
-fetch('/ai/'+action+'-prompt',{{method:'POST'}}).then(function(r){{return r.json()}}).then(function(d){{
-_aiMsg(d.ok?'assistant':'error',(action==='push'?'Push':'Pull')+': '+d.result);
+function _aiSync(btn){{
+btn.disabled=true;var t=btn.textContent;btn.textContent='...';
+_aiJSON('/ai/refresh-prompt',{{method:'POST'}}).then(function(d){{
+_aiMsg(d.ok?'assistant':'error','Pull: '+d.result);
 }}).catch(function(e){{_aiMsg('error',e.message);}}).finally(function(){{btn.disabled=false;btn.textContent=t;}});
 }}
-var _aim2={{github:[['openai/gpt-4o-mini','GPT-4o Mini'],['openai/gpt-4o','GPT-4o'],['openai/gpt-4.1-nano','GPT-4.1 Nano'],['openai/gpt-4.1-mini','GPT-4.1 Mini'],['meta/Llama-4-Scout-17B-16E-Instruct','Llama 4 Scout']],anthropic:[['claude-sonnet-4-20250514','Claude Sonnet 4'],['claude-haiku-4-20250414','Claude Haiku 4']],openai:[['gpt-4o-mini','GPT-4o Mini'],['gpt-4o','GPT-4o']],gemini:[['gemini-2.0-flash','Gemini 2.0 Flash'],['gemini-2.5-flash','Gemini 2.5 Flash']],openrouter:[['google/gemini-2.0-flash-exp:free','Gemini Flash (Free)'],['meta-llama/llama-4-scout-17b-16e-instruct:free','Llama 4 Scout (Free)']]}};
-function _aip2(){{var p=document.getElementById('ai_prov').value,s=document.getElementById('ai_model');s.innerHTML='';_aim2[p].forEach(function(m){{var o=document.createElement('option');o.value=m[0];o.textContent=m[1];s.appendChild(o)}});var cur='{_aim}';s.querySelectorAll('option').forEach(function(o){{if(o.value==cur)o.selected=true}})}}
-_aip2();
-function _aisave(){{var b='ai_provider='+document.getElementById('ai_prov').value+'&ai_key='+encodeURIComponent(document.getElementById('ai_key').value)+'&ai_model='+encodeURIComponent(document.getElementById('ai_model').value);fetch('/',{{method:'POST',body:b,headers:{{'Content-Type':'application/x-www-form-urlencoded'}}}}).then(function(){{document.getElementById('ai_key').style.borderColor='var(--accent)';setTimeout(function(){{document.getElementById('ai_key').style.borderColor=''}},1500)}})}}
+function _aip2(){{document.getElementById('ai_model').value='';document.getElementById('ai_key').value='';}}
+document.getElementById('ai_model').value={_aim};
+function _aisave(btn){{
+btn.disabled=true;
+var b={{provider:document.getElementById('ai_prov').value,key:document.getElementById('ai_key').value.trim(),model:document.getElementById('ai_model').value.trim()}};
+_aiJSON('/ai/settings',{{method:'POST',headers:{{'Content-Type':'application/json'}},body:JSON.stringify(b)}}).then(function(){{
+document.getElementById('ai_key').value='';_aiMsg('assistant','AI settings saved. Test the connection next.');
+}}).catch(function(e){{_aiMsg('error',e.message);}}).finally(function(){{btn.disabled=false;}});
+}}
+function _aiTest(btn){{
+btn.disabled=true;
+_aiJSON('/ai/test',{{method:'POST'}}).then(function(d){{_aiMsg(d.ok?'assistant':'error',d.ok?'Connection OK: '+d.reply:d.error);
+}}).catch(function(e){{_aiMsg('error',e.message);}}).finally(function(){{btn.disabled=false;}});
+}}
 _aiIn.addEventListener('keydown',function(e){{if(e.key==='Enter'&&!e.shiftKey){{e.preventDefault();_aiSend();}}}});
-fetch('/ai/history').then(function(r){{return r.json()}}).then(function(h){{
+_aiJSON('/ai/history').then(function(h){{
 if(h.length===0){{_aiMsg('assistant','Hello! I can read, write, and modify any file on your MatrixBox. What would you like to do?');return;}}
 h.forEach(function(m){{_aiMsg(m.role,m.content);}});
-}});
+}}).catch(function(e){{_aiMsg('error','History: '+e.message);}});
 </script>"""
 
 @ampule.route('/ai')
@@ -1159,29 +1544,75 @@ def _ai_chat(request):
     import gc
     gc.collect()
     try:
-        provider = settings.get("ai_provider", "github")
+        provider = settings.get("ai_provider", "")
         key = settings.get("ai_key", "")
-        model = settings.get("ai_model", "openai/gpt-4o-mini")
+        model = settings.get("ai_model", "")
         result = ai_agent.chat(request.body, provider, key, model)
         return (200, {}, json.dumps(result))
     except Exception as e:
-        return (200, {}, json.dumps({"error": str(e)}))
+        print("AI chat error:", type(e).__name__)
+        return (500, {}, json.dumps({"error": str(e)}))
+
+@ampule.route('/ai/settings', method='POST')
+def _ai_settings(request):
+    try:
+        data = json.loads(request.body)
+        if not isinstance(data, dict):
+            raise ValueError("Expected AI settings object")
+        provider, key, model = data.get("provider"), data.get("key", ""), data.get("model")
+        if provider == "github":
+            raise ValueError("GitHub Models is retired. Choose another provider; do not enter a PAT.")
+        if provider not in ("openai", "openrouter", "anthropic", "gemini"):
+            raise ValueError("Unknown AI provider")
+        if not isinstance(key, str) or not isinstance(model, str) or not model.strip():
+            raise ValueError("Enter a valid API key and model")
+        key, model = key.strip(), model.strip()
+        if not key and provider == settings.get("ai_provider"):
+            key = settings.get("ai_key", "")
+        if not key:
+            raise ValueError("Enter an API key for the selected provider")
+        if any(key.startswith(prefix) for prefix in ("github_pat_", "ghp_", "gho_")):
+            raise ValueError("A GitHub token cannot authenticate this provider")
+        if len(key) > 1024 or len(model) > 200:
+            raise ValueError("API key or model is too long")
+        updated = dict(settings)
+        updated.update({"ai_provider": provider, "ai_key": key, "ai_model": model})
+        if not savesettings(updated):
+            return (500, {}, json.dumps({"error": "Could not save settings. The device filesystem may be read-only."}))
+        settings.update(updated)
+        return (200, {}, '{"ok":true}')
+    except (ValueError, TypeError) as e:
+        return (400, {}, json.dumps({"error": str(e)}))
+
+@ampule.route('/ai/test', method='POST')
+def _ai_test(request):
+    try:
+        import ai_agent
+        result = ai_agent.test_connection(settings.get("ai_provider", ""),
+                                          settings.get("ai_key", ""), settings.get("ai_model", ""))
+        return (200, {}, json.dumps(result))
+    except Exception as e:
+        print("AI connection test error:", type(e).__name__)
+        return (500, {}, json.dumps({"error": str(e)}))
 
 @ampule.route('/ai/history')
 def _ai_history(request):
     try:
         import ai_agent
-        return (200, {}, json.dumps(ai_agent._history))
-    except:
-        return (200, {}, "[]")
+        return (200, {}, json.dumps(ai_agent.get_history()))
+    except Exception as e:
+        print("AI history error:", type(e).__name__)
+        return (500, {}, json.dumps({"error": str(e)}))
 
 @ampule.route('/ai/clear', method='POST')
 def _ai_clear(request):
     try:
         import ai_agent
-        ai_agent._history.clear()
+        ai_agent.clear_history()
         import gc; gc.collect()
-    except: pass
+    except Exception as e:
+        print("AI history clear error:", type(e).__name__)
+        return (500, {}, json.dumps({"error": str(e)}))
     return (200, {}, '{"ok":true}')
 
 @ampule.route('/ai/push-prompt', method='POST')
@@ -1189,7 +1620,7 @@ def _ai_push(request):
     try:
         import ai_agent
         r = ai_agent._push_prompt()
-        return (200, {}, json.dumps({"ok": True, "result": r}))
+        return (200, {}, json.dumps({"ok": r == "ok", "result": r}))
     except Exception as e:
         return (200, {}, json.dumps({"ok": False, "result": str(e)}))
 
@@ -1198,8 +1629,6 @@ def _ai_refresh(request):
     try:
         import ai_agent
         r = ai_agent._refresh_prompt()
-        return (200, {}, json.dumps({"ok": True, "result": r}))
+        return (200, {}, json.dumps({"ok": r == "ok", "result": r}))
     except Exception as e:
         return (200, {}, json.dumps({"ok": False, "result": str(e)}))
-
-

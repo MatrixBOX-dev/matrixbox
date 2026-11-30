@@ -114,10 +114,18 @@ def is_connected():
 def show_setup_on_led():
     # Show wifi name and device IP for setup instructions.
     # One space per pixel so name and IP align.
-    pprint("1. Connect to WiFi", line=1)
-    pprint(f"       {macid}", line=2, color="yellow")
-    pprint("2. Go to", line=3)
-    pprint(f"       http://{wifi.radio.ipv4_address_ap!s}", line=4)
+    pprint("1. Connect to WiFi", line=0)
+    pprint(f"       {macid}", line=1, color="orange")
+    pprint("2. Go to", line=2)
+    pprint(f"       http://{wifi.radio.ipv4_address_ap!s}", line=3)
+
+
+def show_status_on_led():
+    # Last connection error (STATUS) on line 5, in red. Cleared when there is none.
+    if STATUS:
+        pprint(STATUS, line=4, color="red")
+    else:
+        pprint("", line=5)
 
 
 def _current_options(current_ssid=""):
@@ -287,7 +295,7 @@ def setup_page(title="WiFi Setup"):
 
 @ampule.route("/system/wifi/scan", method="GET")
 def _scan(request):
-    current = web_interface.url_decoder(request.params.get("current", ""))
+    current = ampule.url_decoder(request.params.get("current", ""))
     options = _scan_options(current)
     return (200, {}, options)
 
@@ -295,7 +303,7 @@ def _scan(request):
 @ampule.route("/system/wifi/ssid", method="POST")
 def _set_ssid(request):
     if request.params and "v" in request.params:
-        settings["ssid"] = web_interface.url_decoder(request.params["v"])
+        settings["ssid"] = ampule.url_decoder(request.params["v"])
     if request.params and "channel" in request.params:
         try:
             settings["channel"] = int(request.params["channel"])
@@ -315,7 +323,7 @@ def _set_power(request):
 @ampule.route("/system/wifi/password", method="POST")
 def _set_password(request):
     if request.params and "v" in request.params:
-        settings["password"] = web_interface.url_decoder(request.params["v"])
+        settings["password"] = ampule.url_decoder(request.params["v"])
     return (200, {}, "")
 
 
