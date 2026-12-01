@@ -525,7 +525,16 @@ def _base_endpoint():
 # ConnectionManager, so its socket bookkeeping stays correct and complete
 # across reconnects instead of fragmenting into orphaned, un-closeable
 # pools.
-_pool = None
+#
+# That pool is NOT created here: main.py already owns one (`pool`, the same
+# object the /time app uses directly via `pool.socket()`), and it arrives
+# through `from __main__ import *` above. Making a second
+# socketpool.SocketPool(wifi.radio) gained nothing and only split socket
+# bookkeeping across two ConnectionManagers. Because the ConnectionManager
+# is keyed by pool identity, a Session built on main.py's pool shares
+# main.py's ConnectionManager. The fallback below runs only if main.py
+# ever stops exporting `pool`.
+_pool = globals().get("pool")
 _session = None
 
 def _get_session():
