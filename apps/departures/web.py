@@ -170,6 +170,12 @@ PAGE_TPL = """<!DOCTYPE html>
 {DEST_SCROLL_CHK}
 {DNS_SECTION}
 </details></div>
+<div class="card"><details>
+<summary>&#128295; {T_DEVELOPER}</summary>
+<table>
+<tr><td><b>Data server</b></td><td><input type="text" id="data_server" class="form-control" style="width:160px;display:inline" placeholder="{DATA_SERVER_VAL}" data-p="data_server" data-e="blur" data-enc="1"><br><small>host or host:port. Type "default" to restore data.t-skylt.se:90.</small></td></tr>
+</table>
+</details></div>
 <button type="button" class="btn btn-full" data-u="/?save=true">&#128190; {T_SAVE}</button>
 <div style="text-align:center;margin-top:14px"><small>For support, visit <a href="http://t-skylt.se">T-Skylt.se</a></small></div>
 <div id="opsdata" style="display:none">{OPS_JSON}</div>
@@ -683,6 +689,7 @@ def html():
         "SLEEP_CHK": sleep_html, "BUTTON_MODE_CHK": button_mode_html, "SHOW_STATION_CHK": show_stn_html,
         "T_SAVE": T["save"],
         "T_ADVANCED": T["advanced"],
+        "T_DEVELOPER": T["developer"],
         "T_TONE": T["tone"], "TONE_SWATCHES": tone_html,
         "FONT_SIZE_ROW": font_size_row,
         "XS_LINE_ID_CHK": xs_line_id_chk,
@@ -697,6 +704,7 @@ def html():
         "LINE_LENGTH_VAL": str(s["line_length"]),
         "T_SHOW_LINES": T["show_lines"],
         "SHOW_LINES_VAL": ",".join(s["show_lines"]) if isinstance(s["show_lines"], list) else str(s["show_lines"]),
+        "DATA_SERVER_VAL": "%s:%d" % functions.data_server(),
         "STRIP_DEST_VAL": ",".join(s.get("strip_dest", [])) if isinstance(s.get("strip_dest"), list) else str(s.get("strip_dest", "")),
         "DEST_ABBREV_VAL": ",".join([p[0] + "=" + p[1] for p in s.get("dest_abbrev", []) if isinstance(p, list) and len(p) == 2]) if isinstance(s.get("dest_abbrev"), list) else str(s.get("dest_abbrev", "")),
         "T_NO_MORE_DEP": T["no_more_departures_label"],
