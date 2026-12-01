@@ -78,7 +78,7 @@ PAGE_TPL = """<!DOCTYPE html>
 <span class="brand-mark" aria-hidden="true"><span>T</span><small>SKYLT</small></span>
 <span class="brand-name">Departures</span>
 </button>
-<a class="signup-link" href="http://subscription.t-skylt.se/" target="_blank" rel="noopener noreferrer">Sign up!</a>
+<a class="signup-link" href="http://subscription.matrixbox.app/" target="_blank" rel="noopener noreferrer">Sign up!</a>
 </header>
 <div class="card signup-card" id="signup-card">
 <input type="email" id="signup-email" class="form-control" value="{USER_EMAIL}" placeholder="your.name@example.com" autocomplete="email" aria-label="Email address">
