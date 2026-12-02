@@ -1,4 +1,4 @@
 {"description":"Live public transport departures around Europe (formerly known as T-Skylt)",
-"v0.986" : ["🇩🇰 users can now use their own API key to avoid server rate limit"],
+"v0.986" : ["Multiple Swedish API:s merged"],
 "icon":0,
 "emoji":"🚉"}
