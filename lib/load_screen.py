@@ -36,7 +36,7 @@ def _build_matrix(bit_depth):
                         addr_pins = addr_pins_placeholder,
                         clock_pin=board.IO11, latch_pin=board.IO12, output_enable_pin=board.IO13, tile=settings["tiles"],
                         serpentine=False, doublebuffer=True)
-    elif "N8R8" in machine: 
+    elif "N8R8" in machine or "N16R8" in machine: 
         addr_pins_placeholder = [board.GPIO3, board.GPIO8, board.GPIO18, board.GPIO17]
         if settings["height"] == 64: addr_pins_placeholder.append(board.GPIO21)
         return RGBMatrix(width=settings["width"], height=settings["height"], bit_depth=bit_depth,
