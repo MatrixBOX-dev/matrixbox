@@ -62,6 +62,7 @@ station_names_dict = dicts.station_names_dict
 first_start = True
 on_off_counter = 1
 new_version_available = 0
+server_msg = False   # True while the data server sends a message other than "Loading..."
 new_ver = 0
 starttime = time.monotonic()
 uptime = ""
