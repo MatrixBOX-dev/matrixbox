@@ -4,5 +4,6 @@
 "v0.989" : ["MatrixBOX icon in the browser tab"],
 "v0.990" : ["Long destination names scroll back and forth in the small list mode"],
 "v0.991" : ["The LED item in the web menu keeps the screen off, like a short press on the button", "No data is fetched while the screen is off (button, menu, timer or sleep)", "The switch for scrolling long destination names sends its own on/off state"],
+"v0.992" : ["Settings page uses the system stylesheet"],
 "icon":0,
 "emoji":"🚉"}

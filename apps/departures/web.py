@@ -1,6 +1,5 @@
 css = ""
-_nav_css = ""
-try: from css import _css as css, _nav_css
+try: from css import _app_css as css   # this app's own rules; the rest is the system stylesheet
 except: pass
 from dicts import language
 
@@ -250,7 +249,7 @@ _PARTS.append((PAGE_TPL[_tpl_last:], ""))
 
 def html():
     import varinit, functions
-    from web_interface import navbar, NAV_CSS
+    from web_interface import navbar, css as system_css
     num = varinit.screen_selector
     s = varinit.settings
     stn = s["stations"][num]
@@ -639,9 +638,8 @@ def html():
 
     # build page using pre-split template (single pass, no scanning)
     _v = {
-        # Shared navbar (web_interface) with its WiFi menu; NAV_CSS goes after
-        # this app's own CSS so its navbar rules win over the older ones in css.py.
-        "CSS": css + NAV_CSS + _nav_css, "TITLE": T["title"],
+        # The system stylesheet (it includes the shared navbar's rules), then this app's own.
+        "CSS": system_css() + css, "TITLE": T["title"],
         "NAVBAR": navbar(T["title"], app=True),
         "USER_EMAIL": str(s.get("user", "")).replace("&", "&amp;").replace('"', "&quot;").replace("<", "&lt;").replace(">", "&gt;"),
         "LED_OFF_CLS": led_off_cls,
@@ -729,6 +727,7 @@ def timer(_language, timer):
         try: timer[i][1]
         except: timer[i] = ["00:00", "00:00"]
     T = language[_language]["settings"]
+    from web_interface import css as _system_css
     days = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
     rows = ""
     for day in days:
@@ -746,6 +745,6 @@ def timer(_language, timer):
             + '<button type="button" class="btn btn-full btn-ghost" onclick="location.href=\'/\'">' + T["return"] + '</button>'
             + '<button type="button" class="btn btn-full btn-danger" onclick="location.href=\'/?cleartimer=true\'">' + T["clear"] + '</button></div>')
     return ('<!DOCTYPE html><html><head><meta name="viewport" content="width=device-width,initial-scale=1" charset="UTF-8">'
-            '<title>' + T["timer_title"] + '</title><style>' + css + _nav_css + '</style></head>'
+            '<title>' + T["timer_title"] + '</title><style>' + _system_css() + css + '</style></head>'
             '<body><nav class="navbar"><a class="nav-x" href="/" title="Back" style="margin-left:0">&#8592;</a>'
             '<span class="nav-title">' + T["timer_title"] + '</span></nav><div class="page">' + body + '</div></body></html>')

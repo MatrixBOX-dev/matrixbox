@@ -1,7 +1,4 @@
 #import microcontroller
-css = ""
-try: from css import _css as css
-except: pass
 from font_large import font_large
 from font_small import font_small
 from font_mini import font_mini
