@@ -82,6 +82,9 @@ while not varinit.exit:
             _ns = varinit.active_skin_ns
             if not _ns["animate_tick"]():
                 if time.monotonic() > varinit.shared["scroll_timer"] + updatedelay: varinit.shared["scroll_timer"] = _ns["render"]()
+        # Traffic disruption messages on the last row (XS)
+        if _skin == "list": ticker_tick()
+        else: ticker_hide()
         # Dest TileGrid smooth scroll (runs every main-loop iteration in listmode)
         if _skin == "list" and int(varinit.settings.get("dest_scroll", 0)):
             try:

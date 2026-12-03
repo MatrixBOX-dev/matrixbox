@@ -570,6 +570,10 @@ def html():
     devs_html = ""
     if op_code == "SL":
         devs_html = _chk("show_msgs", s["show_msgs"], "/?show_msgs=1", T["t_info"])
+        _mc = s.get("msgs_color", "orange")
+        devs_html += ('<div class="toggle-row"><label for="msgs_color" class="toggle-label">Message color</label>'
+                      '<select id="msgs_color" class="form-control" style="width:130px" data-p="msgs_color" data-e="change">'
+                      + _opt("white", _mc, "White") + _opt("gray", _mc, "Gray") + _opt("orange", _mc, "Orange") + '</select></div>')
 
     # sleep
     sleep_html = _chk("sleep", s["sleep"], "/?sleep=1", T["turn_off"])
@@ -604,24 +608,20 @@ def html():
     font_size_row = '<tr><td><b>' + T["font_mini"] + '</b></td><td>' + font_size_html + '</td></tr>' if if_long > 64 else ""
     xs_line_id_chk = _chk("XS_LINE_ID", s.get("xs_line_id", 0), "/?xs_line_id=switch", "Show line ID") if if_long <= 64 else ""
     multi_station_line_id_chk = _chk("MULTI_STATION_LINE_ID", s.get("multi_station_line_id", 0), "/?multi_station_line_id=switch", "Show line ID in multi-line list mode") if if_long > 64 else ""
+    _cc = s.get("clock_row_color", "white")
+    if _cc == "yellow": _cc = "orange"      # older saved value
     clock_row_html = (
-        '<tr><td><b>Clock row</b></td><td>' + _chk("SHOW_CLOCK_ROW", s.get("show_clock_row", 0), "/?show_clock_row=switch", "Show date/time instead of a departure") + '</td></tr>'
+        '<tr><td><b>Show clock</b></td><td>' + _chk("SHOW_CLOCK_ROW", s.get("show_clock_row", 0), "/?show_clock_row=switch", "Show date/time instead of a departure") + '</td></tr>'
         '<tr><td><b>Clock: show date</b></td><td>' + _chk("CLOCK_ROW_DATE", s.get("clock_row_date", 0), "/?clock_row_date=switch", "Include date") + '</td></tr>'
-        '<tr><td><b>Clock: position</b></td><td><select id="clock_row_position" class="form-control" style="width:130px;display:inline" data-p="clock_row_position" data-e="change">'
-        + _opt("bottom", s.get("clock_row_position", "bottom"), "Bottom row")
-        + _opt("top", s.get("clock_row_position", "bottom"), "Top row")
-        + '</select></td></tr>'
         '<tr><td><b>Clock: align</b></td><td><select id="clock_row_align" class="form-control" style="width:130px;display:inline" data-p="clock_row_align" data-e="change">'
         + _opt("left", s.get("clock_row_align", "left"), "Left")
         + _opt("center", s.get("clock_row_align", "left"), "Center")
         + _opt("right", s.get("clock_row_align", "left"), "Right")
         + '</select></td></tr>'
         '<tr><td><b>Clock: color</b></td><td><select id="clock_row_color" class="form-control" style="width:130px;display:inline" data-p="clock_row_color" data-e="change">'
-        + _opt("white", s.get("clock_row_color", "white"), "White")
-        + _opt("yellow", s.get("clock_row_color", "white"), "Yellow / amber")
-        + _opt("red", s.get("clock_row_color", "white"), "Red")
-        + _opt("green", s.get("clock_row_color", "white"), "Green")
-        + _opt("blue", s.get("clock_row_color", "white"), "Blue")
+        + _opt("white", _cc, "White")
+        + _opt("gray", _cc, "Gray")
+        + _opt("orange", _cc, "Orange")
         + '</select></td></tr>'
     )
     # dest_scroll
@@ -742,8 +742,8 @@ def timer(_language, timer):
                  'function send(){if(s.value&&e.value)fetch("/?set_timer=' + day + '&start="+encodeURIComponent(s.value+"to="+e.value),{method:"GET"})}'
                  's.addEventListener("change",send);e.addEventListener("change",send);})()</script>')
     body = ('<div class="card"><div class="section-title">' + T["timer_title"] + '</div>' + rows
-            + '<button type="button" class="btn btn-full btn-ghost" onclick="location.href=\'/\'">' + T["return"] + '</button>'
-            + '<button type="button" class="btn btn-full btn-danger" onclick="location.href=\'/?cleartimer=true\'">' + T["clear"] + '</button></div>')
+            + '<button type="button" class="btn btn-full" style="margin-top:14px" onclick="location.href=\'/\'">' + T["return"] + '</button>'
+            + '<button type="button" class="btn btn-full btn-dark" style="margin-top:8px" onclick="location.href=\'/?cleartimer=true\'">' + T["clear"] + '</button></div>')
     return ('<!DOCTYPE html><html><head><meta name="viewport" content="width=device-width,initial-scale=1" charset="UTF-8">'
             '<title>' + T["timer_title"] + '</title><style>' + _system_css() + css + '</style></head>'
             '<body><nav class="navbar"><a class="nav-x" href="/" title="Back" style="margin-left:0">&#8592;</a>'

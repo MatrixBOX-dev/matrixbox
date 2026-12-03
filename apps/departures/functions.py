@@ -160,6 +160,149 @@ def hide_scroll_layers():
         for _dtg in varinit.dest_tgs: _dtg.hidden = True
         varinit.overlay_tg.hidden = True
     except: pass
+    ticker_hide()
+
+def _blit_text(bmp, text, font, x, y, color=1):
+    # Plain text into a bitmap, without renderstring()'s side effects (night count, font
+    # switching). Returns the x after the last glyph. Multi-colour glyphs are skipped.
+    lower = font is fonts[2] if len(fonts) > 2 else False
+    fh = font["fontheight"]
+    bw, bh = bmp.width, bmp.height
+    for ch in text:
+        if lower: ch = ch.lower()
+        if ch not in font: ch = "_"
+        g = font[ch]
+        if not isinstance(g[1], int): continue
+        gw = g[0]
+        for wx in range(gw):
+            px = x + wx
+            if px < 0 or px >= bw: continue
+            shift = gw - wx
+            for h in range(fh):
+                py = y + h
+                if 0 <= py < bh and (g[h + 1] >> shift) & 1: bmp[px, py] = color
+        x += gw
+    return x
+
+def _text_width(text, font):
+    lower = font is fonts[2] if len(fonts) > 2 else False
+    total = 0
+    for ch in text:
+        if lower: ch = ch.lower()
+        if ch not in font: ch = "_"
+        g = font[ch]
+        if isinstance(g[1], int): total += g[0]
+    return total
+
+def show_station_name(seconds=3):
+    # "Periodically show station name" in the list view: the name alone on the screen,
+    # centred, in the text colour, for a few seconds. The list is drawn again right after.
+    name = str(varinit.settings["stations"]["1"]["mystation"]).strip()
+    if not name: return
+    xs = varinit.display.width <= 64
+    font = fonts[2] if (xs and len(fonts) > 2) else fonts[1]
+    width = varinit.display.width
+    while name and _text_width(name, font) > width: name = name[:-1]
+    hide_scroll_layers()
+    cls(topbottom)
+    x = (width - _text_width(name, font)) // 2
+    y = (varinit.display.height - font["fontheight"]) // 2 - varinit.tg3.y
+    _blit_text(topbottom, name, font, x, max(0, y), 1)
+    refresh()
+    time.sleep(seconds)
+    cls(topbottom)
+
+# ── Traffic disruption messages on the last row of the list (XS) ──────────────────────────
+# The last row is taken from the departures while there are messages. Each message runs once
+# from the right edge to the left, then the next one starts. code.py moves it (ticker_tick).
+TICKER_REFETCH = 600      # seconds between fetches of the message list
+TICKER_STEP = 0.03        # seconds per pixel
+_ticker = {"msgs": [], "idx": 0, "fetched": -100000, "w": 0, "x": 0, "loaded": False, "step_at": 0}
+
+def ticker_wanted():
+    try:
+        return (varinit.display.width <= 64 and not varinit.rotated
+                and int(varinit.settings.get("show_msgs", 0))
+                and varinit.settings["stations"]["1"]["operator"] in ("sl", "vt")
+                and varinit.shared["nightcount"] < 2
+                and getattr(varinit, "ticker_tg", None) is not None)
+    except Exception as e:
+        print("ticker:", e)
+        return False
+
+def ticker_hide():
+    try: varinit.ticker_tg.hidden = True
+    except: pass
+
+def ticker_reset():
+    # Station, operator or the setting changed: forget the messages and fetch again.
+    _ticker["msgs"] = []; _ticker["idx"] = 0; _ticker["fetched"] = -100000; _ticker["loaded"] = False
+    ticker_hide()
+
+def ticker_color():
+    try:
+        c = varinit.settings.get("msgs_color", "orange")
+        varinit.ticker_palette[1] = varinit.palette[8] if c == "white" else (varinit.palette[2] if c == "gray" else varinit.palette[1])
+    except: pass
+
+def _ticker_fetch():
+    now = time.monotonic()
+    if now < _ticker["fetched"] + TICKER_REFETCH: return
+    _ticker["fetched"] = now
+    try:
+        stn = varinit.settings["stations"]["1"]
+        data = json.loads(fetch_data(*data_server(), args="/get_deviations?country=" + stn["country"] + "&operator=" + stn["operator"] + "&station=" + str(stn["siteid"])))
+        msgs = [" ".join(str(m).split()) for m in data if str(m).strip()] if isinstance(data, list) else []
+        if msgs != _ticker["msgs"]:
+            _ticker["msgs"] = msgs; _ticker["idx"] = 0; _ticker["loaded"] = False
+    except Exception as e:
+        print("ticker fetch:", e)      # keep showing the messages we already have
+
+def _ticker_load():
+    msgs = _ticker["msgs"]
+    if not msgs: return False
+    text = msgs[_ticker["idx"] % len(msgs)]
+    _ticker["idx"] = (_ticker["idx"] + 1) % len(msgs)
+    bmp = varinit.ticker_bmp
+    font = fonts[2]
+    while text and _text_width(text, font) > bmp.width: text = text[:-1]
+    bmp.fill(0)
+    _ticker["w"] = _blit_text(bmp, text, font, 0, 0, 1)
+    _ticker["x"] = varinit.display.width
+    varinit.ticker_tg.x = _ticker["x"]
+    _ticker["loaded"] = True
+    return True
+
+def ticker_rows(trainlist):
+    """Called for each list that is about to be drawn. True when the last row belongs to the
+    messages (the list then gets one row less); also shows or hides the moving text."""
+    if not ticker_wanted() or not isinstance(trainlist, list) or not trainlist or not isinstance(trainlist[0], list):
+        ticker_hide()
+        return False
+    _ticker_fetch()
+    if not _ticker["msgs"]:
+        ticker_hide()
+        return False
+    if not _ticker["loaded"]: _ticker_load()
+    ticker_color()
+    rows = varinit.display.height // 6
+    varinit.ticker_tg.y = 1 + (rows - 1) * 6
+    varinit.ticker_tg.hidden = False
+    return True
+
+def ticker_tick():
+    # One pixel to the left per step; after the last pixel has left the screen the next message starts.
+    try:
+        tg = varinit.ticker_tg
+        if tg.hidden or not _ticker["loaded"]: return
+        now = time.monotonic()
+        if now < _ticker["step_at"]: return
+        _ticker["step_at"] = now + TICKER_STEP
+        _ticker["x"] -= 1
+        if _ticker["x"] < -_ticker["w"]: _ticker_load()
+        else: tg.x = _ticker["x"]
+        refresh()
+    except Exception as e: print("ticker tick:", e)
 
 def screen_message(line1, line2=None, color1="white", color2=True, _delay=0):
     """A message on an otherwise empty screen: line1 (grey unless color1=True for the
@@ -290,6 +433,7 @@ def colors():
     elif varinit.settings["color"] == 1: _color = (factor*40,factor*20,0)
     elif varinit.settings["color"] == 2: _color = (factor*20,factor*20,factor*20)
     varinit.palette[1] = _color
+    ticker_color()
     try: varinit.dest_palette[1] = _color
     except: pass
     try:
@@ -458,6 +602,23 @@ def disp_init():
     _overlay_group.append(varinit.overlay_tg)
     varinit.group.append(_overlay_group)
     varinit.dest_scroll_state = {}  # row_x -> {"overflow": int, "pos": int, "pause_end": float, "start_x": int}
+    # Traffic disruption messages (XS): one row high, above the list, black behind the text.
+    varinit.ticker_tg = None
+    if varinit.display.width <= 64:
+        try:
+            varinit.ticker_palette = displayio.Palette(2)
+            varinit.ticker_palette[0] = 0x000000
+            varinit.ticker_palette[1] = varinit.palette[1]
+            varinit.ticker_bmp = displayio.Bitmap(1600, 6, 2)
+            varinit.ticker_tg = displayio.TileGrid(varinit.ticker_bmp, pixel_shader=varinit.ticker_palette, x=varinit.display.width, y=0)
+            varinit.ticker_tg.hidden = True
+            _ticker_group = displayio.Group()
+            _ticker_group.append(varinit.ticker_tg)
+            varinit.group.append(_ticker_group)
+            _ticker["loaded"] = False
+        except Exception as e:
+            print("ticker init:", e)
+            varinit.ticker_tg = None
     #if varinit.if_long > 128: varinit.palette[2] = (50,30,0)      # svart
 
 
@@ -743,9 +904,8 @@ def get_departure(num = "1", dataout = [["1", "Data error...","","",""]]):
         if "demo" in os.listdir() or int(settings["show_my_station"]):
             _out = varinit.text[4]+ settings["stations"][num]["mystation"]
             if "demo" in os.listdir(): _out = "%-Skylt.se"
-            # Scrolling view only. In the list view the name was drawn over the first row
-            # and replaced by the list a moment later: a flash with no use.
             if not varinit.settings["listmode"]: renderstring(_out, 1,0,1, _cls=top)
+            elif "demo" not in os.listdir(): show_station_name()
         varinit.show_station_timer = time.monotonic()
     if varinit.use_cached_data and num in varinit.cached_departure_data:
         data = varinit.cached_departure_data[num]
@@ -1099,26 +1259,28 @@ def clock_string():
     hhmm = _z(t[3]) + ":" + _z(t[4])
     if int(varinit.settings.get("clock_row_date", 0)):
         datepart = _z(t[2]) + "." + _z(t[1]) + "." + _z(t[0] % 100)
-        return datepart + " * " + hhmm
+        return datepart + " - " + hhmm
     return hhmm
 
 def apply_clock_row(trainlist, is_clock_station=True):
     # Reserves the same row position (top or bottom) in every station's list,
     # so the clock can use the full display width in half mode without a
     # neighboring station ever having a real departure sharing that row.
-    if not int(varinit.settings.get("show_clock_row", 0)): return trainlist
-    # wrap a message string into a row so it still leaves room for the clock row below
+    # The clock is always the top row. The last row goes to the traffic messages when there
+    # are any (ticker_rows), so the departures get what is left in between.
+    _tick = ticker_rows(trainlist)
+    _clock = int(varinit.settings.get("show_clock_row", 0))
+    if not _clock and not _tick: return trainlist
+    # wrap a message string into a row so it still leaves room for the clock row
     if isinstance(trainlist, str):
         trainlist = [["", "", trainlist[:40], "", MSG_ROW_MARK]]
     if not isinstance(trainlist, list) or not trainlist: return trainlist
     if not isinstance(trainlist[0], list): return trainlist
     n = max(1, int(varinit.settings.get("maxdest", 1)))
+    if _tick: n = max(1, min(n, varinit.display.height // 6 - 1))
+    if not _clock: return trainlist[:n]
     kept = trainlist[:max(0, n - 1)]
-    reserved_row = ["0", "", clock_string() if is_clock_station else "", "", CLOCK_ROW_MARK]
-    if varinit.settings.get("clock_row_position", "bottom") == "top":
-        kept.insert(0, reserved_row)
-    else:
-        kept.append(reserved_row)
+    kept.insert(0, ["0", "", clock_string() if is_clock_station else "", "", CLOCK_ROW_MARK])
     return kept
 
 def _mask_overlay(x0, x1, y0, y1):
@@ -1172,6 +1334,7 @@ def list_mode(mini=False, half=False):
         for _dtg in varinit.dest_tgs: _dtg.hidden = True
         varinit.overlay_tg.hidden = True
         varinit.overlay_bmp.fill(0)
+        ticker_hide()        # shown again by ticker_rows() below, before the next refresh
         varinit.dest_scroll_state = {}
     except: pass
 
@@ -1390,7 +1553,8 @@ def list_mode(mini=False, half=False):
         
                 min_color = "white" if varinit.settings.get("listcolor_time", 0) or varinit.rotated else "yellow"
                 lin_color = "yellow" if not varinit.settings["listcolor"] else "white"
-                clock_color = varinit.settings.get("clock_row_color", "white")
+                # White, grey or orange (the text colour). Older saved values: yellow = orange.
+                clock_color = {"gray": "white", "orange": "yellow", "yellow": "yellow"}.get(varinit.settings.get("clock_row_color", "white"), "brightwhite")
                 if varinit.rotated or varinit.display.width <= 64:
                     added_space_w = 0
                     line = ""

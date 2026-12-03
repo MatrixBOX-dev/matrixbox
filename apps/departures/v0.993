@@ -5,6 +5,6 @@
 "v0.990" : ["Long destination names scroll back and forth in the small list mode"],
 "v0.991" : ["The LED item in the web menu keeps the screen off, like a short press on the button", "No data is fetched while the screen is off (button, menu, timer or sleep)", "The switch for scrolling long destination names sends its own on/off state"],
 "v0.992" : ["Settings page uses the system stylesheet"],
-"v0.993" : ["Cleaner display messages: no icons or symbols, grey status texts on an empty screen", "Save and WiFi errors are shown on the settings page"],
+"v0.993" : ["Cleaner display messages: no icons or symbols, grey status texts on an empty screen", "Save and WiFi errors are shown on the settings page", "XS: traffic disruption messages scroll on the last row, with a colour choice", "Clock is always the top row; colours White, Gray, Orange", "Station name shown centred on its own"],
 "icon":0,
 "emoji":"🚉"}

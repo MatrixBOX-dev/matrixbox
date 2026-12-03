@@ -315,6 +315,7 @@ def huvudsidan(request):
         stn["operator"] = request.params["operator"].lower()
         if "country" in request.params:
             varinit.deviations_list = []
+            functions.ticker_reset()
             stn["country"] = request.params["country"].lower()
         return (200, {}, "")
     elif "change_screen" in request.params:
@@ -399,6 +400,7 @@ def huvudsidan(request):
         return (200, {}, x)
     elif "show_msgs" in request.params:
         varinit.settings["show_msgs"] = 1 - varinit.settings["show_msgs"]
+        functions.ticker_reset()
         functions.switch(_screen=False)
         return (200, {}, "")
     elif "sleep" in request.params:
@@ -581,9 +583,10 @@ def huvudsidan(request):
         varinit.settings["clock_row_date"] = 1 - int(varinit.settings.get("clock_row_date", 0))
         functions.switch(_screen=False)
         return (200, {}, "")
-    elif "clock_row_position" in request.params:
-        v = request.params["clock_row_position"]
-        varinit.settings["clock_row_position"] = v if v in ("top", "bottom") else "bottom"
+    elif "msgs_color" in request.params:
+        v = request.params["msgs_color"]
+        varinit.settings["msgs_color"] = v if v in ("white", "gray", "orange") else "orange"
+        functions.ticker_color()
         functions.switch(_screen=False)
         return (200, {}, "")
     elif "clock_row_align" in request.params:
@@ -593,7 +596,7 @@ def huvudsidan(request):
         return (200, {}, "")
     elif "clock_row_color" in request.params:
         v = request.params["clock_row_color"]
-        varinit.settings["clock_row_color"] = v if v in ("white", "yellow", "red", "green", "blue") else "white"
+        varinit.settings["clock_row_color"] = v if v in ("white", "gray", "orange") else "white"
         functions.switch(_screen=False)
         return (200, {}, "")
     elif "multi_station_line_id" in request.params:
