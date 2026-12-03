@@ -1,5 +1,6 @@
 css = ""
-try: from css import _css as css
+_nav_css = ""
+try: from css import _css as css, _nav_css
 except: pass
 from dicts import language, flag as _flag_img
 
@@ -144,14 +145,14 @@ PAGE_TPL = """<!DOCTYPE html>
 </div><div class="col">{DIRECTION_SECTION}</div></div></div>
 </div>
 <div class="card"><details>
-<summary>&#9881; {T_ADVANCED}</summary>
+<summary>{T_ADVANCED}</summary>
 <table>
 <tr><td><b>{T_TONE}</b></td><td><div style="display:flex;gap:10px">{TONE_SWATCHES}</div></td></tr>
 {FONT_SIZE_ROW}
 {CLOCK_ROW_HTML}
 {DLR_SETTINGS_SECTION}
-<tr><td><b>Timer</b></td><td><button type="button" class="btn btn-sm" onclick="location.href='/?timer=set'">&#8987; Configure</button></td></tr>
-<tr><td><b>{T_ROTATION}</b></td><td><button type="button" class="btn btn-sm" data-u="/?rotate=1">&#128260; 90&deg;</button></td></tr>
+<tr><td><b>Timer</b></td><td><button type="button" class="btn btn-sm" onclick="location.href='/?timer=set'">Configure</button></td></tr>
+<tr><td><b>{T_ROTATION}</b></td><td><button type="button" class="btn btn-sm" data-u="/?rotate=1">90&deg;</button></td></tr>
 <tr><td><b>{T_POWER}</b></td><td><input type="text" id="power" class="form-control" style="width:80px;display:inline" placeholder="{POWER_VAL}" data-p="power" data-e="blur"></td></tr>
 <tr><td><b>{T_LINE_LENGTH}</b></td><td><input type="text" id="line_length" class="form-control" style="width:80px;display:inline" placeholder="{LINE_LENGTH_VAL}" data-p="line_length" data-e="blur"><br><small>{T_LINE_LENGTH_HELP}</small></td></tr>
 <tr><td><b>{T_SHOW_LINES}</b></td><td><input type="text" id="show_lines" class="form-control" style="width:160px;display:inline" placeholder="{SHOW_LINES_VAL}" data-p="show_lines" data-e="blur"></td></tr>
@@ -170,7 +171,7 @@ PAGE_TPL = """<!DOCTYPE html>
 {DNS_SECTION}
 </details></div>
 <div class="card"><details>
-<summary>&#128295; {T_DEVELOPER}</summary>
+<summary>{T_DEVELOPER}</summary>
 <table>
 <tr><td><b>Data server</b></td><td><input type="text" id="data_server" class="form-control" style="width:160px;display:inline" placeholder="{DATA_SERVER_VAL}" data-p="data_server" data-e="blur" data-enc="1"><br><small>host or host:port. Type "default" to restore data.t-skylt.se:90.</small></td></tr>
 </table>
@@ -637,7 +638,7 @@ def html():
     _v = {
         # Shared navbar (web_interface) with its WiFi menu; NAV_CSS goes after
         # this app's own CSS so its navbar rules win over the older ones in css.py.
-        "CSS": css + NAV_CSS, "TITLE": T["title"],
+        "CSS": css + NAV_CSS + _nav_css, "TITLE": T["title"],
         "NAVBAR": navbar(T["title"], app=True),
         "USER_EMAIL": str(s.get("user", "")).replace("&", "&amp;").replace('"', "&quot;").replace("<", "&lt;").replace(">", "&gt;"),
         "LED_OFF_CLS": led_off_cls,
@@ -742,6 +743,6 @@ def timer(_language, timer):
             + '<button type="button" class="btn btn-full btn-ghost" onclick="location.href=\'/\'">' + T["return"] + '</button>'
             + '<button type="button" class="btn btn-full btn-danger" onclick="location.href=\'/?cleartimer=true\'">' + T["clear"] + '</button></div>')
     return ('<!DOCTYPE html><html><head><meta name="viewport" content="width=device-width,initial-scale=1" charset="UTF-8">'
-            '<title>' + T["timer_title"] + '</title><style>' + css + '</style></head>'
+            '<title>' + T["timer_title"] + '</title><style>' + css + _nav_css + '</style></head>'
             '<body><nav class="navbar"><a class="nav-x" href="/" title="Back" style="margin-left:0">&#8592;</a>'
             '<span class="nav-title">' + T["timer_title"] + '</span></nav><div class="page">' + body + '</div></body></html>')
