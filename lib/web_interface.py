@@ -585,8 +585,8 @@ function del"""+dir+"""(e){_busyWait("/?delete="""+dir+"""",e.currentTarget)}</s
 NAV_CSS = """
 .navbar{position:sticky;top:0;z-index:100;background:rgba(8,8,15,.85);border-bottom:1px solid var(--border);padding:0 16px;display:flex;align-items:center;height:52px;gap:6px;backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
 .nav-brand{font-weight:800;font-size:.9rem;color:#fff;margin-right:6px;text-decoration:none;letter-spacing:-.2px;flex-shrink:0}
-.nav-size{color:var(--text);font-size:.62rem;font-weight:800;letter-spacing:.6px;line-height:1;padding:4px 6px;border:1px solid var(--border);border-radius:6px;text-decoration:none;margin-right:8px;flex-shrink:0}
-.nav-size:hover{border-color:var(--accent)}
+.nav-size{background:#fff;color:#000;font-size:.62rem;font-weight:800;letter-spacing:.6px;line-height:1;padding:5px 7px;border-radius:6px;text-decoration:none;margin-right:8px;flex-shrink:0}
+.nav-size:hover{opacity:.85}
 .nav-sep{color:var(--muted);opacity:.5;margin-right:6px;font-size:.85rem;flex-shrink:0}
 .nav-title{font-weight:600;font-size:.9rem;color:var(--muted);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .nav-link{color:var(--muted);text-decoration:none;font-size:.76rem;padding:5px 9px;border-radius:7px;transition:color .15s,background .15s;font-weight:500}
