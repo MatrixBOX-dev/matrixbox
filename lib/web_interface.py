@@ -332,8 +332,6 @@ def install_app(app, third_party=False):
                             try: os.remove(app + "/" + f)
                             except: pass
         except: pass
-        window.fill(0)
-        pprint("Done.", 1, _clearscreen=True)
         if _ext_raw:
             try:
                 with open("/" + app + "/.installed", "w") as f: f.write("")
@@ -342,9 +340,19 @@ def install_app(app, third_party=False):
             try:
                 with open("reboot_required", "w") as f: f.write("")
             except OSError: pass
-        __main__.show_logo()
+        _back_to_home_screen()
         
 
+
+def _back_to_home_screen():
+    # After an install or a delete: the normal start page again (logo, IP, "Select app:"
+    # and the first app), with the app list read afresh so a new app is in it.
+    load_settings.installed_apps_list = []
+    try: __main__.render_home_screen()
+    except Exception as e:
+        print("home screen:", e)
+        window.fill(0)
+        __main__.show_logo()
 
 def _repo_api_base():
     """Derive GitHub API repo path from repository_url.
@@ -587,7 +595,7 @@ function del"""+dir+"""(e){_busyWait("/?delete="""+dir+"""",e.currentTarget)}</s
             _vdh = _ver_detail_html(_vd, r_ver)
             _vn_span = f'<span style="font-size:.75rem;color:var(--accent);font-weight:600;margin-left:6px">v{r_ver}</span>' if r_ver else ''
             _icon_html = '<span id="ic-' + dir + '" style="display:contents">' + _app_icon_html(_vd) + '</span>'
-            _vrow = f'<div><span class="download-name">{dir}</span>{_vn_span}</div>'
+            _vrow = f'<div><span class="download-name not-installed">{dir}</span>{_vn_span}</div>'
             applist += f'<div class="download-item" style="flex-direction:column;align-items:stretch"><div style="display:flex;align-items:flex-start;justify-content:space-between"><div style="display:flex;min-width:0;flex:1">{_icon_html}<div style="min-width:0">{_vrow}</div></div>' + """<button class="btn btn-sm btn-success" style="flex-shrink:0;margin-left:8px" onclick="install"""+dir+"""(event)">Install</button>
 <script>function install"""+dir+"""(e){_busyWait("/?install="""+dir+"""",e.currentTarget)}</script></div>""" + '<div id="dt-' + dir + '" data-ver="' + r_ver + '">' + _vdh + '</div></div>'
     if pending:
@@ -665,6 +673,7 @@ body{background:var(--bg);color:var(--text);font-family:'Segoe UI',system-ui,-ap
 .app-item:last-child,.download-item:last-child{border-bottom:none}
 .app-name{font-size:.92rem;font-weight:500;text-transform:capitalize;color:var(--text)}
 .download-name{font-size:.92rem;font-weight:500;color:var(--text)}
+.download-name.not-installed{font-weight:300}
 label{display:block;font-size:.67rem;color:var(--muted);text-transform:uppercase;letter-spacing:.9px;margin:13px 0 5px;font-weight:600}
 input[type="text"],input[type="password"],select{width:100%;background:var(--surface2);border:1.5px solid var(--border);border-radius:var(--r);padding:10px 12px;color:var(--text);font-size:.93rem;outline:none;transition:border-color .15s,box-shadow .15s;-webkit-appearance:none}
 input[type="text"]:focus,input[type="password"]:focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(255,138,31,.2)}
@@ -1064,8 +1073,11 @@ def webinterface_post(request):
                 os.chdir("/")
             try: os.rmdir(dir)
             except: pass
-            window.fill(0)
-            pprint("Done." if error_color != "red" else "Error!", 1, color=error_color, _clearscreen=True)
+            if error_color == "red":
+                window.fill(0)
+                pprint("Error!", 1, color="red", _clearscreen=True)
+            else:
+                _back_to_home_screen()
         if "install" in request.params:
             print(request.params["install"])
             install_app(request.params["install"], request.params.get("third_party") == "1")
@@ -1346,7 +1358,7 @@ def _f_third_party(request):
             size_html = ""
         icon_html = _app_icon_html(metadata)
         details = _ver_detail_html(metadata, remote_version)
-        name_html = f'<div><span class="download-name">{app}</span>{version_html}</div>'
+        name_html = f'<div><span class="download-name{"" if installed else " not-installed"}">{app}</span>{version_html}</div>'
         cards += (
             '<div class="download-item" style="flex-direction:column;align-items:stretch">'
             '<div style="display:flex;align-items:flex-start;justify-content:space-between">'
