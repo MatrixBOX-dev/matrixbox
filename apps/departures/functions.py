@@ -269,7 +269,7 @@ def load_text():
     #http = "" if int(varinit.settings["long"]) == -1 else "http://"
     http = "" if varinit.matrix.width == 64 else"http://"
     if not varinit.settings["no_more_departures"]: varinit.settings["no_more_departures"] = dicts.language[settings["language"]]["display"]["no_more_departures"]
-    _logo = (BLANK * 2) + LOGO_CHAR + " "
+    _logo = ""   # the old logo tile is no longer drawn in front of the app or station name
     return [_logo+dicts.language[settings["language"]]["display"]["sign"],#+" v" + settings["version"] + "     ",
             "WIFI: " + settings["ssid"] + "      ",
             dicts.language[settings["language"]]["display"]["your_settings"],
@@ -743,8 +743,9 @@ def get_departure(num = "1", dataout = [["1", "Data error...","","",""]]):
         if "demo" in os.listdir() or int(settings["show_my_station"]):
             _out = varinit.text[4]+ settings["stations"][num]["mystation"]
             if "demo" in os.listdir(): _out = "%-Skylt.se"
+            # Scrolling view only. In the list view the name was drawn over the first row
+            # and replaced by the list a moment later: a flash with no use.
             if not varinit.settings["listmode"]: renderstring(_out, 1,0,1, _cls=top)
-            else: renderstring(_out, 100, 0, 1)
         varinit.show_station_timer = time.monotonic()
     if varinit.use_cached_data and num in varinit.cached_departure_data:
         data = varinit.cached_departure_data[num]

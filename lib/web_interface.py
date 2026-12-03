@@ -265,6 +265,7 @@ def install_app(app, third_party=False):
         try: os.chdir(app)
         except: pass
     error_color = "green"
+    _ok = False   # True only when every file was downloaded and written
     from load_screen import window
     try:
         try: microcontroller.cpu.frequency = 240000000
@@ -290,7 +291,7 @@ def install_app(app, third_party=False):
                 _draw_progress(x + 1, no_of_files, file, True)
                 try: resp.close()
                 except: pass
-                pprint("Failed", color="red", line=-1, _refresh=True)
+                pprint("Failed", color="white", line=-1, _refresh=True)
                 _why = "Install of " + ("system" if app == "/" else str(app)) + " failed: " + file + " (http " + str(resp.status_code) + ")"
                 load_settings.notify(_why, "error")
                 load_settings.log_error(_why)
@@ -313,11 +314,17 @@ def install_app(app, third_party=False):
                 load_settings.notify(_why, "error")
                 load_settings.log_error(_why)
         downloads = None
+        _ok = error_color != "red"
         #gc.collect()
     finally:
         try: microcontroller.cpu.frequency = 180000000
         except: pass
         os.chdir("/")
+        if not _ok:
+            # Failed: nothing below applies. The old version marker stays, so the Apps page
+            # still offers the update, and no restart is asked for.
+            _back_to_home_screen()
+            return
         # Update cached version: local now matches remote
         try:
             r_vers = getattr(load_settings, 'remote_versions', {})
