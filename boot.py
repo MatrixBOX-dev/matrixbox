@@ -46,14 +46,15 @@ if "unlock" in os.listdir():
     try: os.remove("unlock")
     except: pass
     storage.enable_usb_drive()
-    pprint("Unlocked drive",  line=1, color="brightwhite")
+    pprint("Unlocked drive",  line=1, color="red")
     time.sleep(1)
 
 elif check_if_button_pressed_on_boot():
-    pprint("Unlocked drive",  line=1, color="brightwhite")
+    pprint("Unlocked drive",  line=1, color="red")
     time.sleep(1)
 else:
     lock()
+    pprint("Hold to unlock",  line=1, color="green")
     #pprint("Locked filesystem")
     time.sleep(1)
 

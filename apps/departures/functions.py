@@ -131,6 +131,15 @@ def status_text(msg):
     while m and m[-1] in ":. ": m = m[:-1]
     return m + "..."
 
+def prompt_text(msg):
+    # Something for the person to do on the web page: "Select station >".
+    m = str(msg).strip()
+    while m and m[-1] in ":. ": m = m[:-1]
+    return m + " >"
+
+def _prompt(msg):
+    return [["1", prompt_text(msg), "", "", ""]]
+
 def _status(msg):
     # A status text in place of the departures (third field empty: no "***" after it).
     return [["1", status_text(msg), "", "", ""]]
@@ -412,6 +421,7 @@ def disp_init():
     varinit.tg2.x = varinit.if_long; varinit.tg2.y = 16
     varinit.tg3.y = 32
     varinit.palette[2] = (32,32,32)    # vit
+    varinit.palette[8] = (100,100,100) # bright white (same as the system's)
     varinit.palette[3] = 0x000765      # morkbla
     varinit.palette[4] = (100,0,0)     # rod
     varinit.palette[5] = (20,20,20)    # grå
@@ -726,9 +736,9 @@ def traffic_parser(data, traffic_type, num="1"):
 
 def get_departure(num = "1", dataout = [["1", "Data error...","","",""]]):
     varinit.server_msg = False
-    if varinit.settings["stations"][num]["siteid"] == "00" or not varinit.settings["stations"][num]["operator"]: return _status(dicts.language[varinit.settings["language"]]["settings"]["select_operator"])
-    if varinit.settings["stations"][num]["siteid"] == "0": return _status(_D().get("search_station", "Search station"))
-    if varinit.settings["stations"][num]["siteid"] == "000": return _status(_D()["select_station"])
+    if varinit.settings["stations"][num]["siteid"] == "00" or not varinit.settings["stations"][num]["operator"]: return _prompt(dicts.language[varinit.settings["language"]]["settings"]["select_operator"])
+    if varinit.settings["stations"][num]["siteid"] == "0": return _prompt(_D().get("search_station", "Search station"))
+    if varinit.settings["stations"][num]["siteid"] == "000": return _prompt(_D()["select_station"])
     if time.monotonic() > varinit.show_station_timer + varinit.show_station_interval and not varinit.shared["nightcount"]:
         if "demo" in os.listdir() or int(settings["show_my_station"]):
             _out = varinit.text[4]+ settings["stations"][num]["mystation"]
@@ -935,6 +945,7 @@ def renderstring(_string, screen_partition = 0, min = 0, slow = 0, invertcolor =
     elif sys_msg == "blue": _color = (0,3)
     elif sys_msg == "green": _color = (0,7)
     elif sys_msg == "white": _color = (0,2)
+    elif sys_msg == "brightwhite": _color = (0,8)
     elif sys_msg == "yellow": _color = (0,1)
     
     font = fonts[varinit.currentfont]
@@ -1463,13 +1474,13 @@ def list_splash(_settings=False):
     if varinit.settings["direction"] == 2: direction = varinit.text[11]
     varinit.text[5] = extra_space + direction
     if varinit.shared["startup"] == 1 or _settings:
-        sysprint(extra_space + _D()["settings"].strip(), lastrow, _refresh=False)
-        sysprint(extra_space + "IP: " + str(wifi.radio.ipv4_address), lastrow+1, _refresh=False)
+        sysprint(extra_space + _D()["settings"].strip(), lastrow, color="white", _refresh=False)
+        sysprint(extra_space + "IP: " + str(wifi.radio.ipv4_address), lastrow+1, color="white", _refresh=False)
     else:
         if int(varinit.settings["stations"]["1"]["offset"]):
-            sysprint(str(dicts.language[settings["language"]]["display"]["hiding"]) + str(varinit.settings["stations"]["1"]["offset"]) + varinit.settings["mins"], 102, _refresh=False)
+            sysprint(str(dicts.language[settings["language"]]["display"]["hiding"]) + str(varinit.settings["stations"]["1"]["offset"]) + varinit.settings["mins"], 102, color="white", _refresh=False)
     sysprint(str(varinit.settings["stations"]["1"]["mystation"]), 100, _refresh=False)
-    sysprint(varinit.text[5], 101, _refresh=True)
+    sysprint(varinit.text[5], 101, color="white", _refresh=True)
 
 def update_screen():
     
@@ -1485,7 +1496,7 @@ def update_screen():
     sysprint(_D().get("wifi_step1", "1. Connect to WiFi"), 100, color="white", cls=topbottom, _refresh=False)
     sysprint(indent + str(macid), 101, _refresh=False)
     sysprint(_D().get("wifi_step2", "2. Browse to"), lastrow, color="white", _refresh=False)
-    sysprint(indent + "IP: " + str(wifi.radio.ipv4_address_ap), lastrow+1, color="white", _refresh=True)
+    sysprint(indent + "IP: " + str(wifi.radio.ipv4_address_ap), lastrow+1, _refresh=True)
 
 # ---- Low fetch state ------------------------------------------------------------
 # While nobody can see the data the main loop fetches nothing:
@@ -1557,12 +1568,11 @@ try:
 except Exception as e: print("led_hook:", e)
 
 def savesettings(_settings=varinit.settings, saved=None):
-    # "Saving..." alone on the screen, in grey, then back to the app. The display is dark
-    # for the write itself (see the disk-write note in the system), so the text shows just
-    # before and after it. A failed save is reported on the web page, not on the display.
+    # "Saving..." alone on the screen, in grey, for 2 seconds, then back to the app. The
+    # display is dark for the write itself (see the disk-write note in the system). A failed save is reported on the web page, not on the display.
     _was_hidden = varinit.group.hidden
     if not _was_hidden:
-        screen_message(saved or _D()["saving"], _delay=0.3)
+        screen_message(saved or _D()["saving"], _delay=2)
     varinit.group.hidden = True; refresh()
     try:
         with open("settings.txt", "w") as f:

@@ -18,10 +18,10 @@ def mkhtml(checknet=0, version_message=False, reset_message=0):
         varinit.version_msg = version_message
 
     if checknet and not varinit.saving_state:
-        functions.screen_message(functions.status_text(dicts.language[varinit.settings["language"]]["display"]["select_network"]), color1=True)
+        functions.screen_message(functions.prompt_text(dicts.language[varinit.settings["language"]]["display"]["select_network"]), color1=True)
 
     if reset_message:
-        functions.screen_message(dicts.language[varinit.settings["language"]]["display"]["reboot"])
+        functions.screen_message(dicts.language[varinit.settings["language"]]["display"]["reboot"], color1="brightwhite")
         varinit.shared["loop_counter"] = -7
 
     varinit.netlist = functions.scan() if checknet > 0 else []
