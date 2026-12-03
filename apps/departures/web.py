@@ -69,14 +69,13 @@ def _sig_bars(rssi):
 
 PAGE_TPL = """<!DOCTYPE html>
 <html><head><meta name="viewport" content="width=device-width,initial-scale=1" charset="UTF-8">
-<link href="data:image/jpeg;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAJcEhZcwAADsQAAA7EAZUrDhsAAAA/SURBVDhPY2RgYPgPxGQDsAFAAOGRCBgZGREGgDikAJgeJiifbDDwBuAMRPQwwaVmGITBqAHUykwQLjmAgQEA3oYYFR16cP8AAAAASUVORK5CYII=" rel="icon" type="image/x-icon"/>
+<link rel="icon" type="image/svg+xml" href="/system/favicon.svg">
 <title>{TITLE}</title><style>{CSS}</style></head><body>
 {NAVBAR}
 <div class="page">
 <header class="brand-header">
 <button type="button" class="brand-lockup" id="brand-lockup" aria-label="Edit email address" aria-controls="signup-card" aria-expanded="true">
-<span class="brand-mark" aria-hidden="true"><span>T</span><small>SKYLT</small></span>
-<span class="brand-name">Departures</span>
+<span class="brand-name">Matrix<b>BOX</b> <span>Departures</span></span>
 </button>
 <a class="signup-link" href="http://subscription.matrixbox.app/" target="_blank" rel="noopener noreferrer">Sign up!</a>
 </header>
@@ -177,7 +176,7 @@ PAGE_TPL = """<!DOCTYPE html>
 </table>
 </details></div>
 <button type="button" class="btn btn-full" data-u="/?save=true">&#128190; {T_SAVE}</button>
-<div style="text-align:center;margin-top:14px"><small>For support, visit <a href="http://t-skylt.se">T-Skylt.se</a></small></div>
+<div style="text-align:center;margin-top:14px"><small>Need help? Visit <a href="https://www.matrixbox.app" target="_blank" rel="noopener noreferrer">www.matrixbox.app</a> or email <a href="mailto:support@matrixbox.app">support@matrixbox.app</a></small></div>
 <div id="opsdata" style="display:none">{OPS_JSON}</div>
 <div id="stndata" style="display:none">{STN_JSON}</div>
 <script>

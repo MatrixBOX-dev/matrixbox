@@ -815,7 +815,14 @@ def navbar(title=None, app=False):
     # that's the true home page when idle, or an app's own root page when one
     # is running, and either way "Home" there would just reload the same page.
     home_item = f'<a class="nav-menu-item" id="nav-home-item" href="/">{_nav_icon("home")} Home</a>'
-    download_item = f'<a class="nav-menu-item" href="/download">{_nav_icon("download")} Apps</a>' if not app else ""
+    if app:
+        # The Apps page and its install/delete calls only exist while no app runs (an app
+        # owns "/" and the route table). So from inside an app this item closes the app
+        # through its own /exit, waits until the Apps page answers, and opens it.
+        # (A running app answers unknown addresses with a redirect to "/", hence r.redirected.)
+        download_item = f'<a class="nav-menu-item" href="/download" title="Closes this app and opens Apps" onclick="event.preventDefault();var a=this,n=0;a.style.opacity=.5;function go(){{fetch(\'/download\',{{cache:\'no-store\'}}).then(function(r){{if(r.ok&&!r.redirected)location.href=\'/download\';else if(++n<40)setTimeout(go,500);else location.href=\'/\'}}).catch(function(){{if(++n<40)setTimeout(go,500);else location.href=\'/\'}})}}fetch(\'/exit\').then(go,go)">{_nav_icon("download")} Apps</a>'
+    else:
+        download_item = f'<a class="nav-menu-item" href="/download">{_nav_icon("download")} Apps</a>'
     # Plain link, not SPA nav() -- that only swaps #content, leaving this navbar stale.
     logo = '<a class="nav-brand" href="/">Matrix<span style="color:#f0c800;font-weight:900">BOX</span></a>'
     left = f'{logo}<span class="nav-sep">/</span><span class="nav-title">{title}</span>' if has_page_title else logo

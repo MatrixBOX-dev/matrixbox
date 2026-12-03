@@ -27,10 +27,9 @@ body{background:var(--bg);color:var(--text);font-family:'Segoe UI',system-ui,-ap
 .page{max-width:480px;margin:0 auto;padding:16px 14px}
 .brand-header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 6px 12px}
 .brand-lockup{display:flex;align-items:center;gap:8px;color:var(--text);font:inherit;background:none;border:0;padding:0;cursor:pointer;text-align:left}
-.brand-mark{width:34px;display:flex;flex-direction:column;align-items:center;line-height:1;flex-shrink:0}
-.brand-mark>span{width:27px;height:31px;border:3px solid var(--text);border-radius:1px;display:flex;align-items:center;justify-content:center;font-size:1.35rem;font-weight:800}
-.brand-mark small{font-size:.38rem;color:var(--text);letter-spacing:.1px;margin-top:2px}
-.brand-name{font-size:1.45rem;font-weight:700;letter-spacing:-.6px}
+.brand-name{font-size:1.45rem;font-weight:800;letter-spacing:-.6px;color:#fff}
+.brand-name b{color:#f0c800;font-weight:900}
+.brand-name span{font-weight:500;color:var(--text)}
 .signup-link{font-family:Georgia,serif;font-size:1.15rem;font-style:italic;text-decoration:underline;color:var(--text);white-space:nowrap}
 .signup-card{padding:16px 18px}
 .signup-card input[type=email]{height:42px;font-size:1rem}
