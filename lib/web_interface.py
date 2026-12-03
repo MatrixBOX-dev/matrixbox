@@ -200,7 +200,7 @@ def _draw_progress(current, total, filename, error=False, label="installing"):
 
     # Draw filename on line 1 first (line=1 does NOT auto-refresh)
     name = filename.split("/")[-1]
-    pprint(name, 1, color="yellow" if not error else "red", _refresh=False)
+    pprint(name, 1, color="yellow", _refresh=False)
     # Draw progress bar (no refresh yet)
     bar_h = 4
     bar_y = h - bar_h - 9
@@ -290,7 +290,11 @@ def install_app(app, third_party=False):
                 _draw_progress(x + 1, no_of_files, file, True)
                 try: resp.close()
                 except: pass
-                pprint("http " + str(resp.status_code), color="red", line=-1, _refresh=True)
+                pprint("Failed", color="red", line=-1, _refresh=True)
+                _why = "Install of " + ("system" if app == "/" else str(app)) + " failed: " + file + " (http " + str(resp.status_code) + ")"
+                load_settings.notify(_why, "error")
+                load_settings.log_error(_why)
+                time.sleep(2)   # readable before the start page comes back
                 return
             if file.rsplit(".", 1)[-1] in ("mpy", "gif", "bmp", "png", "jpg", "bin", "raw"):
                 downloads.append((file, bytearray(resp.content), "wb"))
@@ -303,8 +307,11 @@ def install_app(app, third_party=False):
         for fname, data, mode in downloads:
             try:
                 with open(str(fname), mode) as f: f.write(data)
-            except:
+            except Exception as e:
                 error_color = "red"
+                _why = "Install: could not write " + str(fname) + " (" + str(e) + ")"
+                load_settings.notify(_why, "error")
+                load_settings.log_error(_why)
         downloads = None
         #gc.collect()
     finally:
@@ -605,6 +612,9 @@ function del"""+dir+"""(e){_busyWait("/?delete="""+dir+"""",e.currentTarget)}</s
 
 
 NAV_CSS = """
+#toasts{position:fixed;left:0;right:0;bottom:18px;z-index:300;display:flex;flex-direction:column;align-items:center;gap:8px;pointer-events:none;padding:0 14px}
+.toast{pointer-events:auto;max-width:440px;width:100%;background:#000;color:#fff;border-left:5px solid #ff8a1f;border-radius:10px;padding:12px 14px;font-size:.86rem;font-weight:600;line-height:1.35;box-shadow:0 6px 24px rgba(0,0,0,.35);cursor:pointer}
+.toast-error{border-left-color:#e03c3c}
 .navbar{--text:#fff;--muted:#a8a8a8;--border:rgba(255,255,255,.2);--surface:#0c0c0c;--surface2:#161616;--surface3:#2a2a2a;--shadow:0 4px 24px rgba(0,0,0,.5);position:sticky;top:0;z-index:100;background:#000;padding:0 16px;display:flex;align-items:center;height:52px;gap:6px;backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
 .nav-brand{font-weight:800;font-size:.9rem;color:#fff;margin-right:6px;text-decoration:none;letter-spacing:-.2px;flex-shrink:0}
 .nav-size{background:#fff;color:#000;font-size:.62rem;font-weight:800;letter-spacing:.6px;line-height:1;padding:5px 7px;border-radius:6px;text-decoration:none;margin-right:8px;flex-shrink:0}
@@ -891,7 +901,9 @@ def navbar(title=None, app=False):
 </nav>
 <script>function _ck(){{var d=new Date(),h=d.getHours(),m=d.getMinutes(),t=(h<10?'0':'')+h+':'+(m<10?'0':'')+m;var c=document.getElementById('clk');if(c)c.textContent=t;var c2=document.getElementById('clk2');if(c2)c2.textContent=t;}}_ck();setInterval(_ck,15000);
 function _rs(){{fetch('/system/rssi').then(function(r){{return r.text()}}).then(function(v){{var s=document.getElementById('sig');if(!s)return;var r=parseInt(v),n=r>-45?5:r>-55?4:r>-65?3:r>-75?2:r>-85?1:0;s.title=r+' dBm';var b=s.querySelectorAll('i');for(var i=0;i<b.length;i++){{if(i<n)b[i].classList.add('on');else b[i].classList.remove('on');}}}}).catch(function(){{}});}}_rs();setInterval(_rs,30000);
-function _pf(){{fetch('/system/perf').then(function(r){{return r.json()}}).then(function(j){{var l=document.getElementById('perf-loop'),m=document.getElementById('perf-mem'),l2=document.getElementById('perf-loop2'),m2=document.getElementById('perf-mem2');if(l)l.textContent=j.loop_ms+'ms';if(m)m.textContent=j.mem_pct+'% ('+j.mem_free+' free)';if(l2)l2.textContent=j.loop_ms+'ms';if(m2)m2.textContent=j.mem_pct+'%';}}).catch(function(){{}});}}_pf();setInterval(_pf,3000);
+function _toast(t,k){{var b=document.getElementById('toasts');if(!b){{b=document.createElement('div');b.id='toasts';document.body.appendChild(b)}}var d=document.createElement('div');d.className='toast'+(k==='error'?' toast-error':'');d.textContent=t;d.onclick=function(){{d.remove()}};b.appendChild(d);setTimeout(function(){{d.remove()}},k==='error'?12000:5000)}}
+function _notes(a){{if(!a||!a.length)return;var s=[];try{{s=JSON.parse(sessionStorage.getItem('mbx_notes')||'[]')}}catch(e){{}}a.forEach(function(n){{if(s.indexOf(n[0])<0){{s.push(n[0]);_toast(n[1],n[2])}}}});try{{sessionStorage.setItem('mbx_notes',JSON.stringify(s.slice(-30)))}}catch(e){{}}}}
+function _pf(){{fetch('/system/perf').then(function(r){{return r.json()}}).then(function(j){{_notes(j.notes);var l=document.getElementById('perf-loop'),m=document.getElementById('perf-mem'),l2=document.getElementById('perf-loop2'),m2=document.getElementById('perf-mem2');if(l)l.textContent=j.loop_ms+'ms';if(m)m.textContent=j.mem_pct+'% ('+j.mem_free+' free)';if(l2)l2.textContent=j.loop_ms+'ms';if(m2)m2.textContent=j.mem_pct+'%';}}).catch(function(){{}});}}_pf();setInterval(_pf,3000);
 document.addEventListener('click',function(){{document.querySelectorAll('.nav-menu-list.open').forEach(function(e){{e.classList.remove('open')}})}});
 if(location.pathname==='/'){{var _h=document.getElementById('nav-home-item');if(_h)_h.remove();}}</script>"""
 
@@ -1012,6 +1024,7 @@ def webinterface_post(request):
             clearscreen(True)
             if not savesettings(settings):
                 wlan.STATUS = "Couldn't save settings (read-only filesystem)"
+                load_settings.notify(wlan.STATUS, "error")
             clearscreen(False)
             __main__.autostart = settings.get("autostart", False)
             __main__.screensaver_app = settings.get("screensaver", "")
@@ -1074,10 +1087,10 @@ def webinterface_post(request):
             try: os.rmdir(dir)
             except: pass
             if error_color == "red":
-                window.fill(0)
-                pprint("Error!", 1, color="red", _clearscreen=True)
-            else:
-                _back_to_home_screen()
+                _why = "Could not delete all files of " + str(request.params["delete"])
+                load_settings.notify(_why, "error")
+                load_settings.log_error(_why)
+            _back_to_home_screen()
         if "install" in request.params:
             print(request.params["install"])
             install_app(request.params["install"], request.params.get("third_party") == "1")
@@ -1398,7 +1411,10 @@ def _system_rssi(request):
 # Polled every few seconds so a slow app's loop time shows up live.
 @ampule.route("/system/perf")
 def _system_perf(request):
-    return (200, {}, json.dumps(_perf()))
+    # The navbar polls this every few seconds, so it also carries the pop-up messages.
+    p = _perf()
+    p["notes"] = load_settings.pending_notices()
+    return (200, {}, json.dumps(p))
 
 
 ####################################################

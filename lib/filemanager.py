@@ -12,13 +12,17 @@ def _hide_display():
     except: pass
 
 def _show_display(msg=None, color="green"):
+    # Lights the display again after a write. The result is not printed on the
+    # display: a success goes to the web page as a pop-up, an error is returned
+    # to the page, which shows it itself.
     try:
-        from __main__ import display, pprint, refresh
+        from __main__ import display, refresh
         display.root_group.hidden = load_settings.led_off
-        if msg:
-            pprint(msg, line=-1, color=color)  # last row (line -1 = max_lines - 1), same as the home screen's app name
         refresh()
     except: pass
+    if msg and color != "red":
+        try: load_settings.notify(msg)
+        except Exception as e: print(e)
 
 def _ls(path):
     items = []

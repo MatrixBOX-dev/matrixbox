@@ -25,7 +25,7 @@ else:
     def time_button(): return
 
 def boot_splash():
-    pprint("Booting...", line=0, color="white")
+    pprint("Booting...", line=0, color="brightwhite")
 
 def check_if_button_pressed_on_boot():
     try:
@@ -46,15 +46,14 @@ if "unlock" in os.listdir():
     try: os.remove("unlock")
     except: pass
     storage.enable_usb_drive()
-    pprint("Unlocking filesystem",  line=1, color="red")
+    pprint("Unlocked drive",  line=1, color="brightwhite")
     time.sleep(1)
 
 elif check_if_button_pressed_on_boot():
-    pprint("Unlocking filesystem",  line=1, color="red")
+    pprint("Unlocked drive",  line=1, color="brightwhite")
     time.sleep(1)
 else:
     lock()
-    pprint("Hold to unlock",  line=1, color="green")
     #pprint("Locked filesystem")
     time.sleep(1)
 

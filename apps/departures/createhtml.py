@@ -18,11 +18,10 @@ def mkhtml(checknet=0, version_message=False, reset_message=0):
         varinit.version_msg = version_message
 
     if checknet and not varinit.saving_state:
-        functions.sysprint(dicts.language[varinit.settings["language"]]["display"]["select_network"], 10, cls=topbottom, shading=True)
-        functions.sysprint(dicts.language[varinit.settings["language"]]["display"]["save"], 11, shading=False)
+        functions.screen_message(functions.status_text(dicts.language[varinit.settings["language"]]["display"]["select_network"]), color1=True)
 
     if reset_message:
-        functions.sysprint(dicts.language[varinit.settings["language"]]["display"]["reboot"], 10, cls=topbottom)
+        functions.screen_message(dicts.language[varinit.settings["language"]]["display"]["reboot"])
         varinit.shared["loop_counter"] = -7
 
     varinit.netlist = functions.scan() if checknet > 0 else []
@@ -349,8 +348,7 @@ def huvudsidan(request):
             varinit.settings["stations"][num]["mystation"] = str(varinit.datadict[station_decoded]).split(",")[0].split("(")[0]
         except: pass
         print("New: ------ ", request.params["newstation"])
-        functions.cls(topbottom), functions.cls(top), functions.cls(bottom)
-        functions.sysprint(functions.LOGO_CHAR + varinit.settings["stations"][num]["mystation"],0, _refresh=True, ontop=True)
+        functions.screen_message(varinit.settings["stations"][num]["mystation"], color1=True)
         try: varinit.settings["stations"][num]["siteid"] = request.params["newstation"]
         except: pass
         functions.reset_scroll(_delay=1)
@@ -390,8 +388,7 @@ def huvudsidan(request):
         #functions.sysprint(str(varinit.settings["ssid"]),11, _refresh=True, _delay=1)
         return (200, {}, "")
     elif "connect_wifi" in request.params:
-        functions.sysprint(str(dicts.language[varinit.settings["language"]]["display"]["connecting"]),10,cls=topbottom)
-        functions.sysprint(str(varinit.settings["ssid"]),11, _refresh=True, _delay=1)
+        functions.screen_message(dicts.language[varinit.settings["language"]]["display"]["connecting"], varinit.settings["ssid"], _delay=1)
         functions.wifiattempt()
         if functions.wifi.radio.connected == True: functions.savesettings()
         x = json.dumps(functions.wifi.radio.connected)

@@ -121,6 +121,70 @@ def reset_scroll(_delay=0):
     if varinit.first_start: return
     varinit.shared["loop_counter"] = 0
 
+def _D():
+    return dicts.language[varinit.settings["language"]]["display"]
+
+def status_text(msg):
+    # One look for every status text on the display: no icon, no trailing symbols, three dots.
+    m = str(msg).strip()
+    if m.startswith("^"): m = m[1:].strip()
+    while m and m[-1] in ":. ": m = m[:-1]
+    return m + "..."
+
+def _status(msg):
+    # A status text in place of the departures (third field empty: no "***" after it).
+    return [["1", status_text(msg), "", "", ""]]
+
+def gui_notify(text, kind="info"):
+    # Pop-up on the web page (system 0.996+); silently skipped on an older system.
+    try:
+        import load_settings
+        load_settings.notify(text, kind)
+    except Exception as e: print("notify:", e)
+
+def hide_scroll_layers():
+    # The scrolling destination names sit above everything else: hide them before a message.
+    try:
+        for _dtg in varinit.dest_tgs: _dtg.hidden = True
+        varinit.overlay_tg.hidden = True
+    except: pass
+
+def screen_message(line1, line2=None, color1="white", color2=True, _delay=0):
+    """A message on an otherwise empty screen: line1 (grey unless color1=True for the
+    text colour), optionally line2 below it. The app's next redraw replaces it."""
+    hide_scroll_layers()
+    cls(top); cls(bottom)
+    sysprint(str(line1), 100, color=color1, cls=topbottom, _refresh=line2 is None)
+    if line2 is not None: sysprint(str(line2), 101, color=color2, _refresh=True)
+    if _delay: time.sleep(_delay)
+
+def wifi_error_text(e):
+    s = str(e).lower()
+    if "no network with" in s: return "Network not found"
+    if "authentication" in s: return "Wrong password"
+    return "Connect failed"
+
+def show_status(text):
+    # A status text or a message from the data server: wrapped over the rows of the screen
+    # when it is longer than one row.
+    mini = varinit.settings["long"] == -1 or varinit.rotated or varinit.display.width <= 64
+    font = fonts[2] if (mini and len(fonts) > 2) else fonts[1]
+    def _w(s):
+        if mini: s = s.lower()
+        return sum(font[c][0] if c in font else font["_"][0] for c in s)
+    width = varinit.display.width
+    rows = max(1, varinit.display.height // (6 if mini else 8))
+    lines, cur = [], ""
+    for word in str(text).split():
+        trial = (cur + " " + word) if cur else word
+        if cur and _w(trial) > width:
+            lines.append(cur); cur = word
+        else: cur = trial
+    if cur: lines.append(cur)
+    lines = lines[:rows] or [""]
+    for i, l in enumerate(lines):
+        sysprint(l, 100 + i, _refresh=(i == len(lines) - 1))
+
 def sysprint(_string, line, color=True, cls=False, shading=False, _refresh=True, ontop=False, _delay=0):
     _invertcolor = 2 if shading else 0
     renderstring(_string + " ", line, smallfont=True, sys_msg=color, shading=shading, shade=False, invertcolor=_invertcolor, _cls=cls, ontop=ontop)
@@ -169,9 +233,9 @@ def set_skin(skin_id):
     import skinloader
     try:
         if not skinloader.is_downloaded(skin_id):
-            sysprint("Downloading skin...", 0, color="red", shading=True, _refresh=True, ontop=True)
+            screen_message("Downloading skin...")
         elif skin_id not in varinit.skin_update_checked and skinloader.check_for_update(skin_id):
-            sysprint("Updating skin...", 0, color="red", shading=True, _refresh=True, ontop=True)
+            screen_message("Updating skin...")
             skinloader.update(skin_id)
         varinit.skin_update_checked.add(skin_id)
         ns = skinloader.load(skin_id)
@@ -197,7 +261,7 @@ def load_text():
             http,
             _logo,
             "",
-            varinit.settings["no_more_departures"] + " "*200,
+            status_text(varinit.settings["no_more_departures"]) + " "*200,
             dicts.language[settings["language"]]["display"]["check_connection"] + ": http://",
             "Besök t-skylt.se för driftstatus",
             dicts.language[settings["language"]]["display"]["_north_south"],
@@ -281,12 +345,12 @@ def wifiattempt(errmsg=True, _timeout=None, skipversion=False):
         wifi.radio.enabled = True
         wifi.radio.connect(ssid=varinit.settings["ssid"], password=varinit.settings["password"].replace("%23","#"), timeout=_timeout)
         print("Connected to ", varinit.settings["ssid"])
-        if not varinit.first_start: sysprint(varinit.settings["ssid"], 100, cls=topbottom)
+        if not varinit.first_start: screen_message(_D()["connecting"], varinit.settings["ssid"])
     except Exception as e: 
         print("WIFI fail for " + varinit.settings["ssid"] + ": ", e)
         varinit.network_delay = 20 if "authentication" in str(e).lower() else 5
         if errmsg:
-            if not varinit.first_start: sysprint(str(e), 100, _refresh=True, cls=topbottom, _delay=1)
+            if not varinit.first_start: screen_message(wifi_error_text(e), _delay=1)
 
 def check_version():
     try: 
@@ -586,7 +650,7 @@ def _server_msg_row(data):
     # (e.g. "Use VBB/BVG" when a live source is down) can stay for a long time,
     # so list mode goes back to its normal refresh interval for it.
     varinit.server_msg = not str(data["msg"]).startswith("Loading")
-    return [["1", data["msg"], "***","",""]]
+    return [["1", data["msg"], "","",""]]
 
 def traffic_parser(data, traffic_type, num="1"):
     ## Vänder "DIRECTION" på BUSES och TRAINS ##############
@@ -654,11 +718,11 @@ def traffic_parser(data, traffic_type, num="1"):
                             dataout.append(dep)
     return dataout
 
-def get_departure(num = "1", dataout = [["1", "^ Data error","","",""]]):
+def get_departure(num = "1", dataout = [["1", "Data error...","","",""]]):
     varinit.server_msg = False
-    if varinit.settings["stations"][num]["siteid"] == "00" or not varinit.settings["stations"][num]["operator"]: return [["1", dicts.language[varinit.settings["language"]]["settings"]["select_operator"], "***","",""]]
-    if varinit.settings["stations"][num]["siteid"] == "0": return [["1", dicts.language[varinit.settings["language"]]["settings"]["search"], "***","",""]]
-    if varinit.settings["stations"][num]["siteid"] == "000": return [["1", dicts.language[varinit.settings["language"]]["display"]["select_station"], "***","",""]]
+    if varinit.settings["stations"][num]["siteid"] == "00" or not varinit.settings["stations"][num]["operator"]: return _status(dicts.language[varinit.settings["language"]]["settings"]["select_operator"])
+    if varinit.settings["stations"][num]["siteid"] == "0": return _status(_D().get("search_station", "Search station"))
+    if varinit.settings["stations"][num]["siteid"] == "000": return _status(_D()["select_station"])
     if time.monotonic() > varinit.show_station_timer + varinit.show_station_interval and not varinit.shared["nightcount"]:
         if "demo" in os.listdir() or int(settings["show_my_station"]):
             _out = varinit.text[4]+ settings["stations"][num]["mystation"]
@@ -685,7 +749,7 @@ def get_departure(num = "1", dataout = [["1", "^ Data error","","",""]]):
                 varinit.active_message = True
                 if str(wifi.radio.ipv4_address) == "0.0.0.0":   ########
                     pass#wifi.radio.enabled = False                  ######## TESTAR
-                return [["1", "-","","",""]]
+                return _status(_D().get("no_connection", "No connection"))
       except Exception as e: 
         cls(topbottom)
         print(e)
@@ -698,12 +762,12 @@ def get_departure(num = "1", dataout = [["1", "^ Data error","","",""]]):
         if errno == "TypeError": err_msg = "**"
         if errno == "ValueError": err_msg = "***"#dicts.language[varinit.settings["language"]]["display"]["decoding_error"]
         print("Avkodningsfel: ", errno)
-        return [["1", err_msg,"","",""]]
+        return _status(_D().get("data_error", "Data error"))
       except: 
         cls(topbottom)
         varinit.active_message = True
         print("Avkodningsfel.")
-        return [["1", "^ Unknown error: 1","","",""]]
+        return _status(_D().get("data_error", "Data error"))
       varinit.cached_departure_data[num] = data
     try:
         dataout = []
@@ -719,7 +783,7 @@ def get_departure(num = "1", dataout = [["1", "^ Data error","","",""]]):
         try:
             if not data["departures"] and "msg" in data: return _server_msg_row(data)
         except: pass
-        return [["1", dicts.language[varinit.settings["language"]]["settings"]["no_data"],"***","",""]]
+        return _status(dicts.language[varinit.settings["language"]]["settings"]["no_data"])
     return dataout
 
 def merge_departures(nums):
@@ -738,7 +802,7 @@ def merge_departures(nums):
         combined.extend(rows)
     if not combined:
         if fallback_msg: return fallback_msg
-        return [["1", dicts.language[varinit.settings["language"]]["display"]["no_more_departures"], "***", "", ""]]
+        return _status(_D()["no_more_departures"])
     if not varinit.settings["clocktime"]: combined = sort_by_minutes(combined)
     else: combined = sort_by_hours(combined)
     return combined[slice(varinit.settings["maxdest"])]
@@ -813,7 +877,9 @@ def reformat_data(trainlist):
         cls(top)
         cls(bottom)
         return varinit.text[6]
-    if trainlist[0][0] == "1": return trainlist[0][1] + "  " + trainlist[0][2] + "  " + trainlist[0][3]  
+    if trainlist[0][0] == "1":
+        if not trainlist[0][2]: return trainlist[0][1]      # status text: nothing after it
+        return trainlist[0][1] + "  " + trainlist[0][2] + "  " + trainlist[0][3]
     elif int(varinit.settings["listmode"]): return trainlist
     else: return long_buffer + "         ".join(["  ".join([a[1][:varinit.settings["line_length"]] + (spacing * 2), a[2] + (6 * spacing), a[3] + (varinit.settings["mins"] if not varinit.settings["clocktime"] else "") + (spacing * 10)]) for a in top_screen_filter(trainlist[0])])
 
@@ -1158,7 +1224,7 @@ def list_mode(mini=False, half=False):
                 trainlist = [row[:] for row in trainlist if isinstance(row, list)]
             if int(record) > _r: continue
             if not half and "str" in str(type(trainlist)): 
-                sysprint("".join(trainlist[:30]), 100)
+                show_status(trainlist.strip())
                 if dicts.language[settings["language"]]["display"]["no_more_departures"] in trainlist: return time.monotonic()
                 if varinit.server_msg: return time.monotonic()   # a lasting server message: normal interval, not every 2 s
                 return time.monotonic() - varinit.updatedelay + 2
@@ -1391,12 +1457,12 @@ def list_splash(_settings=False):
     if varinit.settings["direction"] == 2: direction = varinit.text[11]
     varinit.text[5] = extra_space + direction
     if varinit.shared["startup"] == 1 or _settings:
-        sysprint(extra_space + varinit.text[2], lastrow, _refresh=False)
-        sysprint(varinit.text[3]+str(wifi.radio.ipv4_address), lastrow+1, _refresh=False)
+        sysprint(extra_space + _D()["settings"].strip(), lastrow, _refresh=False)
+        sysprint(extra_space + "IP: " + str(wifi.radio.ipv4_address), lastrow+1, _refresh=False)
     else:
         if int(varinit.settings["stations"]["1"]["offset"]):
             sysprint(str(dicts.language[settings["language"]]["display"]["hiding"]) + str(varinit.settings["stations"]["1"]["offset"]) + varinit.settings["mins"], 102, _refresh=False)
-    sysprint(LOGO_CHAR+str(varinit.settings["stations"]["1"]["mystation"]), 100, _refresh=False)
+    sysprint(str(varinit.settings["stations"]["1"]["mystation"]), 100, _refresh=False)
     sysprint(varinit.text[5], 101, _refresh=True)
 
 def update_screen():
@@ -1404,18 +1470,16 @@ def update_screen():
     lastrow = 103 if int(varinit.settings["long"]) == -1 else 102
         
     if wifi.radio.connected == True: return
-    renderstring("1. " + dicts.language[varinit.settings["language"]]["display"]["connect_to"], 100, shading=True, smallfont=True, _cls=topbottom)
-    renderstring("1. ", 100, shading=True, smallfont=True, sys_msg="white")
-
+    # Same four lines as the system's own WiFi setup screen (lib/wlan.py): steps in grey,
+    # the network name in the text colour, the address as "IP: ...".
     macid = "matrixbox-" + "".join([hex(i) for i in wifi.radio.mac_address]).replace("0x","")[:3] # mac-id för hotspot
-    renderstring(str(macid), 101, shading=True, smallfont=True)
-    #renderstring("t-skylt" + id[-2:], 101, shading=True, smallfont=True)
-    
-    renderstring("2. " + dicts.language[varinit.settings["language"]]["display"]["go_to"], lastrow,shading=True, smallfont=True)
-    
-    renderstring("2. ", lastrow,shading=True, smallfont=True, sys_msg="white")
-    
-    renderstring("http://" + str(wifi.radio.ipv4_address_ap), lastrow+1,shading=True, smallfont=True, _refresh=True)
+    indent = BLANK * 7
+    hide_scroll_layers()
+    cls(top); cls(bottom)
+    sysprint(_D().get("wifi_step1", "1. Connect to WiFi"), 100, color="white", cls=topbottom, _refresh=False)
+    sysprint(indent + str(macid), 101, _refresh=False)
+    sysprint(_D().get("wifi_step2", "2. Browse to"), lastrow, color="white", _refresh=False)
+    sysprint(indent + "IP: " + str(wifi.radio.ipv4_address_ap), lastrow+1, color="white", _refresh=True)
 
 # ---- Low fetch state ------------------------------------------------------------
 # While nobody can see the data the main loop fetches nothing:
@@ -1486,16 +1550,22 @@ try:
     _ls.led_off = False
 except Exception as e: print("led_hook:", e)
 
-def savesettings(_settings=varinit.settings, saved=dicts.language[varinit.settings["language"]]["display"]["saving"]):
+def savesettings(_settings=varinit.settings, saved=None):
+    # "Saving..." alone on the screen, in grey, then back to the app. The display is dark
+    # for the write itself (see the disk-write note in the system), so the text shows just
+    # before and after it. A failed save is reported on the web page, not on the display.
     _was_hidden = varinit.group.hidden
+    if not _was_hidden:
+        screen_message(saved or _D()["saving"], _delay=0.3)
     varinit.group.hidden = True; refresh()
     try:
         with open("settings.txt", "w") as f:
             f.write(json.dumps(_settings))
         print("Saved!")
-    except: saved = "Read only"
+    except Exception as e:
+        print("Save failed:", e)
+        gui_notify("Settings could not be saved: the drive is read-only (unlocked over USB?)", "error")
     varinit.group.hidden = _was_hidden; refresh()  # a switched-off screen stays off
-    sysprint(saved, 0, color="red", shading=True, _refresh=True, ontop=True)
     reset_scroll(_delay=0.5)
 
 try: 
