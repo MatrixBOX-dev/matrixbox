@@ -8,8 +8,9 @@ import storage
 #import __main__
 #print(dir(__main__))
 
-_FAVICON_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><defs><filter id="led-glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="0.7" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs><rect width="32" height="32" rx="5" fill="#0d0d0d"/><rect x="0.5" y="0.5" width="31" height="31" rx="4.5" fill="none" stroke="#2a2a2a" stroke-width="1"/><circle cx="6" cy="6" r="1.8" fill="#1c1c1c"/><circle cx="11" cy="6" r="1.8" fill="#1c1c1c"/><circle cx="16" cy="6" r="1.8" fill="#1c1c1c"/><circle cx="21" cy="6" r="1.8" fill="#1c1c1c"/><circle cx="26" cy="6" r="1.8" fill="#1c1c1c"/><circle cx="6" cy="11" r="1.8" fill="#1c1c1c"/><circle cx="11" cy="11" r="1.8" fill="#1c1c1c"/><circle cx="16" cy="11" r="1.8" fill="#1c1c1c"/><circle cx="21" cy="11" r="1.8" fill="#1c1c1c"/><circle cx="26" cy="11" r="1.8" fill="#1c1c1c"/><circle cx="6" cy="16" r="1.8" fill="#1c1c1c"/><circle cx="11" cy="16" r="1.8" fill="#1c1c1c"/><circle cx="16" cy="16" r="1.8" fill="#1c1c1c"/><circle cx="21" cy="16" r="1.8" fill="#1c1c1c"/><circle cx="26" cy="16" r="1.8" fill="#1c1c1c"/><circle cx="6" cy="21" r="1.8" fill="#1c1c1c"/><circle cx="11" cy="21" r="1.8" fill="#1c1c1c"/><circle cx="16" cy="21" r="1.8" fill="#1c1c1c"/><circle cx="21" cy="21" r="1.8" fill="#1c1c1c"/><circle cx="26" cy="21" r="1.8" fill="#1c1c1c"/><circle cx="6" cy="26" r="1.8" fill="#1c1c1c"/><circle cx="11" cy="26" r="1.8" fill="#1c1c1c"/><circle cx="16" cy="26" r="1.8" fill="#1c1c1c"/><circle cx="21" cy="26" r="1.8" fill="#1c1c1c"/><circle cx="26" cy="26" r="1.8" fill="#1c1c1c"/><circle cx="6" cy="6" r="1.8" fill="#ffc800" filter="url(#led-glow)"/><circle cx="26" cy="6" r="1.8" fill="#ffc800" filter="url(#led-glow)"/><circle cx="6" cy="11" r="1.8" fill="#ffc800" filter="url(#led-glow)"/><circle cx="11" cy="11" r="1.8" fill="#ffc800" filter="url(#led-glow)"/><circle cx="21" cy="11" r="1.8" fill="#ffc800" filter="url(#led-glow)"/><circle cx="26" cy="11" r="1.8" fill="#ffc800" filter="url(#led-glow)"/><circle cx="6" cy="16" r="1.8" fill="#ffc800" filter="url(#led-glow)"/><circle cx="16" cy="16" r="1.8" fill="#ffc800" filter="url(#led-glow)"/><circle cx="26" cy="16" r="1.8" fill="#ffc800" filter="url(#led-glow)"/><circle cx="6" cy="21" r="1.8" fill="#ffc800" filter="url(#led-glow)"/><circle cx="26" cy="21" r="1.8" fill="#ffc800" filter="url(#led-glow)"/><circle cx="6" cy="26" r="1.8" fill="#ffc800" filter="url(#led-glow)"/><circle cx="26" cy="26" r="1.8" fill="#ffc800" filter="url(#led-glow)"/></svg>'
-exitbutton = """<html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><link rel="icon" type="image/svg+xml" href="/system/favicon.svg"><style>body{background:#08080f;color:#eeeef5;font-family:system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;gap:16px;margin:0}a.xbtn{display:inline-flex;align-items:center;gap:8px;padding:12px 28px;border-radius:10px;background:linear-gradient(135deg,#e03c3c,#ff6060);color:#fff;font-weight:700;font-size:.95rem;text-decoration:none;box-shadow:0 2px 14px rgba(224,60,60,.35)}.lbl{color:#7070a0;font-size:.75rem;text-transform:uppercase;letter-spacing:1.5px}</style></head><body><p class="lbl">App Running</p><a class="xbtn" href="/exit">&#x2715; Exit App</a>"""
+# The round MatrixBOX mark (brand-assets/favicon-round-b), redrawn compactly: dots are zero-length round strokes.
+_FAVICON_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><defs><clipPath id="c"><circle cx="5" cy="5" r="5"/></clipPath><filter id="g" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation=".3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs><g clip-path="url(#c)" fill="none" stroke-linecap="round" stroke-width=".72"><rect width="10" height="10" fill="#000"/><path stroke="#1c1c1c" opacity=".5" d="M4 1h0M5 1h0M6 1h0M2 2h0M3 2h0M4 2h0M5 2h0M6 2h0M7 2h0M8 2h0M2 3h0M4 3h0M5 3h0M6 3h0M8 3h0M1 4h0M2 4h0M5 4h0M8 4h0M9 4h0M1 5h0M2 5h0M4 5h0M6 5h0M8 5h0M9 5h0M1 6h0M2 6h0M4 6h0M5 6h0M6 6h0M8 6h0M9 6h0M2 7h0M4 7h0M5 7h0M6 7h0M8 7h0M2 8h0M3 8h0M4 8h0M5 8h0M6 8h0M7 8h0M8 8h0M4 9h0M5 9h0M6 9h0"/><path stroke="#ff8a1f" filter="url(#g)" d="M3 3h0M7 3h0M3 4h0M4 4h0M6 4h0M7 4h0M3 5h0M5 5h0M7 5h0M3 6h0M7 6h0M3 7h0M7 7h0"/></g></svg>'
+exitbutton = """<html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><link rel="icon" type="image/svg+xml" href="/system/favicon.svg"><style>body{background:#e9e9e9;color:#121212;font-family:system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;gap:16px;margin:0}a.xbtn{display:inline-flex;align-items:center;gap:8px;padding:12px 28px;border-radius:10px;background:linear-gradient(135deg,#e03c3c,#ff6060);color:#fff;font-weight:700;font-size:.95rem;text-decoration:none;box-shadow:0 2px 14px rgba(224,60,60,.35)}.lbl{color:#6b6b6b;font-size:.75rem;text-transform:uppercase;letter-spacing:1.5px}</style></head><body><p class="lbl">App Running</p><a class="xbtn" href="/exit">&#x2715; Exit App</a>"""
 backbutton = """<a class="back-btn" href="../">&#8592; Back</a>"""
 bootloaderbutton = """<button class="btn btn-danger" onclick="if(confirm('Enter bootloader mode?'))fetch('/bootloader',{method:'POST'})">&#x26A1; Bootloader</button>"""
 unlock = """<button type="button" class="btn btn-full btn-danger" onclick="fetch('/system/settings?unlock=true', {method: 'POST'})">&#x1F513; Unlock</button>"""
@@ -535,10 +536,10 @@ def list_available_apps(apps):
     sys_ver = 'v' + sys_l if sys_l else 'system'
     if sys_r and sys_l and sys_r != sys_l:
         sys_ver += ' &#x2192; v' + sys_r
-        sys_btn = '<button class="btn btn-sm" style="background:linear-gradient(135deg,#00c85d,#00e676);color:#000;border:2px solid #f0c800" onclick="installsystem(event)">&#x21BB; Update</button>'
+        sys_btn = '<button class="btn btn-sm" style="background:var(--accent);color:#000" onclick="installsystem(event)">&#x21BB; Update</button>'
     else:
         sys_btn = '<button class="btn btn-sm btn-warning" onclick="installsystem(event)">&#x21BB; Reinstall</button>'
-    applist = '<div class="download-item"><div><span class="download-name">&#x1F4E6; System</span><div style="font-size:.7rem;color:#f0c800;margin-top:2px">' + sys_ver + '</div></div>' + sys_btn + """\n    <script>function installsystem(e){_busyWait("/?install=system",e.currentTarget)}</script></div>"""
+    applist = '<div class="download-item"><div><span class="download-name">&#x1F4E6; System</span><div style="font-size:.7rem;color:var(--accent);margin-top:2px">' + sys_ver + '</div></div>' + sys_btn + """\n    <script>function installsystem(e){_busyWait("/?install=system",e.currentTarget)}</script></div>"""
 
     pending = []
     _rvd = getattr(load_settings, 'remote_ver_data', {})
@@ -556,23 +557,23 @@ def list_available_apps(apps):
             ver_info = 'v' + l_ver if l_ver else sz
             if r_ver and l_ver and r_ver != l_ver:
                 ver_info += ' &#x2192; v' + r_ver
-                upd_btn = '<button class="btn btn-sm" style="background:linear-gradient(135deg,#00c85d,#00e676);color:#000;border:2px solid #f0c800" onclick="install'+dir+'(event)">&#x21BB; Update</button>'
+                upd_btn = '<button class="btn btn-sm" style="background:var(--accent);color:#000" onclick="install'+dir+'(event)">&#x21BB; Update</button>'
             else:
                 upd_btn = '<button class="btn btn-sm btn-warning" onclick="install'+dir+'(event)">&#x21BB; Reinstall</button>'
             _vd = getattr(load_settings, 'remote_ver_data', {}).get(dir, {}) or _app_ver_data(dir)
             _vdh = _ver_detail_html(_vd, l_ver or r_ver)
             _vn = f'v{l_ver}' if l_ver else ''
-            _vn_span = f'<span style="font-size:.75rem;color:#f0c800;font-weight:600;margin-left:6px">{_vn}</span>' if _vn else ''
-            _upd_note = f'<div style="font-size:.7rem;color:#f0c800;margin-top:1px">&#x2192; v{r_ver} available</div>' if (r_ver and l_ver and r_ver != l_ver) else ''
+            _vn_span = f'<span style="font-size:.75rem;color:var(--accent);font-weight:600;margin-left:6px">{_vn}</span>' if _vn else ''
+            _upd_note = f'<div style="font-size:.7rem;color:var(--accent);margin-top:1px">&#x2192; v{r_ver} available</div>' if (r_ver and l_ver and r_ver != l_ver) else ''
             _icon_html = '<span id="ic-' + dir + '" style="display:contents">' + _app_icon_html(_vd) + '</span>'
-            _vrow = f'<div><span style="font-size:.92rem;font-weight:700;color:#fff">{dir}</span>{_vn_span}</div><div style="font-size:.7rem;color:var(--muted);margin-top:1px">{sz}</div>{_upd_note}'
+            _vrow = f'<div><span style="font-size:.92rem;font-weight:700;color:var(--text)">{dir}</span>{_vn_span}</div><div style="font-size:.7rem;color:var(--muted);margin-top:1px">{sz}</div>{_upd_note}'
             applist += f'<div class="download-item" style="flex-direction:column;align-items:stretch"><div style="display:flex;align-items:flex-start;justify-content:space-between"><div style="display:flex;min-width:0;flex:1">{_icon_html}<div style="min-width:0">{_vrow}</div></div><div style="display:flex;gap:6px;flex-shrink:0;margin-left:8px">' + _run_button_html(dir) + upd_btn + """<button class="btn btn-sm" style="background:#ff4b4b;color:#fff;padding:7px 9px" onclick="if(confirm('Delete """+dir+"""?'))del"""+dir+"""(event)">&#x2715;</button>
 <script>function install"""+dir+"""(e){_busyWait("/?install="""+dir+"""",e.currentTarget)}
 function del"""+dir+"""(e){_busyWait("/?delete="""+dir+"""",e.currentTarget)}</script></div></div>""" + '<div id="dt-' + dir + '" data-ver="' + (l_ver or r_ver) + '">' + _vdh + '</div></div>'
         else:
             _vd = getattr(load_settings, 'remote_ver_data', {}).get(dir, {})
             _vdh = _ver_detail_html(_vd, r_ver)
-            _vn_span = f'<span style="font-size:.75rem;color:#f0c800;font-weight:600;margin-left:6px">v{r_ver}</span>' if r_ver else ''
+            _vn_span = f'<span style="font-size:.75rem;color:var(--accent);font-weight:600;margin-left:6px">v{r_ver}</span>' if r_ver else ''
             _icon_html = '<span id="ic-' + dir + '" style="display:contents">' + _app_icon_html(_vd) + '</span>'
             _vrow = f'<div><span style="font-size:.92rem;font-weight:400;color:var(--muted)">{dir}</span>{_vn_span}</div>'
             applist += f'<div class="download-item" style="flex-direction:column;align-items:stretch"><div style="display:flex;align-items:flex-start;justify-content:space-between"><div style="display:flex;min-width:0;flex:1">{_icon_html}<div style="min-width:0">{_vrow}</div></div>' + """<button class="btn btn-sm btn-success" style="flex-shrink:0;margin-left:8px" onclick="install"""+dir+"""(event)">&#x2B07; Install</button>
@@ -583,7 +584,7 @@ function del"""+dir+"""(e){_busyWait("/?delete="""+dir+"""",e.currentTarget)}</s
 
 
 NAV_CSS = """
-.navbar{position:sticky;top:0;z-index:100;background:rgba(8,8,15,.85);border-bottom:1px solid var(--border);padding:0 16px;display:flex;align-items:center;height:52px;gap:6px;backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
+.navbar{--text:#fff;--muted:#a8a8a8;--border:rgba(255,255,255,.2);--surface:#0c0c0c;--surface2:#161616;--surface3:#2a2a2a;--shadow:0 4px 24px rgba(0,0,0,.5);position:sticky;top:0;z-index:100;background:#000;padding:0 16px;display:flex;align-items:center;height:52px;gap:6px;backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
 .nav-brand{font-weight:800;font-size:.9rem;color:#fff;margin-right:6px;text-decoration:none;letter-spacing:-.2px;flex-shrink:0}
 .nav-size{background:#fff;color:#000;font-size:.62rem;font-weight:800;letter-spacing:.6px;line-height:1;padding:5px 7px;border-radius:6px;text-decoration:none;margin-right:8px;flex-shrink:0}
 .nav-size:hover{opacity:.85}
@@ -598,7 +599,7 @@ NAV_CSS = """
 .nav-perf-row{display:flex;gap:6px}
 .nav-perf-label{opacity:.6;min-width:30px}
 .sig{display:flex;flex-direction:column-reverse;align-items:center;justify-content:center;gap:3px;margin:0 14px;height:32px;flex-shrink:0}
-.sig i{display:block;width:5px;height:5px;background:rgba(112,112,160,.3);border-radius:1px}
+.sig i{display:block;width:5px;height:5px;background:rgba(255,255,255,.25);border-radius:1px}
 .sig i.on{background:#00c853}
 .nav-x{color:var(--muted);font-size:1rem;font-weight:700;text-decoration:none;width:32px;height:32px;display:flex;align-items:center;justify-content:center;border-radius:8px;border:1px solid var(--border);background:none;cursor:pointer;transition:color .15s,border-color .15s,background .15s;margin-left:4px;flex-shrink:0}
 .nav-x:hover{color:#ff6060;border-color:rgba(255,96,96,.4);background:rgba(255,96,96,.08)}
@@ -628,7 +629,7 @@ NAV_CSS = """
 .wifi-nav-rescan{background:none;border:1px solid var(--border);border-radius:6px;color:var(--muted);cursor:pointer;width:28px;height:24px;font-size:.85rem}
 .wifi-nav-rescan:hover{color:var(--text)}
 .wifi-nav-rescan:disabled{opacity:.4}
-.wifi-nav-connect{height:34px;border-radius:8px;border:none;background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;font-weight:600;cursor:pointer;font-family:inherit}
+.wifi-nav-connect{height:34px;border-radius:8px;border:none;background:var(--accent);color:#000;font-weight:600;cursor:pointer;font-family:inherit}
 .wifi-nav-connect:disabled{opacity:.5}
 @keyframes reboot-blink{0%,100%{color:#ff6060;border-color:rgba(255,96,96,.7);background:rgba(255,96,96,.15)}50%{color:var(--muted);border-color:var(--border);background:transparent}}
 .nav-x.reboot-needed{animation:reboot-blink 1s ease-in-out infinite}
@@ -637,13 +638,13 @@ NAV_CSS = """
 
 def css():
     return """
-:root{--bg:#08080f;--surface:#111118;--surface2:#1c1c2a;--surface3:#26263a;--accent:#7c6fff;--accent2:#00d4ff;--text:#eeeef5;--muted:#7070a0;--border:rgba(120,120,255,.1);--r:10px;--r-lg:16px;--shadow:0 4px 24px rgba(0,0,0,.5)}
+:root{--bg:#e9e9e9;--surface:#fff;--surface2:#f6f6f6;--surface3:#ececec;--accent:#ff8a1f;--accent2:#ff8a1f;--text:#121212;--muted:#6b6b6b;--border:#d8d8d8;--r:10px;--r-lg:12px;--shadow:0 2px 10px rgba(0,0,0,.06)}
 *{box-sizing:border-box;margin:0;padding:0}
 body{background:var(--bg);color:var(--text);font-family:'Segoe UI',system-ui,-apple-system,sans-serif;min-height:100vh;padding-bottom:40px}
 """ + NAV_CSS + """
 .page{max-width:480px;margin:0 auto;padding:16px 14px}
 .logo{text-align:center;padding:26px 0 18px}
-.logo h1{font-size:1.8rem;font-weight:800;color:#fff;letter-spacing:-.5px}
+.logo h1{font-size:1.8rem;font-weight:800;color:var(--text);letter-spacing:-.5px}
 .logo p{color:var(--muted);font-size:.82rem;margin-top:6px}
 .card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);padding:16px;margin-bottom:10px;box-shadow:var(--shadow)}
 .section-title{font-size:.65rem;color:var(--muted);text-transform:uppercase;letter-spacing:1.4px;font-weight:700;margin-bottom:12px;padding-bottom:8px;border-bottom:1px solid var(--border)}
@@ -653,7 +654,7 @@ body{background:var(--bg);color:var(--text);font-family:'Segoe UI',system-ui,-ap
 .download-name{font-size:.92rem;font-weight:500;color:var(--text)}
 label{display:block;font-size:.67rem;color:var(--muted);text-transform:uppercase;letter-spacing:.9px;margin:13px 0 5px;font-weight:600}
 input[type="text"],input[type="password"],select{width:100%;background:var(--surface2);border:1.5px solid var(--border);border-radius:var(--r);padding:10px 12px;color:var(--text);font-size:.93rem;outline:none;transition:border-color .15s,box-shadow .15s;-webkit-appearance:none}
-input[type="text"]:focus,input[type="password"]:focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(124,111,255,.15)}
+input[type="text"]:focus,input[type="password"]:focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(255,138,31,.2)}
 .pw-wrap{position:relative}
 .pw-wrap input[type="password"],.pw-wrap input[type="text"],.pw-wrap select{padding-right:38px}
 .pw-toggle{position:absolute;right:4px;top:50%;transform:translateY(-50%);background:none;border:none;cursor:pointer;font-size:1rem;line-height:1;padding:6px;color:var(--muted)}
@@ -662,17 +663,17 @@ input[type="text"]:focus,input[type="password"]:focus,select:focus{border-color:
 select option{background:var(--surface2)}
 .range-wrap{display:flex;align-items:center;gap:10px;margin-top:5px}
 .range-wrap input[type="range"]{flex:1;-webkit-appearance:none;appearance:none;height:5px;border-radius:3px;background:var(--surface3);outline:none}
-.range-wrap input[type="range"]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;border-radius:50%;background:linear-gradient(135deg,#c8a800,#f5e040);cursor:pointer;border:2px solid var(--bg);box-shadow:0 2px 8px rgba(232,150,14,.4)}
-.range-val{min-width:34px;text-align:center;font-size:.85rem;font-weight:700;color:#f0c800;background:var(--surface2);padding:3px 7px;border-radius:7px}
+.range-wrap input[type="range"]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;border-radius:50%;background:#000;cursor:pointer;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.3)}
+.range-val{min-width:34px;text-align:center;font-size:.85rem;font-weight:700;color:var(--text);background:var(--surface2);padding:3px 7px;border-radius:7px}
 .toggle-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--border)}
 .toggle-row:last-child{border-bottom:none}
 .toggle-row label{margin:0}
 .toggle-row .toggle-label{font-size:.85rem;color:var(--text);text-transform:none;letter-spacing:0;font-weight:500;flex:1}
 .switch{position:relative;display:inline-block;width:42px;height:24px;flex-shrink:0}
 .switch input{opacity:0;width:0;height:0;position:absolute}
-.switch .slider{position:absolute;cursor:pointer;inset:0;background:var(--surface3);border-radius:24px;transition:.2s;border:1px solid var(--border)}
-.switch .slider:before{content:"";position:absolute;height:18px;width:18px;left:2px;top:2px;background:var(--muted);border-radius:50%;transition:.2s}
-.switch input:checked+.slider{background:linear-gradient(135deg,var(--accent),var(--accent2));border-color:transparent}
+.switch .slider{position:absolute;cursor:pointer;inset:0;background:#cfcfcf;border-radius:24px;transition:.2s;border:1px solid transparent}
+.switch .slider:before{content:"";position:absolute;height:18px;width:18px;left:2px;top:2px;background:#fff;border-radius:50%;transition:.2s}
+.switch input:checked+.slider{background:#000}
 .switch input:checked+.slider:before{transform:translateX(18px);background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.4)}
 details>summary{display:flex;align-items:center;gap:6px;cursor:pointer;color:var(--muted);font-size:.7rem;line-height:1.2;text-transform:uppercase;letter-spacing:1.2px;font-weight:700;list-style:none;padding:4px 0}
 details>summary::-webkit-details-marker{display:none}
@@ -681,23 +682,23 @@ details[open]>summary{margin-bottom:8px;color:var(--text)}
 details[open]>summary .caret{transform:rotate(90deg)}
 .swatch-row{display:flex;align-items:center;gap:8px;margin-top:6px;flex-wrap:wrap}
 .color-swatch{width:26px;height:26px;border-radius:7px;border:2px solid var(--border);cursor:pointer;transition:transform .1s,border-color .1s}
-.color-swatch:hover,.color-swatch.active{transform:scale(1.15);border-color:rgba(255,255,255,.6)}
+.color-swatch:hover,.color-swatch.active{transform:scale(1.15);border-color:#000}
 input[type="color"]{width:36px;height:36px;border:2px solid var(--border);border-radius:8px;background:var(--surface2);cursor:pointer;padding:2px;-webkit-appearance:none}
 input[type="color"]::-webkit-color-swatch-wrapper{padding:0;border-radius:5px}
 input[type="color"]::-webkit-color-swatch{border:none;border-radius:5px}
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:9px 18px;border:none;border-radius:var(--r);font-size:.86rem;font-weight:600;cursor:pointer;transition:opacity .15s,transform .1s,box-shadow .15s;color:#111;background:linear-gradient(135deg,#c8a800,#f5e040);text-decoration:none;box-shadow:0 2px 12px rgba(200,168,0,.35)}
-.btn:hover{opacity:.88;transform:translateY(-1px);box-shadow:0 4px 16px rgba(124,111,255,.4)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:9px 18px;border:none;border-radius:var(--r);font-size:.86rem;font-weight:600;cursor:pointer;transition:opacity .15s,transform .1s,box-shadow .15s;color:#000;background:var(--accent);text-decoration:none;box-shadow:0 2px 8px rgba(255,138,31,.3)}
+.btn:hover{opacity:.88;transform:translateY(-1px)}
 .btn:active{transform:translateY(0);opacity:1;box-shadow:none}
 .btn-sm{padding:6px 12px;font-size:.8rem}
 .btn-full{width:100%;padding:12px;font-size:.93rem;margin-top:10px}
 .btn-danger{background:linear-gradient(135deg,#e03c3c,#ff6060);color:#fff;box-shadow:0 2px 12px rgba(224,60,60,.3)}
-.btn-success{background:linear-gradient(135deg,#00b050,#00e676);color:#000;box-shadow:0 2px 12px rgba(0,176,80,.3)}
-.btn-warning{background:linear-gradient(135deg,#c8a800,#f5e040);color:#111;box-shadow:0 2px 12px rgba(200,168,0,.35)}
+.btn-success{background:var(--accent);color:#000;box-shadow:0 2px 8px rgba(255,138,31,.3)}
+.btn-warning{background:#000;color:#fff;box-shadow:none}
 .btn-ghost{background:var(--surface2);border:1px solid var(--border);color:var(--text);box-shadow:none}
 .btn-ghost:hover{border-color:var(--accent);background:var(--surface3)}
 .seg{display:flex;background:var(--surface2);border-radius:var(--r);padding:3px;gap:2px;border:1px solid var(--border)}
 .seg button{flex:1;padding:6px 10px;border:none;border-radius:8px;font-size:.8rem;font-weight:600;cursor:pointer;background:none;color:var(--muted);transition:all .15s}
-.seg button.on{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;box-shadow:0 2px 8px rgba(124,111,255,.3)}
+.seg button.on{background:#000;color:#fff}
 .action-row{display:flex;gap:8px;flex-wrap:wrap}.action-row-fill{flex-wrap:nowrap}.action-row-fill .btn{flex:1;min-width:0;padding-left:4px;padding-right:4px;justify-content:center;text-align:center}
 .settings-actions{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,3fr);gap:8px}
 .settings-actions .btn{min-width:0;padding-left:4px;padding-right:4px}
@@ -705,9 +706,10 @@ input[type="color"]::-webkit-color-swatch{border:none;border-radius:5px}
 .back-btn{display:inline-flex;align-items:center;gap:6px;color:var(--muted);text-decoration:none;font-size:.83rem;padding:8px 13px;border-radius:var(--r);background:var(--surface);border:1px solid var(--border);margin-top:14px;transition:color .15s,border-color .15s}
 .back-btn:hover{color:var(--text);border-color:var(--accent)}
 .error-msg{color:#ff7070;font-size:.82rem;margin-top:10px;text-align:center}
+.page a:not(.btn):not(.back-btn){color:var(--accent);font-weight:600}
 @keyframes spin{to{transform:rotate(360deg)}}
-@keyframes store-pulse{0%,100%{box-shadow:0 2px 12px rgba(0,176,80,.3),0 0 0 0 rgba(220,220,255,0)}60%{box-shadow:0 2px 12px rgba(0,176,80,.3),0 0 0 5px rgba(220,220,255,.22)}}
-.busy-warn{position:fixed;top:52px;left:0;right:0;background:linear-gradient(90deg,#c8a800,#f5e040);color:#111;text-align:center;font-weight:700;font-size:.86rem;padding:10px;z-index:200;letter-spacing:.3px}
+@keyframes store-pulse{0%,100%{box-shadow:0 0 0 0 rgba(255,138,31,0)}60%{box-shadow:0 0 0 5px rgba(255,138,31,.3)}}
+.busy-warn{position:fixed;top:52px;left:0;right:0;background:var(--accent);color:#000;text-align:center;font-weight:700;font-size:.86rem;padding:10px;z-index:200;letter-spacing:.3px}
 """
 
 def _rssi():
@@ -835,7 +837,7 @@ def navbar(title=None, app=False):
     else:
         download_item = f'<a class="nav-menu-item" href="/download">{_nav_icon("download")} Apps</a>'
     # Plain link, not SPA nav() -- that only swaps #content, leaving this navbar stale.
-    logo = '<a class="nav-brand" href="/">Matrix<span style="color:#f0c800;font-weight:900">BOX</span></a>' + _size_box()
+    logo = '<a class="nav-brand" href="/">Matrix<span style="color:#ff8a1f;font-weight:900">BOX</span></a>' + _size_box()
     left = f'{logo}<span class="nav-sep">/</span><span class="nav-title">{title}</span>' if has_page_title else logo
     return f"""<nav class="navbar">
 {left}
@@ -949,7 +951,7 @@ def _apps_content():
     if not installed_apps:
         installed_apps = '<p style="color:var(--muted);text-align:center;padding:16px 0 8px;font-size:.9rem">No apps installed yet</p><div style="text-align:center;padding-bottom:8px"><button class="btn btn-sm btn-success" style="animation:store-pulse 2.5s ease-in-out infinite" onclick="nav(\'/f/download\')">&#x2B07; Visit the Store</button></div>'
     return top_html + """<div class="logo">
-    <h1><span style="color:#fff">Matrix</span><span style="color:#f0c800;font-weight:900">BOX</span></h1>
+    <h1><span>Matrix</span><span style="color:#ff8a1f;font-weight:900">BOX</span></h1>
     <p>Select an app to launch</p>
 </div>
 <div class="card">
@@ -1143,7 +1145,7 @@ def _download_content(force=False):
     total = _total_space()
     free_s = _fmt_size(free)
     used_pct = int((total - free) * 100 // total) if total else 0
-    bar = f'<div style="margin-top:8px;height:7px;border-radius:4px;background:var(--surface3);overflow:hidden"><div style="height:100%;width:{used_pct}%;background:linear-gradient(90deg,#7c6fff,#00d4ff);border-radius:4px"></div></div><div style="display:flex;justify-content:space-between;font-size:.68rem;color:var(--muted);margin-top:4px"><span>{used_pct}% used</span><span>{free_s} free</span></div>'
+    bar = f'<div style="margin-top:8px;height:7px;border-radius:4px;background:var(--surface3);overflow:hidden"><div style="height:100%;width:{used_pct}%;background:var(--accent);border-radius:4px"></div></div><div style="display:flex;justify-content:space-between;font-size:.68rem;color:var(--muted);margin-top:4px"><span>{used_pct}% used</span><span>{free_s} free</span></div>'
     # Render instantly from the in-RAM catalog; otherwise the page loads first and
     # the slow GitHub fetch happens in /f/store while a spinner is shown.
     if _cached_apps is not None and not force:
@@ -1306,12 +1308,12 @@ def _f_third_party(request):
         if installed:
             local_version = _app_ver("/" + app)
             version = "v" + local_version if local_version else _fmt_size(_dir_size("/" + app))
-            version_html = f'<span style="font-size:.75rem;color:#f0c800;font-weight:600;margin-left:6px">{version}</span>'
+            version_html = f'<span style="font-size:.75rem;color:var(--accent);font-weight:600;margin-left:6px">{version}</span>'
             update_available = bool(remote_version and local_version != remote_version)
-            update_note = f'<div style="font-size:.7rem;color:#f0c800;margin-top:1px">&#x2192; v{remote_version} available</div>' if update_available else ""
+            update_note = f'<div style="font-size:.7rem;color:var(--accent);margin-top:1px">&#x2192; v{remote_version} available</div>' if update_available else ""
             install_label = "&#x21BB; Update" if update_available else "&#x21BB; Reinstall"
             install_button = (
-                f"<button class=\"btn btn-sm\" style=\"background:linear-gradient(135deg,#00c85d,#00e676);color:#000;border:2px solid #f0c800\" onclick=\"installthirdparty('{app}',event)\">{install_label}</button>"
+                f"<button class=\"btn btn-sm\" style=\"background:var(--accent);color:#000\" onclick=\"installthirdparty('{app}',event)\">{install_label}</button>"
                 if update_available else
                 f"<button class=\"btn btn-sm btn-warning\" onclick=\"installthirdparty('{app}',event)\">{install_label}</button>"
             )
@@ -1322,13 +1324,13 @@ def _f_third_party(request):
             )
             size_html = f'<div style="font-size:.7rem;color:var(--muted);margin-top:1px">{_fmt_size(_dir_size("/" + app))}</div>'
         else:
-            version_html = f'<span style="font-size:.75rem;color:#f0c800;font-weight:600;margin-left:6px">v{remote_version}</span>' if remote_version else ""
+            version_html = f'<span style="font-size:.75rem;color:var(--accent);font-weight:600;margin-left:6px">v{remote_version}</span>' if remote_version else ""
             update_note = ""
             actions = f"<button class=\"btn btn-sm btn-success\" onclick=\"installthirdparty('{app}',event)\">&#x2B07; Install</button>"
             size_html = ""
         icon_html = _app_icon_html(metadata)
         details = _ver_detail_html(metadata, remote_version)
-        name_html = f'<div><span style="font-size:.92rem;font-weight:700;color:#fff">{app}</span>{version_html}</div>'
+        name_html = f'<div><span style="font-size:.92rem;font-weight:700;color:var(--text)">{app}</span>{version_html}</div>'
         cards += (
             '<div class="download-item" style="flex-direction:column;align-items:stretch">'
             '<div style="display:flex;align-items:flex-start;justify-content:space-between">'

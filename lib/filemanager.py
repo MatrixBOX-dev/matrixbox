@@ -178,7 +178,7 @@ body{display:flex;flex-direction:column;height:100vh;overflow:hidden;padding-bot
 #listing{flex:1;overflow-y:auto;padding:0;min-height:0}
 #listing-wrap.dragover{outline:2px dashed var(--accent);outline-offset:-2px}
 #listing-wrap.dragover #listing{background:var(--surface2)}
-#drop-hint{display:none;position:absolute;inset:0;align-items:center;justify-content:center;pointer-events:none;background:rgba(124,111,255,.1);color:var(--accent);font-size:.9rem;font-weight:700;z-index:5}
+#drop-hint{display:none;position:absolute;inset:0;align-items:center;justify-content:center;pointer-events:none;background:rgba(255,138,31,.12);color:var(--accent);font-size:.9rem;font-weight:700;z-index:5}
 #listing-wrap.dragover #drop-hint{display:flex}
 #upload-bar{display:none;background:var(--surface);padding:8px 14px;border-bottom:1px solid var(--border);font-size:.78rem;color:var(--muted);flex-shrink:0;align-items:center;gap:10px}
 #upload-bar .ubar-track{flex:1;height:6px;border-radius:4px;background:var(--surface2);overflow:hidden}
@@ -289,13 +289,13 @@ function doList(path){
   var el=document.getElementById("listing");
   var html="";
   if(cwd!=="/"){
-   html+='<div class="row" ondblclick="go(\\''+parentDir()+'\\')" onclick="go(\\''+parentDir()+'\\')"><span class="icon">&#x1F4C1;</span><span class="name" style="color:#7c7cff">..</span><span class="size"></span><span class="acts"></span></div>';
+   html+='<div class="row" ondblclick="go(\\''+parentDir()+'\\')" onclick="go(\\''+parentDir()+'\\')"><span class="icon">&#x1F4C1;</span><span class="name" style="color:var(--accent);font-weight:600">..</span><span class="size"></span><span class="acts"></span></div>';
   }
   for(var i=0;i<d.items.length;i++){
    var it=d.items[i];
    var fp=cwd.replace(/\\/$/,"")+"/" +it.n;
    if(it.d){
-    html+='<div class="row" ondblclick="go(\\''+fp+'\\')" onclick="go(\\''+fp+'\\')"><span class="icon">&#x1F4C1;</span><span class="name" style="color:#7c7cff">'+it.n+'</span><span class="size"></span><span class="acts"><button class="abtn del" onclick="event.stopPropagation();del(\\''+fp+'\\')">&#x1F5D1;</button></span></div>';
+    html+='<div class="row" ondblclick="go(\\''+fp+'\\')" onclick="go(\\''+fp+'\\')"><span class="icon">&#x1F4C1;</span><span class="name" style="color:var(--accent);font-weight:600">'+it.n+'</span><span class="size"></span><span class="acts"><button class="abtn del" onclick="event.stopPropagation();del(\\''+fp+'\\')">&#x1F5D1;</button></span></div>';
    }else{
     html+='<div class="row" onclick="edit(\\''+fp+'\\')"><span class="icon">&#x1F4C4;</span><span class="name">'+it.n+'</span><span class="size">'+fmtSize(it.s)+'</span><span class="acts"><button class="abtn del" onclick="event.stopPropagation();del(\\''+fp+'\\')">&#x1F5D1;</button></span></div>';
    }
