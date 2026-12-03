@@ -13,7 +13,7 @@ _FAVICON_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><def
 exitbutton = """<html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><link rel="icon" type="image/svg+xml" href="/system/favicon.svg"><style>body{background:#e9e9e9;color:#121212;font-family:system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;gap:16px;margin:0}a.xbtn{display:inline-flex;align-items:center;gap:8px;padding:12px 28px;border-radius:10px;background:linear-gradient(135deg,#e03c3c,#ff6060);color:#fff;font-weight:700;font-size:.95rem;text-decoration:none;box-shadow:0 2px 14px rgba(224,60,60,.35)}.lbl{color:#6b6b6b;font-size:.75rem;text-transform:uppercase;letter-spacing:1.5px}</style></head><body><p class="lbl">App Running</p><a class="xbtn" href="/exit">&#x2715; Exit App</a>"""
 backbutton = """<a class="back-btn" href="../">&#8592; Back</a>"""
 bootloaderbutton = """<button class="btn btn-danger" onclick="if(confirm('Enter bootloader mode?'))fetch('/bootloader',{method:'POST'})">&#x26A1; Bootloader</button>"""
-unlock = """<button type="button" class="btn btn-full btn-danger" onclick="fetch('/system/settings?unlock=true', {method: 'POST'})">&#x1F513; Unlock</button>"""
+unlock = """<button type="button" class="btn btn-full btn-warning" onclick="fetch('/system/settings?unlock=true', {method: 'POST'})">Unlock</button>"""
 # -- LED on/off toggle ---------------------------------------------------------
 _led_off = False
 
@@ -84,7 +84,7 @@ def _total_space():
     return s[0] * s[2]  # block size * total blocks
 
 def _run_button_html(app):
-    return """<button class="btn btn-sm" onclick="run"""+app+"""()">&#9654; Run</button>
+    return """<button class="btn btn-sm" onclick="run"""+app+"""()">Run</button>
 <script>function run"""+app+"""() {
     fetch("/?run="""+app+"""", { method: "GET" }).then(() => {
         setTimeout(() => { window.location.href = "/"; }, 10);
@@ -508,6 +508,7 @@ def _app_icon_html(vd):
     """Renders an app's icon as emoji, base64 raster image, or inline SVG --
     shared by list_available_apps() (first-party) and _f_third_party() (3rd
     party), which both receive the same {emoji, icon} metadata shape."""
+    return ''   # the Apps list shows names only (3 Dec 2026); the code below is kept for when icons return
     emoji = vd.get('emoji', '')
     if emoji:
         return f'<span style="font-size:.95rem;margin-right:5px;flex-shrink:0">{emoji}</span>'
@@ -528,7 +529,7 @@ def list_available_apps(apps):
     if apps is None:
         return """<div style="text-align:center;padding:16px">
 <p style="color:#ff7777;margin-bottom:12px">Store loading failed. Check your connection and try again.</p>
-<button class="btn btn-sm btn-warning" onclick="_loadStore(true)">&#x21BB; Try again</button>
+<button class="btn btn-sm btn-warning" onclick="_loadStore(true)">Try again</button>
 </div>"""
     remote_vers = getattr(load_settings, 'remote_versions', {})
     sys_l = _app_ver("lib") or _app_ver("/")
@@ -536,10 +537,10 @@ def list_available_apps(apps):
     sys_ver = 'v' + sys_l if sys_l else 'system'
     if sys_r and sys_l and sys_r != sys_l:
         sys_ver += ' &#x2192; v' + sys_r
-        sys_btn = '<button class="btn btn-sm" style="background:var(--accent);color:#000" onclick="installsystem(event)">&#x21BB; Update</button>'
+        sys_btn = '<button class="btn btn-sm" style="background:var(--accent);color:#000" onclick="installsystem(event)">Update</button>'
     else:
-        sys_btn = '<button class="btn btn-sm btn-warning" onclick="installsystem(event)">&#x21BB; Reinstall</button>'
-    applist = '<div class="download-item"><div><span class="download-name">&#x1F4E6; System</span><div style="font-size:.7rem;color:var(--accent);margin-top:2px">' + sys_ver + '</div></div>' + sys_btn + """\n    <script>function installsystem(e){_busyWait("/?install=system",e.currentTarget)}</script></div>"""
+        sys_btn = '<button class="btn btn-sm btn-warning" onclick="installsystem(event)">Reinstall</button>'
+    applist = '<div class="download-item"><div><span class="download-name">System</span><div style="font-size:.7rem;color:var(--accent);margin-top:2px">' + sys_ver + '</div></div>' + sys_btn + """\n    <script>function installsystem(e){_busyWait("/?install=system",e.currentTarget)}</script></div>"""
 
     pending = []
     _rvd = getattr(load_settings, 'remote_ver_data', {})
@@ -557,17 +558,17 @@ def list_available_apps(apps):
             ver_info = 'v' + l_ver if l_ver else sz
             if r_ver and l_ver and r_ver != l_ver:
                 ver_info += ' &#x2192; v' + r_ver
-                upd_btn = '<button class="btn btn-sm" style="background:var(--accent);color:#000" onclick="install'+dir+'(event)">&#x21BB; Update</button>'
+                upd_btn = '<button class="btn btn-sm" style="background:var(--accent);color:#000" onclick="install'+dir+'(event)">Update</button>'
             else:
-                upd_btn = '<button class="btn btn-sm btn-warning" onclick="install'+dir+'(event)">&#x21BB; Reinstall</button>'
+                upd_btn = '<button class="btn btn-sm btn-warning" onclick="install'+dir+'(event)">Reinstall</button>'
             _vd = getattr(load_settings, 'remote_ver_data', {}).get(dir, {}) or _app_ver_data(dir)
             _vdh = _ver_detail_html(_vd, l_ver or r_ver)
             _vn = f'v{l_ver}' if l_ver else ''
             _vn_span = f'<span style="font-size:.75rem;color:var(--accent);font-weight:600;margin-left:6px">{_vn}</span>' if _vn else ''
             _upd_note = f'<div style="font-size:.7rem;color:var(--accent);margin-top:1px">&#x2192; v{r_ver} available</div>' if (r_ver and l_ver and r_ver != l_ver) else ''
             _icon_html = '<span id="ic-' + dir + '" style="display:contents">' + _app_icon_html(_vd) + '</span>'
-            _vrow = f'<div><span style="font-size:.92rem;font-weight:700;color:var(--text)">{dir}</span>{_vn_span}</div><div style="font-size:.7rem;color:var(--muted);margin-top:1px">{sz}</div>{_upd_note}'
-            applist += f'<div class="download-item" style="flex-direction:column;align-items:stretch"><div style="display:flex;align-items:flex-start;justify-content:space-between"><div style="display:flex;min-width:0;flex:1">{_icon_html}<div style="min-width:0">{_vrow}</div></div><div style="display:flex;gap:6px;flex-shrink:0;margin-left:8px">' + _run_button_html(dir) + upd_btn + """<button class="btn btn-sm" style="background:#ff4b4b;color:#fff;padding:7px 9px" onclick="if(confirm('Delete """+dir+"""?'))del"""+dir+"""(event)">&#x2715;</button>
+            _vrow = f'<div><span class="download-name">{dir}</span>{_vn_span}</div><div style="font-size:.7rem;color:var(--muted);margin-top:1px">{sz}</div>{_upd_note}'
+            applist += f'<div class="download-item" style="flex-direction:column;align-items:stretch"><div style="display:flex;align-items:flex-start;justify-content:space-between"><div style="display:flex;min-width:0;flex:1">{_icon_html}<div style="min-width:0">{_vrow}</div></div><div style="display:flex;gap:6px;flex-shrink:0;margin-left:8px">' + _run_button_html(dir) + upd_btn + """<button class="btn btn-sm" style="background:#000;color:#fff;padding:7px 9px;box-shadow:none" onclick="if(confirm('Delete """+dir+"""?'))del"""+dir+"""(event)">&#x2715;</button>
 <script>function install"""+dir+"""(e){_busyWait("/?install="""+dir+"""",e.currentTarget)}
 function del"""+dir+"""(e){_busyWait("/?delete="""+dir+"""",e.currentTarget)}</script></div></div>""" + '<div id="dt-' + dir + '" data-ver="' + (l_ver or r_ver) + '">' + _vdh + '</div></div>'
         else:
@@ -575,8 +576,8 @@ function del"""+dir+"""(e){_busyWait("/?delete="""+dir+"""",e.currentTarget)}</s
             _vdh = _ver_detail_html(_vd, r_ver)
             _vn_span = f'<span style="font-size:.75rem;color:var(--accent);font-weight:600;margin-left:6px">v{r_ver}</span>' if r_ver else ''
             _icon_html = '<span id="ic-' + dir + '" style="display:contents">' + _app_icon_html(_vd) + '</span>'
-            _vrow = f'<div><span style="font-size:.92rem;font-weight:400;color:var(--muted)">{dir}</span>{_vn_span}</div>'
-            applist += f'<div class="download-item" style="flex-direction:column;align-items:stretch"><div style="display:flex;align-items:flex-start;justify-content:space-between"><div style="display:flex;min-width:0;flex:1">{_icon_html}<div style="min-width:0">{_vrow}</div></div>' + """<button class="btn btn-sm btn-success" style="flex-shrink:0;margin-left:8px" onclick="install"""+dir+"""(event)">&#x2B07; Install</button>
+            _vrow = f'<div><span class="download-name">{dir}</span>{_vn_span}</div>'
+            applist += f'<div class="download-item" style="flex-direction:column;align-items:stretch"><div style="display:flex;align-items:flex-start;justify-content:space-between"><div style="display:flex;min-width:0;flex:1">{_icon_html}<div style="min-width:0">{_vrow}</div></div>' + """<button class="btn btn-sm btn-success" style="flex-shrink:0;margin-left:8px" onclick="install"""+dir+"""(event)">Install</button>
 <script>function install"""+dir+"""(e){_busyWait("/?install="""+dir+"""",e.currentTarget)}</script></div>""" + '<div id="dt-' + dir + '" data-ver="' + r_ver + '">' + _vdh + '</div></div>'
     if pending:
         applist += "<div id='sd-pending' hidden data-base='" + settings["repository_url"] + "' data-apps='" + json.dumps(pending) + "'></div>"
@@ -622,7 +623,7 @@ NAV_CSS = """
 .wifi-nav>summary{height:30px;display:flex;align-items:center;padding:0 8px;border:1px solid var(--border);border-radius:8px;color:var(--muted);font-size:.65rem;letter-spacing:.3px;white-space:nowrap;list-style:none;cursor:pointer}
 .wifi-nav>summary::-webkit-details-marker{display:none}
 .wifi-nav[open]>summary{color:var(--text);border-color:var(--accent)}
-.wifi-nav-panel{position:absolute;right:0;top:calc(100% + 8px);width:min(300px,calc(100vw - 28px));padding:12px;background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);box-shadow:var(--shadow);z-index:110;display:flex;flex-direction:column;gap:8px}
+.wifi-nav-panel{--text:#121212;--muted:#6b6b6b;--border:#d8d8d8;--surface:#fff;--surface2:#f6f6f6;--surface3:#ececec;--shadow:0 4px 24px rgba(0,0,0,.25);color:var(--text);position:absolute;right:0;top:calc(100% + 8px);width:min(300px,calc(100vw - 28px));padding:12px;background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);box-shadow:var(--shadow);z-index:110;display:flex;flex-direction:column;gap:8px}
 .wifi-nav-row{display:flex;align-items:center;justify-content:space-between}
 .wifi-nav-panel label{font-size:.68rem;color:var(--muted)}
 .wifi-nav-panel select,.wifi-nav-panel input{width:100%;height:34px;padding:0 8px;font-size:.8rem;color:var(--text);background:var(--surface2);border:1px solid var(--border);border-radius:8px;font-family:inherit}
@@ -702,7 +703,7 @@ input[type="color"]::-webkit-color-swatch{border:none;border-radius:5px}
 .action-row{display:flex;gap:8px;flex-wrap:wrap}.action-row-fill{flex-wrap:nowrap}.action-row-fill .btn{flex:1;min-width:0;padding-left:4px;padding-right:4px;justify-content:center;text-align:center}
 .settings-actions{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,3fr);gap:8px}
 .settings-actions .btn{min-width:0;padding-left:4px;padding-right:4px}
-.settings-actions .btn-danger{font-size:.8rem}
+.settings-actions .btn-warning{font-size:.8rem}
 .back-btn{display:inline-flex;align-items:center;gap:6px;color:var(--muted);text-decoration:none;font-size:.83rem;padding:8px 13px;border-radius:var(--r);background:var(--surface);border:1px solid var(--border);margin-top:14px;transition:color .15s,border-color .15s}
 .back-btn:hover{color:var(--text);border-color:var(--accent)}
 .error-msg{color:#ff7070;font-size:.82rem;margin-top:10px;text-align:center}
@@ -921,7 +922,7 @@ def _quick_actions_card():
     # disconnected-state card and /system/settings' own -- previously
     # duplicated with different headings ("Screen Size" vs "Quick
     # Actions") and home missing the rotate button entirely.
-    rotate_btn = '<button class="btn btn-sm" onclick="fetch(\'/system/rotate\',{method:\'POST\'}).then(()=>{{var v=document.getElementById(\'v_rotation\');if(v){{var c=parseInt(v.textContent)||0;c=(c+90)%360;v.textContent=c;var s=document.getElementById(\'rotation\');if(s)s.value=c;}}}});">&#128260; 90&deg;</button>'
+    rotate_btn = '<button class="btn btn-sm" onclick="fetch(\'/system/rotate\',{method:\'POST\'}).then(()=>{{var v=document.getElementById(\'v_rotation\');if(v){{var c=parseInt(v.textContent)||0;c=(c+90)%360;v.textContent=c;var s=document.getElementById(\'rotation\');if(s)s.value=c;}}}});">90&deg;</button>'
     return '<div class="card"><div class="section-title">Quick Actions</div><div class="action-row action-row-fill">' + rotate_btn + _preset_buttons() + '</div></div>'
 
 def _apps_content():
@@ -1158,10 +1159,9 @@ def _download_content(force=False):
     return """<div class="logo"><h1>Apps</h1><p>Install or update apps</p></div>
 <div class="card" style="padding:12px"><span style="font-size:.8rem;color:var(--muted)">Storage</span>""" + bar + """</div>
 <div class="card"><div class="section-title">Available</div><div id="store-list">""" + apps + """</div></div>
-<div class="card"><div class="section-title">About 3rd party apps</div>
-<p id="third-party-readme" style="font-size:.85rem;color:var(--muted);line-height:1.6;white-space:pre-line">Loading notice...</p></div>
-<div class="card"><div class="section-title">3rd party apps</div>
-<div id="third-party-content"><button class="btn btn-sm btn-success" onclick="_loadThirdPartyApps(this)">Load 3rd party apps</button></div></div>
+<div class="card"><div class="section-title">Download 3rd party apps</div>
+<p id="third-party-readme" style="font-size:.85rem;color:var(--muted);line-height:1.6;white-space:pre-line">Loading notice...</p>
+<div id="third-party-content" style="margin-top:12px"><button class="btn btn-sm btn-success" onclick="_loadThirdPartyApps(this)">Load 3rd party apps</button></div></div>
 <script>
 function _busyWait(url,btn){
     var old=btn.innerHTML;btn.disabled=true;btn.innerHTML='<span style="display:inline-block;width:14px;height:14px;border:2px solid #fff;border-top-color:transparent;border-radius:50%;animation:spin .6s linear infinite"></span>';
@@ -1180,7 +1180,7 @@ function _sdApply(a,v){
     var ic=document.getElementById('ic-'+a),dt=document.getElementById('dt-'+a);
     if(!ic||!dt||!v||typeof v!=='object')return;
     var n=_sdIcon(v),p,c,k;
-    ic.textContent='';if(n)ic.appendChild(n);
+    ic.textContent='';
     dt.textContent='';
     if(v.description){p=document.createElement('div');p.style.cssText='font-size:.75rem;color:var(--muted);margin-top:3px';p.textContent=v.description;dt.appendChild(p);}
     c=v['v'+dt.getAttribute('data-ver')];
@@ -1220,7 +1220,7 @@ function _loadStore(force){
     box.innerHTML='<div style="display:flex;justify-content:center;align-items:center;gap:10px;padding:24px 0;color:var(--muted);font-size:.85rem"><span style="display:inline-block;width:18px;height:18px;border:2px solid var(--surface3);border-top-color:var(--accent);border-radius:50%;animation:spin .6s linear infinite"></span>Loading apps...</div>';
     fetch('/f/store'+(force?'?reload=1':'')).then(function(r){return r.text().then(function(h){if(!r.ok)throw new Error(h);return h;})})
     .then(function(h){if(!document.body.contains(box))return;box.innerHTML=h;_run(box);_sdStart();})
-    .catch(function(){if(!document.body.contains(box))return;box.innerHTML='<div style="text-align:center;padding:16px"><p style="color:#ff7777;margin-bottom:12px">Store loading failed. Check your connection and try again.</p><button class="btn btn-sm btn-warning" onclick="_loadStore(true)">&#x21BB; Try again</button></div>';});
+    .catch(function(){if(!document.body.contains(box))return;box.innerHTML='<div style="text-align:center;padding:16px"><p style="color:#ff7777;margin-bottom:12px">Store loading failed. Check your connection and try again.</p><button class="btn btn-sm btn-warning" onclick="_loadStore(true)">Try again</button></div>';});
 }
 function _loadThirdPartyApps(btn){
     var box=document.getElementById('third-party-content');
@@ -1311,7 +1311,7 @@ def _f_third_party(request):
             version_html = f'<span style="font-size:.75rem;color:var(--accent);font-weight:600;margin-left:6px">{version}</span>'
             update_available = bool(remote_version and local_version != remote_version)
             update_note = f'<div style="font-size:.7rem;color:var(--accent);margin-top:1px">&#x2192; v{remote_version} available</div>' if update_available else ""
-            install_label = "&#x21BB; Update" if update_available else "&#x21BB; Reinstall"
+            install_label = "Update" if update_available else "Reinstall"
             install_button = (
                 f"<button class=\"btn btn-sm\" style=\"background:var(--accent);color:#000\" onclick=\"installthirdparty('{app}',event)\">{install_label}</button>"
                 if update_available else
@@ -1320,17 +1320,17 @@ def _f_third_party(request):
             actions = (
                 _run_button_html(app) +
                 install_button +
-                f"<button class=\"btn btn-sm\" style=\"background:#ff4b4b;color:#fff;padding:7px 9px\" onclick=\"if(confirm('Delete {app}?'))_busyWait('/?delete={app}',event.currentTarget)\">&#x2715;</button>"
+                f"<button class=\"btn btn-sm\" style=\"background:#000;color:#fff;padding:7px 9px;box-shadow:none\" onclick=\"if(confirm('Delete {app}?'))_busyWait('/?delete={app}',event.currentTarget)\">&#x2715;</button>"
             )
             size_html = f'<div style="font-size:.7rem;color:var(--muted);margin-top:1px">{_fmt_size(_dir_size("/" + app))}</div>'
         else:
             version_html = f'<span style="font-size:.75rem;color:var(--accent);font-weight:600;margin-left:6px">v{remote_version}</span>' if remote_version else ""
             update_note = ""
-            actions = f"<button class=\"btn btn-sm btn-success\" onclick=\"installthirdparty('{app}',event)\">&#x2B07; Install</button>"
+            actions = f"<button class=\"btn btn-sm btn-success\" onclick=\"installthirdparty('{app}',event)\">Install</button>"
             size_html = ""
         icon_html = _app_icon_html(metadata)
         details = _ver_detail_html(metadata, remote_version)
-        name_html = f'<div><span style="font-size:.92rem;font-weight:700;color:var(--text)">{app}</span>{version_html}</div>'
+        name_html = f'<div><span class="download-name">{app}</span>{version_html}</div>'
         cards += (
             '<div class="download-item" style="flex-direction:column;align-items:stretch">'
             '<div style="display:flex;align-items:flex-start;justify-content:space-between">'

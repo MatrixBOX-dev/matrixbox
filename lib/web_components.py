@@ -19,11 +19,11 @@ def checkbox(field_id, checked, label, name=None, onchange="", zero_fallback=Fal
 </div>"""
 
 def save_button(label="Save Settings", form_id=None, onclick=None):
-    # Fixed styling + emoji so every settings form saves with the same look.
+    # Fixed styling so every settings form saves with the same look.
     if onclick:
-        return f'<button type="button" class="btn btn-full btn-success" onclick="{onclick}">&#128190; {label}</button>'
+        return f'<button type="button" class="btn btn-full btn-success" onclick="{onclick}">{label}</button>'
     form_attr = f' form="{form_id}"' if form_id else ""
-    return f'<button type="submit" class="btn btn-full btn-success"{form_attr}>&#128190; {label}</button>'
+    return f'<button type="submit" class="btn btn-full btn-success"{form_attr}>{label}</button>'
 
 def password_field(field_id, name, placeholder):
     return f"""<div class="pw-wrap">

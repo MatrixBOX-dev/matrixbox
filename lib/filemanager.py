@@ -206,8 +206,8 @@ body{display:flex;flex-direction:column;height:100vh;overflow:hidden;padding-bot
 <div id="toolbar">
 <span>&#x1F4C1; File Manager</span>
 <div style="flex:1"></div>
-<button class="btn btn-sm" onclick="newFile()">&#x2795; File</button>
-<button class="btn btn-sm" onclick="newDir()">&#x1F4C1;+ Dir</button>
+<button class="btn btn-sm" onclick="newFile()">+ File</button>
+<button class="btn btn-sm" onclick="newDir()">+ Dir</button>
 </div>
 <div id="path-bar"></div>
 <div id="upload-bar"><span id="upload-label">Uploading...</span><div class="ubar-track"><div class="ubar-fill" id="upload-fill"></div></div></div>
@@ -215,8 +215,8 @@ body{display:flex;flex-direction:column;height:100vh;overflow:hidden;padding-bot
 <div id="editor">
 <div id="editor-bar">
 <div style="flex:1"></div>
-<button class="btn btn-sm btn-success" onclick="saveFile()" id="saveBtn">&#x1F4BE; Save</button>
-<button class="btn btn-sm btn-ghost" onclick="closeEditor()">&#x2715; Close</button>
+<button class="btn btn-sm btn-success" onclick="saveFile()" id="saveBtn">Save</button>
+<button class="btn btn-sm btn-warning" onclick="closeEditor()">Close</button>
 </div>
 <textarea id="editor-area" spellcheck="false"></textarea>
 </div>
@@ -253,7 +253,7 @@ function fmtSize(b){
 function renderPath(){
  var el=document.getElementById("path-bar");
  var parts=cwd.split("/").filter(Boolean);
- var html='<span onclick="go(\\'/'+'\\')">&#x1F4C0;</span>';
+ var html='<span onclick="go(\\'/'+'\\')">/</span>';
  var p="";
  for(var i=0;i<parts.length;i++){
   p+="/"+parts[i];
@@ -289,13 +289,13 @@ function doList(path){
   var el=document.getElementById("listing");
   var html="";
   if(cwd!=="/"){
-   html+='<div class="row" ondblclick="go(\\''+parentDir()+'\\')" onclick="go(\\''+parentDir()+'\\')"><span class="icon">&#x1F4C1;</span><span class="name" style="color:var(--accent);font-weight:600">..</span><span class="size"></span><span class="acts"></span></div>';
+   html+='<div class="row" ondblclick="go(\\''+parentDir()+'\\')" onclick="go(\\''+parentDir()+'\\')"><span class="icon">&#x1F4C1;</span><span class="name" style="color:var(--accent)">..</span><span class="size"></span><span class="acts"></span></div>';
   }
   for(var i=0;i<d.items.length;i++){
    var it=d.items[i];
    var fp=cwd.replace(/\\/$/,"")+"/" +it.n;
    if(it.d){
-    html+='<div class="row" ondblclick="go(\\''+fp+'\\')" onclick="go(\\''+fp+'\\')"><span class="icon">&#x1F4C1;</span><span class="name" style="color:var(--accent);font-weight:600">'+it.n+'</span><span class="size"></span><span class="acts"><button class="abtn del" onclick="event.stopPropagation();del(\\''+fp+'\\')">&#x1F5D1;</button></span></div>';
+    html+='<div class="row" ondblclick="go(\\''+fp+'\\')" onclick="go(\\''+fp+'\\')"><span class="icon">&#x1F4C1;</span><span class="name" style="color:var(--accent)">'+it.n+'</span><span class="size"></span><span class="acts"><button class="abtn del" onclick="event.stopPropagation();del(\\''+fp+'\\')">&#x1F5D1;</button></span></div>';
    }else{
     html+='<div class="row" onclick="edit(\\''+fp+'\\')"><span class="icon">&#x1F4C4;</span><span class="name">'+it.n+'</span><span class="size">'+fmtSize(it.s)+'</span><span class="acts"><button class="abtn del" onclick="event.stopPropagation();del(\\''+fp+'\\')">&#x1F5D1;</button></span></div>';
    }
@@ -326,8 +326,8 @@ function saveFile(){
  var btn=document.getElementById("saveBtn");
  btn.textContent="Saving...";
  api("/system/fm/write",ta.dataset.path,ta.value).then(function(d){
-  if(d.error){alert(d.error);btn.textContent="\\u1F4BE Save";}
-  else{btn.textContent="\\u2705 Saved";setTimeout(function(){btn.innerHTML="&#x1F4BE; Save"},1500);}
+  if(d.error){alert(d.error);btn.textContent="Save";}
+  else{btn.textContent="Saved";setTimeout(function(){btn.textContent="Save"},1500);}
  });
 }
 function closeEditor(){go(cwd);}
