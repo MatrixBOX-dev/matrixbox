@@ -154,8 +154,8 @@ PAGE_TPL = """<!DOCTYPE html>
 {FONT_SIZE_ROW}
 {CLOCK_ROW_HTML}
 {DLR_SETTINGS_SECTION}
-<tr><td><b>Timer</b></td><td><button type="button" class="btn btn-sm" onclick="location.href='/?timer=set'">Configure</button></td></tr>
-<tr><td><b>{T_ROTATION}</b></td><td><button type="button" class="btn btn-sm" data-u="/?rotate=1">90&deg;</button></td></tr>
+<tr><td><b>Timer</b></td><td><button type="button" class="btn btn-sm btn-dark" onclick="location.href='/?timer=set'">Configure</button></td></tr>
+<tr><td><b>{T_ROTATION}</b></td><td><button type="button" class="btn btn-sm btn-dark" data-u="/?rotate=1">90&deg;</button></td></tr>
 <tr><td><b>{T_POWER}</b></td><td><input type="text" id="power" class="form-control" style="width:80px;display:inline" placeholder="{POWER_VAL}" data-p="power" data-e="blur"></td></tr>
 <tr><td><b>{T_LINE_LENGTH}</b></td><td><input type="text" id="line_length" class="form-control" style="width:80px;display:inline" placeholder="{LINE_LENGTH_VAL}" data-p="line_length" data-e="blur"><br><small>{T_LINE_LENGTH_HELP}</small></td></tr>
 <tr><td><b>{T_SHOW_LINES}</b></td><td><input type="text" id="show_lines" class="form-control" style="width:160px;display:inline" placeholder="{SHOW_LINES_VAL}" data-p="show_lines" data-e="blur"></td></tr>

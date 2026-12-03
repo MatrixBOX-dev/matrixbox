@@ -51,6 +51,7 @@ button:disabled,.btn:disabled{opacity:.3;cursor:not-allowed;transform:none;box-s
 .btn-full{width:100%;height:44px;font-size:.93rem;margin-top:10px}
 .btn-danger{background:linear-gradient(135deg,#e03c3c,#ff6060)!important;color:#fff!important;box-shadow:0 2px 12px rgba(224,60,60,.3)}
 .btn-success{background:linear-gradient(135deg,#00b050,#00e676)!important;color:#000!important;box-shadow:0 2px 12px rgba(0,176,80,.3)}
+.btn-dark{background:#000;color:#fff;box-shadow:none}
 .btn-ghost{background:var(--surface2);border:1px solid var(--border);color:var(--text);box-shadow:none}
 .btn-ghost:hover{border-color:var(--accent);background:var(--surface3)}
 .btn-outline-secondary{background:transparent;border:1px solid var(--border);color:var(--muted);box-shadow:none}
