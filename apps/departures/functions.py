@@ -135,6 +135,9 @@ def _status(msg):
     # A status text in place of the departures (third field empty: no "***" after it).
     return [["1", status_text(msg), "", "", ""]]
 
+def _fault_texts():
+    return (status_text(_D().get("no_connection", "No connection")), status_text(_D().get("data_error", "Data error")), "-", "*")
+
 def gui_notify(text, kind="info"):
     # Pop-up on the web page (system 0.996+); silently skipped on an older system.
     try:
@@ -181,6 +184,9 @@ def show_status(text):
             lines.append(cur); cur = word
         else: cur = trial
     if cur: lines.append(cur)
+    # "No departures" drives the night count in renderstring(), which looks for the whole
+    # phrase in one row: never split it.
+    if _D()["no_more_departures"] in str(text): lines = [str(text)]
     lines = lines[:rows] or [""]
     for i, l in enumerate(lines):
         sysprint(l, 100 + i, _refresh=(i == len(lines) - 1))
@@ -896,7 +902,7 @@ def renderstring(_string, screen_partition = 0, min = 0, slow = 0, invertcolor =
     cls(_cls) if _cls else None
     #print("LEN: ", len(_string), _string, type(_string))
     if dicts.language[varinit.settings["language"]]["display"]["no_more_departures"] in _string: varinit.shared["nightcount"] += 1 
-    elif str(_string) == "-" or str(_string) == "*": pass # testing
+    elif str(_string).strip() in _fault_texts(): pass   # a fetch fault says nothing about departures: leave the night count alone
     else:
         if varinit.shared["nightcount"] > 1: varinit.on_off_counter = 1
         varinit.shared["nightcount"] = 0
