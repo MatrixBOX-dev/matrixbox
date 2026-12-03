@@ -1,5 +1,6 @@
 {"description":"Live public transport departures around Europe (formerly known as T-Skylt)",
 "v0.986" : ["Multiple Swedish API:s merged"],
 "v0.988" : ["MatrixBOX logo and support links on the settings page", "Server messages stay on screen in list mode"],
+"v0.989" : ["MatrixBOX icon in the browser tab"],
 "icon":0,
 "emoji":"🚉"}
