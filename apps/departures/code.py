@@ -57,6 +57,7 @@ while not varinit.exit:
     varinit.first_start = False
     if stop_wifi: wifi.radio.stop_ap()
     x = 1
+    _dest_step_at = 0
     while wifi.radio.connected == True and not varinit.exit:            # MAINLOOP ###########################
         x = 1 - x
         if x: 
@@ -81,22 +82,25 @@ while not varinit.exit:
         # Dest TileGrid smooth scroll (runs every main-loop iteration in listmode)
         if _skin == "list" and int(varinit.settings.get("dest_scroll", 0)):
             try:
+                # One pixel per step, at most 25 steps a second. A name moves left until its end
+                # is visible, waits, moves back to its start, waits, and so on.
                 _nt = time.monotonic()
                 _scrolled = False
-                for _rx, _rs in varinit.dest_scroll_state.items():
-                    _ov = _rs["overflow"]
-                    if _ov <= 0: continue
-                    if _nt < _rs.get("pause_end", 0): continue
-                    _pos = _rs["pos"]
-                    if _pos >= _ov:
-                        # End of scroll: reset to start with pause
-                        _rs["pos"] = 0
-                        _rs["pause_end"] = _nt + 1.5
-                        varinit.dest_tgs[_rx].x = _rs["start_x"]
-                    else:
-                        _rs["pos"] = _pos + 1
-                        varinit.dest_tgs[_rx].x = _rs["start_x"] - _pos - 1
-                    _scrolled = True
-                if _scrolled: refresh()
+                if _nt >= _dest_step_at:
+                    for _rx, _rs in varinit.dest_scroll_state.items():
+                        _ov = _rs["overflow"]
+                        if _ov <= 0: continue
+                        if _nt < _rs.get("pause_end", 0): continue
+                        _dir = _rs.get("dir", 1)
+                        _pos = _rs["pos"] + _dir
+                        _rs["pos"] = _pos
+                        varinit.dest_tgs[_rx].x = _rs["start_x"] - _pos
+                        if _pos >= _ov or _pos <= 0:
+                            _rs["dir"] = -_dir
+                            _rs["pause_end"] = _nt + 1.5
+                        _scrolled = True
+                    if _scrolled:
+                        _dest_step_at = _nt + 0.04
+                        refresh()
             except: pass
         
