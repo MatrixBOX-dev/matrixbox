@@ -16,10 +16,14 @@ if "apps" in os.listdir():
     try: os.rmdir("apps")
     except: pass
 
-# Logo: rows 1-2 of the panel (y 1..12), left-aligned on every screen.
-# "Matrix" (font_small, bright white) and "BOX" (font_large, orange; red while
-# the filesystem is read-only). Words are placed by their ink, so the blank
-# rows in the glyph cells don't push the logo out of its band.
+# Logo: rows 1-2 of the panel (y 1..12). "Matrix" is bright white, "BOX" orange
+# (red while the filesystem is read-only). Words are placed by their ink, so the
+# blank rows in the glyph cells don't push the logo out of its band.
+# _LOGO_STYLE 0: "Matrix" in font_small, "BOX" in font_large, left-aligned.
+# _LOGO_STYLE 1: "BOX" in the same font as "Matrix", and the whole word
+#                centred on the panel's width (XS 64, X/2X 128, XL 192).
+_LOGO_STYLE = 0
+_LOGO_GAP = 0                       # pixels between "Matrix" and "BOX" in style 0
 _LOGO_BAND_TOP = 1
 _LOGO_BAND_H = 12
 _LOGO_DROP = (-9, -5, -2, 0, 1, 0)  # BOX letter y-offsets while falling; the 1 px overshoot settles
@@ -45,18 +49,24 @@ def _logo_ink(font, text):
                 if h > bottom: bottom = h
     return top, bottom
 
+def _logo_box_font():
+    return load_screen.font_small if _LOGO_STYLE == 1 else load_screen.font_large
+
 def _logo_layout():
-    """Origins for 'Matrix' and 'BOX': both left-aligned at x=0 (BOX after Matrix),
-    their ink bottom-aligned, and the pair centred vertically in the band."""
-    fs, fl = load_screen.font_small, load_screen.font_large
-    gap = 2
+    """Origins for 'Matrix' and 'BOX' (BOX right after Matrix), their ink
+    bottom-aligned and the pair centred vertically in the band. Style 0 starts
+    at x=0; style 1 centres the word on the panel's width."""
+    fs, fb = load_screen.font_small, _logo_box_font()
     mat_w = load_screen.strlen("Matrix", fs)
     mat_top, mat_bot = _logo_ink(fs, "Matrix")
-    box_top, box_bot = _logo_ink(fl, "BOX")
+    box_top, box_bot = _logo_ink(fb, "BOX")
     ink_h = box_bot - box_top + 1
     box_y = _LOGO_BAND_TOP + (_LOGO_BAND_H - ink_h) // 2 - box_top - _LOGO_UP
     mat_y = box_y + box_bot - mat_bot
-    return (0, mat_y), (mat_w + gap, box_y)
+    if _LOGO_STYLE == 1:
+        x0 = max(0, (load_screen.display.width - mat_w - load_screen.strlen("BOX", fb)) // 2)
+        return (x0, mat_y), (x0 + mat_w, box_y)
+    return (0, mat_y), (mat_w + _LOGO_GAP, box_y)
 
 def _logo_box_color():
     try:
@@ -98,7 +108,7 @@ def logo_static():
     _logo_clear()
     (mx, my), (bx, by) = _logo_layout()
     _logo_text("Matrix", mx, my, load_screen.font_small, _LOGO_MATRIX_COLOR)
-    _logo_text("BOX", bx, by, load_screen.font_large, _logo_box_color())
+    _logo_text("BOX", bx, by, _logo_box_font(), _logo_box_color())
 
 show_logo = logo_static  # web_interface redraws the logo through this name
 
@@ -106,7 +116,7 @@ def logo_intro():
     """Startup intro: 'Matrix' slides in from the left first, then the letters of
     BOX drop into place one after another. A button press skips to the final logo."""
     load_screen.window.fill(0)  # also clears the boot text
-    fs, fl = load_screen.font_small, load_screen.font_large
+    fs, fl = load_screen.font_small, _logo_box_font()
     (mx, my), (bx, by) = _logo_layout()
     color = _logo_box_color()
     mat_w = load_screen.strlen("Matrix", fs)
@@ -209,6 +219,9 @@ def initialize_app():
         try: microcontroller.cpu.frequency = 160000000
         except: pass
         autostart = False
+        # The app is gone: so is its own screen switch, and the home screen shows again.
+        load_settings.led_hook = None
+        load_settings.led_off = False
         ampule.routes = ampule_routes_backup.copy()
         try:
             for codefile in os.listdir():
@@ -330,6 +343,7 @@ while 1:
             check_for_button_next_program()
             
 
+            if load_settings.led_off: screensaver = time.monotonic()  # screen switched off: no screensaver
             if screensaver_app and time.monotonic() > screensaver + 60:
                 try: load_settings.app_running = screensaver_app
                 except Exception as e: pprint(e)

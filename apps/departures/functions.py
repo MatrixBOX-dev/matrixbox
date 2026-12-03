@@ -1414,14 +1414,31 @@ def update_screen():
     
     renderstring("http://" + str(wifi.radio.ipv4_address_ap), lastrow+1,shading=True, smallfont=True, _refresh=True)
 
+def led_hook(toggle=True):
+    # The LED item in the web menu (web_interface) ends up here while this app runs.
+    # It flips the same switch as a short press on the button, so the next redraw
+    # (nightcheck) keeps the screen off instead of lighting it again.
+    if toggle:
+        varinit.on_off_counter = 1 - int(varinit.on_off_counter)
+        nightcheck()
+        refresh()
+    return not int(varinit.on_off_counter)
+
+try:
+    import load_settings as _ls
+    _ls.led_hook = led_hook
+    _ls.led_off = False
+except Exception as e: print("led_hook:", e)
+
 def savesettings(_settings=varinit.settings, saved=dicts.language[varinit.settings["language"]]["display"]["saving"]):
+    _was_hidden = varinit.group.hidden
     varinit.group.hidden = True; refresh()
     try:
         with open("settings.txt", "w") as f:
             f.write(json.dumps(_settings))
         print("Saved!")
     except: saved = "Read only"
-    varinit.group.hidden = False; refresh()
+    varinit.group.hidden = _was_hidden; refresh()  # a switched-off screen stays off
     sysprint(saved, 0, color="red", shading=True, _refresh=True, ontop=True)
     reset_scroll(_delay=0.5)
 

@@ -344,7 +344,7 @@ def refresh(): display.refresh()
 
 def clearscreen(on_or_off=False, lines=False):
     global line_window, _overlays
-    display.root_group.hidden = on_or_off
+    display.root_group.hidden = on_or_off or load_settings.led_off
     if lines: 
         window.fill(0)
         line_window = []

@@ -51,7 +51,7 @@ class _blank_for_disk_write:
 
     def __exit__(self, exc_type, exc_value, traceback):
         try:
-            display.root_group.hidden = False
+            display.root_group.hidden = bool(getattr(load_settings, "led_off", False))  # stays dark if switched off in the menu
             display.refresh()
         except Exception:
             pass

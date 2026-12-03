@@ -3,5 +3,6 @@
 "v0.988" : ["MatrixBOX logo and support links on the settings page", "Server messages stay on screen in list mode"],
 "v0.989" : ["MatrixBOX icon in the browser tab"],
 "v0.990" : ["Long destination names scroll back and forth in the small list mode"],
+"v0.991" : ["The LED item in the web menu keeps the screen off, like a short press on the button"],
 "icon":0,
 "emoji":"🚉"}
