@@ -1,7 +1,10 @@
 css = ""
-try: from css import _css as css
+_nav_css = ""
+try: from css import _css as css, _nav_css
 except: pass
-from dicts import language, flag as _flag_img
+from dicts import language
+
+country_names = {"se":"Sweden","dk":"Denmark","lu":"Luxembourg","no":"Norway","fi":"Finland","cr":"Croatia","bg":"Bulgaria","nl":"Netherlands","ch":"Switzerland","fr":"France","lt":"Lithuania","be":"Belgium","uk":"United Kingdom","hu":"Hungary","us":"United States","cz":"Czechia","it":"Italy","pt":"Portugal","pl":"Poland","at":"Austria","es":"Spain","ie":"Ireland","de":"Germany"}
 
 country_and_operators = {
   "se":[["sweden","Sweden regional"],["sl","SL (Stockholm)"],["vt","VT (Västtrafik)"],["fe","Trafikverkets färjor"],["sj","SJ (Trafikverket)"]],
@@ -69,14 +72,13 @@ def _sig_bars(rssi):
 
 PAGE_TPL = """<!DOCTYPE html>
 <html><head><meta name="viewport" content="width=device-width,initial-scale=1" charset="UTF-8">
-<link href="data:image/jpeg;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAJcEhZcwAADsQAAA7EAZUrDhsAAAA/SURBVDhPY2RgYPgPxGQDsAFAAOGRCBgZGREGgDikAJgeJiifbDDwBuAMRPQwwaVmGITBqAHUykwQLjmAgQEA3oYYFR16cP8AAAAASUVORK5CYII=" rel="icon" type="image/x-icon"/>
+<link rel="icon" type="image/svg+xml" href="/system/favicon.svg">
 <title>{TITLE}</title><style>{CSS}</style></head><body>
 {NAVBAR}
 <div class="page">
 <header class="brand-header">
 <button type="button" class="brand-lockup" id="brand-lockup" aria-label="Edit email address" aria-controls="signup-card" aria-expanded="true">
-<span class="brand-mark" aria-hidden="true"><span>T</span><small>SKYLT</small></span>
-<span class="brand-name">Departures</span>
+<span class="brand-name">Matrix<b>BOX</b> <span>Departures</span></span>
 </button>
 <a class="signup-link" href="http://subscription.matrixbox.app/" target="_blank" rel="noopener noreferrer">Sign up!</a>
 </header>
@@ -89,27 +91,28 @@ PAGE_TPL = """<!DOCTYPE html>
 {SKIN_SECTION}
 {VBZ_SETTINGS_SECTION}
 {UBAHN_SETTINGS_SECTION}
-{MULTIPLE_SECTION}
 <div class="form-row" style="margin-top:12px">
 <div id="operator_picker" style="{OPERATOR_PICKER_DISP}">
-<div class="dropdown" id="opdd"><button type="button" class="dropbtn" id="opbtn" {OPBTN_PULSE} onclick="toggleDropdown(event)">{COUNTRY_FLAG} {OPERATOR} &#9660;</button>
+<label>{T_COUNTRY}</label>
+<div class="dropdown" id="opdd"><button type="button" class="dropbtn" id="opbtn" {OPBTN_PULSE} onclick="toggleDropdown(event)">{COUNTRY_NAME}{OPERATOR}</button>
 <div class="dropdown-content">{COMBINED_LIST}</div></div>
 </div>
 {DSA_PROVIDER_SECTION}
 {DK_KEY_SECTION}
-<div id="screenbtns" style="{SCREEN_BTN_DISP}display:flex;align-items:center;gap:6px">
-<span style="font-size:.68rem;color:var(--muted);text-transform:uppercase;letter-spacing:.5px">Editing</span>
-{SCREEN_BUTTONS}
 </div>
-<div class="col" style="min-width:150px">
-<select id="newstation" class="form-control" name="newstation" data-p="newstation" data-e="change" {RESULT_DIS} {RESULT_STYLE} onchange="this.style.animation=''">{RESULTS}</select>
-</div>
-</div>
-<div class="form-row" style="margin-top:10px">
+<label style="margin-top:14px">{T_SEARCH_STATION}</label>
+<div class="form-row">
 <div class="col">
 <input type="text" id="sstring" class="form-control" name="sstring" placeholder="{STATION_PH}" {SEARCH_DIS} {SSTRING_PULSE} onkeydown="if(event.key==='Enter'){event.preventDefault();doSearch()}">
 </div>
 <button type="button" class="btn" id="searchbtn" onclick="doSearch()" {SEARCH_DIS}>{T_SEARCH}</button>
+</div>
+<label style="margin-top:14px">{T_SELECT_STATION}</label>
+<select id="newstation" class="form-control" name="newstation" data-p="newstation" data-e="change" {RESULT_DIS} {RESULT_STYLE} onchange="this.style.animation=''">{RESULTS}</select>
+<div style="margin-top:6px">{MULTIPLE_SECTION}</div>
+<div id="screenbtns" style="{SCREEN_BTN_DISP}display:flex;align-items:center;gap:6px;margin-top:6px">
+<span style="font-size:.68rem;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin-right:4px">{T_EDITING_STATION}</span>
+{SCREEN_BUTTONS}
 </div>
 </div>
 <div class="card">
@@ -145,14 +148,14 @@ PAGE_TPL = """<!DOCTYPE html>
 </div><div class="col">{DIRECTION_SECTION}</div></div></div>
 </div>
 <div class="card"><details>
-<summary>&#9881; {T_ADVANCED}</summary>
+<summary>{T_ADVANCED}</summary>
 <table>
 <tr><td><b>{T_TONE}</b></td><td><div style="display:flex;gap:10px">{TONE_SWATCHES}</div></td></tr>
 {FONT_SIZE_ROW}
 {CLOCK_ROW_HTML}
 {DLR_SETTINGS_SECTION}
-<tr><td><b>Timer</b></td><td><button type="button" class="btn btn-sm" onclick="location.href='/?timer=set'">&#8987; Configure</button></td></tr>
-<tr><td><b>{T_ROTATION}</b></td><td><button type="button" class="btn btn-sm" data-u="/?rotate=1">&#128260; 90&deg;</button></td></tr>
+<tr><td><b>Timer</b></td><td><button type="button" class="btn btn-sm btn-dark" onclick="location.href='/?timer=set'">Configure</button></td></tr>
+<tr><td><b>{T_ROTATION}</b></td><td><button type="button" class="btn btn-sm btn-dark" data-u="/?rotate=1">90&deg;</button></td></tr>
 <tr><td><b>{T_POWER}</b></td><td><input type="text" id="power" class="form-control" style="width:80px;display:inline" placeholder="{POWER_VAL}" data-p="power" data-e="blur"></td></tr>
 <tr><td><b>{T_LINE_LENGTH}</b></td><td><input type="text" id="line_length" class="form-control" style="width:80px;display:inline" placeholder="{LINE_LENGTH_VAL}" data-p="line_length" data-e="blur"><br><small>{T_LINE_LENGTH_HELP}</small></td></tr>
 <tr><td><b>{T_SHOW_LINES}</b></td><td><input type="text" id="show_lines" class="form-control" style="width:160px;display:inline" placeholder="{SHOW_LINES_VAL}" data-p="show_lines" data-e="blur"></td></tr>
@@ -171,23 +174,24 @@ PAGE_TPL = """<!DOCTYPE html>
 {DNS_SECTION}
 </details></div>
 <div class="card"><details>
-<summary>&#128295; {T_DEVELOPER}</summary>
+<summary>{T_DEVELOPER}</summary>
 <table>
 <tr><td><b>Data server</b></td><td><input type="text" id="data_server" class="form-control" style="width:160px;display:inline" placeholder="{DATA_SERVER_VAL}" data-p="data_server" data-e="blur" data-enc="1"><br><small>host or host:port. Type "default" to restore data.t-skylt.se:90.</small></td></tr>
 </table>
 </details></div>
 <button type="button" class="btn btn-full" data-u="/?save=true">&#128190; {T_SAVE}</button>
-<div style="text-align:center;margin-top:14px"><small>For support, visit <a href="http://t-skylt.se">T-Skylt.se</a></small></div>
+<div style="text-align:center;margin-top:14px"><small>Need help? Visit <a href="https://www.matrixbox.app" target="_blank" rel="noopener noreferrer">www.matrixbox.app</a> or email <a href="mailto:support@matrixbox.app">support@matrixbox.app</a></small></div>
 <div id="opsdata" style="display:none">{OPS_JSON}</div>
 <div id="stndata" style="display:none">{STN_JSON}</div>
 <script>
 function _ck(){var d=new Date(),h=d.getHours(),m=d.getMinutes();document.getElementById('clk').textContent=(h<10?'0':'')+h+':'+(m<10?'0':'')+m;}_ck();setInterval(_ck,15000);
 var OPS=JSON.parse(document.getElementById('opsdata').textContent);var STN=JSON.parse(document.getElementById('stndata').textContent);
-function toggleDropdown(e){e.stopPropagation();document.getElementById('opdd').classList.toggle('open');}
+var CC='{CUR_CO}',CO='{CUR_OP}';
+function toggleDropdown(e){e.stopPropagation();var d=document.getElementById('opdd');d.classList.toggle('open');if(d.classList.contains('open')&&CC)pickC(CC);}
 document.addEventListener('click',function(e){var dd=document.getElementById('opdd');if(dd&&!dd.contains(e.target))dd.classList.remove('open');});
-function pickScr(n){fetch('/?screen='+n);var d=STN[n];if(!d)return;document.querySelectorAll('.scr-btn').forEach(function(b){b.classList.toggle('act',b.textContent==String(n));});var co=d.co,op=d.op.toLowerCase();var el=document.querySelector('.dd-grid img[data-c="'+co+'"]');var f=el?el.outerHTML.replace(/dd-sel/g,'')+' ':'';var nm=d.op?d.op.toUpperCase():'OPERATOR';var ops=OPS[co]||[];for(var i=0;i<ops.length;i++){if(ops[i][0]===op){nm=ops[i][1];break;}}document.getElementById('opbtn').innerHTML=f+nm+' &#9660;';document.getElementById('sstring').placeholder=d.ms||'';var cb={METRO:d.M,BUS:d.B,TRAIN:d.T,TRAM:d.R,SHIP:d.S,r:d.r,g:d.g,b:d.b};for(var k in cb){var e=document.getElementById(k);if(e)e.checked=!!cb[k];}var sl=document.getElementById('slsection');if(sl)sl.style.display=op==='sl'?'':'none';var dk=document.getElementById('dk_key_section');if(dk)dk.style.display=(co==='dk'&&op==='dk_rt')?'':'none';var nb=document.getElementById('night_buses');if(nb)nb.checked=!!d.bo;var of2=document.getElementById('offset');if(of2)of2.value=d.of;var di=document.getElementById('direction');if(di)di.value=d.di;}
-function pickC(c){var d=document.getElementById('ddops');d.innerHTML='';var ops=OPS[c]||[];for(var i=0;i<ops.length;i++){var a=document.createElement('a');a.href='#';a.textContent=ops[i][1];(function(cc,code,name){a.onclick=function(e){e.preventDefault();chCO(cc,code,name);return false;};})(c,ops[i][0],ops[i][1]);d.appendChild(a);}document.querySelectorAll('.dd-grid img').forEach(function(im){im.classList.toggle('dd-sel',im.dataset.c===c);});}
-function chCO(c,o,n){fetch('/?country='+c+'&operator='+o);var el=document.querySelector('.dd-grid img[data-c="'+c+'"');var f='';if(el)f=el.outerHTML.replace(/dd-sel/g,'')+' ';document.getElementById('opbtn').innerHTML=f+n+' &#9660;';document.getElementById('opbtn').style.animation='';document.getElementById('sstring').style.animation='guide-pulse 2.5s ease-in-out infinite';var sl=document.getElementById('slsection');if(sl)sl.style.display=o==='sl'?'':'none';var dk=document.getElementById('dk_key_section');if(dk)dk.style.display=(c==='dk'&&o==='dk_rt')?'':'none';document.getElementById('opdd').classList.remove('open');}
+function pickScr(n){fetch('/?screen='+n);var d=STN[n];if(!d)return;document.querySelectorAll('.scr-btn').forEach(function(b){b.classList.toggle('act',b.textContent==String(n));});var co=d.co,op=d.op.toLowerCase();CC=co;CO=op;var el=document.querySelector('.dd-grid a[data-c="'+co+'"]');var f=el?el.textContent+' \u2013 ':'';var nm=d.op?d.op.toUpperCase():'OPERATOR';var ops=OPS[co]||[];for(var i=0;i<ops.length;i++){if(ops[i][0]===op){nm=ops[i][1];break;}}document.getElementById('opbtn').textContent=f+nm;document.getElementById('sstring').placeholder=d.ms||'';var cb={METRO:d.M,BUS:d.B,TRAIN:d.T,TRAM:d.R,SHIP:d.S,r:d.r,g:d.g,b:d.b};for(var k in cb){var e=document.getElementById(k);if(e)e.checked=!!cb[k];}var sl=document.getElementById('slsection');if(sl)sl.style.display=op==='sl'?'':'none';var dk=document.getElementById('dk_key_section');if(dk)dk.style.display=(co==='dk'&&op==='dk_rt')?'':'none';var nb=document.getElementById('night_buses');if(nb)nb.checked=!!d.bo;var of2=document.getElementById('offset');if(of2)of2.value=d.of;var di=document.getElementById('direction');if(di)di.value=d.di;}
+function pickC(c){var d=document.getElementById('ddops');d.innerHTML='';var ops=OPS[c]||[];for(var i=0;i<ops.length;i++){var a=document.createElement('a');a.href='#';a.textContent=ops[i][1];if(c===CC&&ops[i][0]===CO)a.className='dd-sel';(function(cc,code,name){a.onclick=function(e){e.preventDefault();chCO(cc,code,name);return false;};})(c,ops[i][0],ops[i][1]);d.appendChild(a);}document.querySelectorAll('.dd-grid a').forEach(function(im){im.classList.toggle('dd-sel',im.dataset.c===c);});}
+function chCO(c,o,n){CC=c;CO=o;fetch('/?country='+c+'&operator='+o);var el=document.querySelector('.dd-grid a[data-c="'+c+'"]');var f=el?el.textContent+' \u2013 ':'';document.getElementById('opbtn').textContent=f+n;document.getElementById('opbtn').style.animation='';document.getElementById('sstring').style.animation='guide-pulse 2.5s ease-in-out infinite';var sl=document.getElementById('slsection');if(sl)sl.style.display=o==='sl'?'':'none';var dk=document.getElementById('dk_key_section');if(dk)dk.style.display=(c==='dk'&&o==='dk_rt')?'':'none';document.getElementById('opdd').classList.remove('open');}
 function doSearch(){var s=document.getElementById('sstring').value;if(!s)return;var b=document.getElementById('searchbtn');b.disabled=true;b.innerHTML='<span class="spin"></span>';fetch('/search?sstring='+encodeURIComponent(s)).then(function(r){return r.text();}).then(function(h){var sel=document.getElementById('newstation');sel.innerHTML=h;sel.disabled=false;sel.style.borderColor='#ff6060';sel.style.animation='guide-pulse 2.5s ease-in-out infinite';document.getElementById('sstring').style.animation='';b.disabled=false;b.textContent='{T_SEARCH}';}).catch(function(){b.disabled=false;b.textContent='{T_SEARCH}';});}
 function doScan(){fetch('/checknet').then(function(r){return r.text();}).then(function(h){var sel=document.getElementById('ssid');sel.innerHTML=h;sel.disabled=false;document.getElementById('password').disabled=false;document.getElementById('connect_wifi').disabled=false;}).catch(function(){});}
 
@@ -296,13 +300,11 @@ def html():
             '<button type="button" class="btn btn-sm btn-danger" onclick="location.href=\'/setdns?clear=true\'">', T["clear"], '</button>',
             '</div></form>'])
 
-    # country flag
-    country_flag = _flag_img(co)
-
-    # flag grid + operator data
+    # country list as text: Sweden first, the rest in alphabetical order
+    country_name = (country_names.get(co, co.upper()) + " \u2013 ") if co in country_and_operators else ""
     _p = ["<div class='dd-grid'>"]
-    for c in country_and_operators:
-        _p.append(_flag_img(c).replace("<img ", "<img onclick=\"pickC('" + c + "')\" data-c='" + c + "' "))
+    for c in sorted(country_and_operators, key=lambda c: (c != "se", country_names.get(c, c))):
+        _p.append("<a href='#' onclick=\"pickC('" + c + "');return false\" data-c='" + c + "'" + (" class='dd-sel'" if c == co else "") + ">" + country_names.get(c, c.upper()) + "</a>")
     _p.append("</div><div class='dd-ops' id='ddops'></div>")
     combined_list = "".join(_p)
 
@@ -638,7 +640,7 @@ def html():
     _v = {
         # Shared navbar (web_interface) with its WiFi menu; NAV_CSS goes after
         # this app's own CSS so its navbar rules win over the older ones in css.py.
-        "CSS": css + NAV_CSS, "TITLE": T["title"],
+        "CSS": css + NAV_CSS + _nav_css, "TITLE": T["title"],
         "NAVBAR": navbar(T["title"], app=True),
         "USER_EMAIL": str(s.get("user", "")).replace("&", "&amp;").replace('"', "&quot;").replace("<", "&lt;").replace(">", "&gt;"),
         "LED_OFF_CLS": led_off_cls,
@@ -656,7 +658,7 @@ def html():
         "T_STATION_DISPLAY": T["station_display"],
         "CURRENT_SKIN": cur_skin,
         "MULTIPLE_SECTION": mult_html,
-        "COUNTRY_FLAG": country_flag,
+        "COUNTRY_NAME": country_name, "T_COUNTRY": T.get("country", "Country"), "T_SEARCH_STATION": T.get("search_station", "Search station"), "T_SELECT_STATION": T.get("select_station", "Select station"), "T_EDITING_STATION": T.get("editing_station", "Editing station"), "CUR_CO": co, "CUR_OP": stn["operator"].lower(),
         "OPERATOR": op, "COMBINED_LIST": combined_list,
         "SCREEN_BUTTONS": screen_btns, "SCREEN_BTN_DISP": screen_btn_disp,
         "DISRUPTIONS": disruptions,
@@ -743,6 +745,6 @@ def timer(_language, timer):
             + '<button type="button" class="btn btn-full btn-ghost" onclick="location.href=\'/\'">' + T["return"] + '</button>'
             + '<button type="button" class="btn btn-full btn-danger" onclick="location.href=\'/?cleartimer=true\'">' + T["clear"] + '</button></div>')
     return ('<!DOCTYPE html><html><head><meta name="viewport" content="width=device-width,initial-scale=1" charset="UTF-8">'
-            '<title>' + T["timer_title"] + '</title><style>' + css + '</style></head>'
+            '<title>' + T["timer_title"] + '</title><style>' + css + _nav_css + '</style></head>'
             '<body><nav class="navbar"><a class="nav-x" href="/" title="Back" style="margin-left:0">&#8592;</a>'
             '<span class="nav-title">' + T["timer_title"] + '</span></nav><div class="page">' + body + '</div></body></html>')

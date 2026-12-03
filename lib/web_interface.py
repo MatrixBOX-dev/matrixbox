@@ -585,6 +585,8 @@ function del"""+dir+"""(e){_busyWait("/?delete="""+dir+"""",e.currentTarget)}</s
 NAV_CSS = """
 .navbar{position:sticky;top:0;z-index:100;background:rgba(8,8,15,.85);border-bottom:1px solid var(--border);padding:0 16px;display:flex;align-items:center;height:52px;gap:6px;backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
 .nav-brand{font-weight:800;font-size:.9rem;color:#fff;margin-right:6px;text-decoration:none;letter-spacing:-.2px;flex-shrink:0}
+.nav-size{background:#fff;color:#000;font-size:.62rem;font-weight:800;letter-spacing:.6px;line-height:1;padding:5px 7px;border-radius:6px;text-decoration:none;margin-right:8px;flex-shrink:0}
+.nav-size:hover{opacity:.85}
 .nav-sep{color:var(--muted);opacity:.5;margin-right:6px;font-size:.85rem;flex-shrink:0}
 .nav-title{font-weight:600;font-size:.9rem;color:var(--muted);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .nav-link{color:var(--muted);text-decoration:none;font-size:.76rem;padding:5px 9px;border-radius:7px;transition:color .15s,background .15s;font-weight:500}
@@ -793,6 +795,15 @@ def _wifi_nav():
             '<script>' + _WIFI_NAV_JS + '</script>'
             '</details>')
 
+def _size_box():
+    # Which MatrixBOX model the display is set up as; a tap opens the system settings.
+    try:
+        w, h = int(settings.get("width", 0)), int(settings.get("height", 0))
+        size = {(64, 32): "XS", (128, 32): "X", (192, 32): "XL", (128, 64): "2X"}.get((w, h)) or f"{w}x{h}"
+    except Exception:
+        return ""
+    return f'<a class="nav-size" href="/system/settings" title="Display size - open settings">{size}</a>'
+
 def navbar(title=None, app=False):
     # Shared navbar: logo always top-left (doubles as back/home), only the
     # title and the menu's last item (Restart Device vs Exit App) vary.
@@ -815,9 +826,16 @@ def navbar(title=None, app=False):
     # that's the true home page when idle, or an app's own root page when one
     # is running, and either way "Home" there would just reload the same page.
     home_item = f'<a class="nav-menu-item" id="nav-home-item" href="/">{_nav_icon("home")} Home</a>'
-    download_item = f'<a class="nav-menu-item" href="/download">{_nav_icon("download")} Apps</a>' if not app else ""
+    if app:
+        # The Apps page and its install/delete calls only exist while no app runs (an app
+        # owns "/" and the route table). So from inside an app this item closes the app
+        # through its own /exit, waits until the Apps page answers, and opens it.
+        # (A running app answers unknown addresses with a redirect to "/", hence r.redirected.)
+        download_item = f'<a class="nav-menu-item" href="/download" title="Closes this app and opens Apps" onclick="event.preventDefault();var a=this,n=0;a.style.opacity=.5;function go(){{fetch(\'/download\',{{cache:\'no-store\'}}).then(function(r){{if(r.ok&&!r.redirected)location.href=\'/download\';else if(++n<40)setTimeout(go,500);else location.href=\'/\'}}).catch(function(){{if(++n<40)setTimeout(go,500);else location.href=\'/\'}})}}fetch(\'/exit\').then(go,go)">{_nav_icon("download")} Apps</a>'
+    else:
+        download_item = f'<a class="nav-menu-item" href="/download">{_nav_icon("download")} Apps</a>'
     # Plain link, not SPA nav() -- that only swaps #content, leaving this navbar stale.
-    logo = '<a class="nav-brand" href="/">Matrix<span style="color:#f0c800;font-weight:900">BOX</span></a>'
+    logo = '<a class="nav-brand" href="/">Matrix<span style="color:#f0c800;font-weight:900">BOX</span></a>' + _size_box()
     left = f'{logo}<span class="nav-sep">/</span><span class="nav-title">{title}</span>' if has_page_title else logo
     return f"""<nav class="navbar">
 {left}
