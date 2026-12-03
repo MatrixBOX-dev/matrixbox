@@ -80,8 +80,9 @@ button:disabled,.btn:disabled{opacity:.3;cursor:not-allowed;transform:none;box-s
 .dd-grid a:hover{background:var(--surface3);text-decoration:none}
 .dd-grid a.dd-sel{background:#000;color:#fff}
 .dd-ops{margin-top:8px;border-top:1px solid var(--border);padding-top:8px}
-.dd-ops a{display:block;padding:6px 8px;color:var(--text);text-decoration:none;font-size:.85rem;border-radius:7px;white-space:nowrap;transition:background .15s}
-.dd-ops a:hover{background:var(--surface3);color:var(--accent2)}
+.dd-ops a{display:block;margin-bottom:2px;padding:5px 8px;color:var(--text);text-decoration:none;font-size:.85rem;font-weight:500;border-radius:7px;white-space:nowrap}
+.dd-ops a:hover{background:var(--surface3)}
+.dd-ops a.dd-sel{background:#000;color:#fff}
 .btn-check{display:none}
 .btn-check+label.btn{display:inline-flex;opacity:.3;transition:opacity .15s}
 .btn-check:checked+label.btn{opacity:1}
@@ -102,6 +103,8 @@ td:first-child{width:44%;color:var(--muted);font-size:.72rem;text-transform:uppe
 tr:last-child td{border-bottom:none}
 details>summary{cursor:pointer;color:var(--muted);font-size:.7rem;text-transform:uppercase;letter-spacing:1.2px;font-weight:700;list-style:none;padding:4px 0}
 details[open]>summary{margin-bottom:8px;color:var(--text)}
+.card>details>summary:after{content:" \\25BC"}
+.card>details[open]>summary:after{content:" \\25B2"}
 .wifi-nav>summary{height:30px;padding:0 8px;font-size:.65rem;letter-spacing:.3px}
 .grp{margin-bottom:14px}
 .grp:last-child{margin-bottom:0}

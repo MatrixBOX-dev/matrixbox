@@ -100,23 +100,20 @@ PAGE_TPL = """<!DOCTYPE html>
 {DSA_PROVIDER_SECTION}
 {DK_KEY_SECTION}
 </div>
-<label style="margin-top:14px">{T_STATION}</label>
+<label style="margin-top:14px">{T_SEARCH_STATION}</label>
 <div class="form-row">
 <div class="col">
 <input type="text" id="sstring" class="form-control" name="sstring" placeholder="{STATION_PH}" {SEARCH_DIS} {SSTRING_PULSE} onkeydown="if(event.key==='Enter'){event.preventDefault();doSearch()}">
 </div>
 <button type="button" class="btn" id="searchbtn" onclick="doSearch()" {SEARCH_DIS}>{T_SEARCH}</button>
 </div>
-<div class="form-row" style="margin-top:10px">
-<div id="screenbtns" style="{SCREEN_BTN_DISP}display:flex;align-items:center;gap:6px">
-<span style="font-size:.68rem;color:var(--muted);text-transform:uppercase;letter-spacing:.5px">Editing</span>
+<label style="margin-top:14px">{T_SELECT_STATION}</label>
+<select id="newstation" class="form-control" name="newstation" data-p="newstation" data-e="change" {RESULT_DIS} {RESULT_STYLE} onchange="this.style.animation=''">{RESULTS}</select>
+<div style="margin-top:6px">{MULTIPLE_SECTION}</div>
+<div id="screenbtns" style="{SCREEN_BTN_DISP}display:flex;align-items:center;gap:6px;margin-top:6px">
+<span style="font-size:.68rem;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin-right:4px">{T_EDITING_STATION}</span>
 {SCREEN_BUTTONS}
 </div>
-<div class="col" style="min-width:150px">
-<select id="newstation" class="form-control" name="newstation" data-p="newstation" data-e="change" {RESULT_DIS} {RESULT_STYLE} onchange="this.style.animation=''">{RESULTS}</select>
-</div>
-</div>
-<div style="margin-top:6px">{MULTIPLE_SECTION}</div>
 </div>
 <div class="card">
 <div class="grp-title">{T_TRAFFIC_TYPES}</div>
@@ -189,11 +186,12 @@ PAGE_TPL = """<!DOCTYPE html>
 <script>
 function _ck(){var d=new Date(),h=d.getHours(),m=d.getMinutes();document.getElementById('clk').textContent=(h<10?'0':'')+h+':'+(m<10?'0':'')+m;}_ck();setInterval(_ck,15000);
 var OPS=JSON.parse(document.getElementById('opsdata').textContent);var STN=JSON.parse(document.getElementById('stndata').textContent);
-function toggleDropdown(e){e.stopPropagation();document.getElementById('opdd').classList.toggle('open');}
+var CC='{CUR_CO}',CO='{CUR_OP}';
+function toggleDropdown(e){e.stopPropagation();var d=document.getElementById('opdd');d.classList.toggle('open');if(d.classList.contains('open')&&CC)pickC(CC);}
 document.addEventListener('click',function(e){var dd=document.getElementById('opdd');if(dd&&!dd.contains(e.target))dd.classList.remove('open');});
-function pickScr(n){fetch('/?screen='+n);var d=STN[n];if(!d)return;document.querySelectorAll('.scr-btn').forEach(function(b){b.classList.toggle('act',b.textContent==String(n));});var co=d.co,op=d.op.toLowerCase();var el=document.querySelector('.dd-grid a[data-c="'+co+'"]');var f=el?el.textContent+' \u2013 ':'';var nm=d.op?d.op.toUpperCase():'OPERATOR';var ops=OPS[co]||[];for(var i=0;i<ops.length;i++){if(ops[i][0]===op){nm=ops[i][1];break;}}document.getElementById('opbtn').textContent=f+nm;document.getElementById('sstring').placeholder=d.ms||'';var cb={METRO:d.M,BUS:d.B,TRAIN:d.T,TRAM:d.R,SHIP:d.S,r:d.r,g:d.g,b:d.b};for(var k in cb){var e=document.getElementById(k);if(e)e.checked=!!cb[k];}var sl=document.getElementById('slsection');if(sl)sl.style.display=op==='sl'?'':'none';var dk=document.getElementById('dk_key_section');if(dk)dk.style.display=(co==='dk'&&op==='dk_rt')?'':'none';var nb=document.getElementById('night_buses');if(nb)nb.checked=!!d.bo;var of2=document.getElementById('offset');if(of2)of2.value=d.of;var di=document.getElementById('direction');if(di)di.value=d.di;}
-function pickC(c){var d=document.getElementById('ddops');d.innerHTML='';var ops=OPS[c]||[];for(var i=0;i<ops.length;i++){var a=document.createElement('a');a.href='#';a.textContent=ops[i][1];(function(cc,code,name){a.onclick=function(e){e.preventDefault();chCO(cc,code,name);return false;};})(c,ops[i][0],ops[i][1]);d.appendChild(a);}document.querySelectorAll('.dd-grid a').forEach(function(im){im.classList.toggle('dd-sel',im.dataset.c===c);});}
-function chCO(c,o,n){fetch('/?country='+c+'&operator='+o);var el=document.querySelector('.dd-grid a[data-c="'+c+'"]');var f=el?el.textContent+' \u2013 ':'';document.getElementById('opbtn').textContent=f+n;document.getElementById('opbtn').style.animation='';document.getElementById('sstring').style.animation='guide-pulse 2.5s ease-in-out infinite';var sl=document.getElementById('slsection');if(sl)sl.style.display=o==='sl'?'':'none';var dk=document.getElementById('dk_key_section');if(dk)dk.style.display=(c==='dk'&&o==='dk_rt')?'':'none';document.getElementById('opdd').classList.remove('open');}
+function pickScr(n){fetch('/?screen='+n);var d=STN[n];if(!d)return;document.querySelectorAll('.scr-btn').forEach(function(b){b.classList.toggle('act',b.textContent==String(n));});var co=d.co,op=d.op.toLowerCase();CC=co;CO=op;var el=document.querySelector('.dd-grid a[data-c="'+co+'"]');var f=el?el.textContent+' \u2013 ':'';var nm=d.op?d.op.toUpperCase():'OPERATOR';var ops=OPS[co]||[];for(var i=0;i<ops.length;i++){if(ops[i][0]===op){nm=ops[i][1];break;}}document.getElementById('opbtn').textContent=f+nm;document.getElementById('sstring').placeholder=d.ms||'';var cb={METRO:d.M,BUS:d.B,TRAIN:d.T,TRAM:d.R,SHIP:d.S,r:d.r,g:d.g,b:d.b};for(var k in cb){var e=document.getElementById(k);if(e)e.checked=!!cb[k];}var sl=document.getElementById('slsection');if(sl)sl.style.display=op==='sl'?'':'none';var dk=document.getElementById('dk_key_section');if(dk)dk.style.display=(co==='dk'&&op==='dk_rt')?'':'none';var nb=document.getElementById('night_buses');if(nb)nb.checked=!!d.bo;var of2=document.getElementById('offset');if(of2)of2.value=d.of;var di=document.getElementById('direction');if(di)di.value=d.di;}
+function pickC(c){var d=document.getElementById('ddops');d.innerHTML='';var ops=OPS[c]||[];for(var i=0;i<ops.length;i++){var a=document.createElement('a');a.href='#';a.textContent=ops[i][1];if(c===CC&&ops[i][0]===CO)a.className='dd-sel';(function(cc,code,name){a.onclick=function(e){e.preventDefault();chCO(cc,code,name);return false;};})(c,ops[i][0],ops[i][1]);d.appendChild(a);}document.querySelectorAll('.dd-grid a').forEach(function(im){im.classList.toggle('dd-sel',im.dataset.c===c);});}
+function chCO(c,o,n){CC=c;CO=o;fetch('/?country='+c+'&operator='+o);var el=document.querySelector('.dd-grid a[data-c="'+c+'"]');var f=el?el.textContent+' \u2013 ':'';document.getElementById('opbtn').textContent=f+n;document.getElementById('opbtn').style.animation='';document.getElementById('sstring').style.animation='guide-pulse 2.5s ease-in-out infinite';var sl=document.getElementById('slsection');if(sl)sl.style.display=o==='sl'?'':'none';var dk=document.getElementById('dk_key_section');if(dk)dk.style.display=(c==='dk'&&o==='dk_rt')?'':'none';document.getElementById('opdd').classList.remove('open');}
 function doSearch(){var s=document.getElementById('sstring').value;if(!s)return;var b=document.getElementById('searchbtn');b.disabled=true;b.innerHTML='<span class="spin"></span>';fetch('/search?sstring='+encodeURIComponent(s)).then(function(r){return r.text();}).then(function(h){var sel=document.getElementById('newstation');sel.innerHTML=h;sel.disabled=false;sel.style.borderColor='#ff6060';sel.style.animation='guide-pulse 2.5s ease-in-out infinite';document.getElementById('sstring').style.animation='';b.disabled=false;b.textContent='{T_SEARCH}';}).catch(function(){b.disabled=false;b.textContent='{T_SEARCH}';});}
 function doScan(){fetch('/checknet').then(function(r){return r.text();}).then(function(h){var sel=document.getElementById('ssid');sel.innerHTML=h;sel.disabled=false;document.getElementById('password').disabled=false;document.getElementById('connect_wifi').disabled=false;}).catch(function(){});}
 
@@ -660,7 +658,7 @@ def html():
         "T_STATION_DISPLAY": T["station_display"],
         "CURRENT_SKIN": cur_skin,
         "MULTIPLE_SECTION": mult_html,
-        "COUNTRY_NAME": country_name, "T_COUNTRY": T.get("country", "Country"), "T_STATION": T.get("station", "Station"),
+        "COUNTRY_NAME": country_name, "T_COUNTRY": T.get("country", "Country"), "T_SEARCH_STATION": T.get("search_station", "Search station"), "T_SELECT_STATION": T.get("select_station", "Select station"), "T_EDITING_STATION": T.get("editing_station", "Editing station"), "CUR_CO": co, "CUR_OP": stn["operator"].lower(),
         "OPERATOR": op, "COMBINED_LIST": combined_list,
         "SCREEN_BUTTONS": screen_btns, "SCREEN_BTN_DISP": screen_btn_disp,
         "DISRUPTIONS": disruptions,
