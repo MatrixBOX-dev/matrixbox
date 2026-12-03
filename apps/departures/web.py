@@ -72,7 +72,7 @@ def _sig_bars(rssi):
 
 PAGE_TPL = """<!DOCTYPE html>
 <html><head><meta name="viewport" content="width=device-width,initial-scale=1" charset="UTF-8">
-<link rel="icon" type="image/svg+xml" href="/system/favicon.svg">
+<link rel="icon" type="image/svg+xml" href="/system/favicon.svg?v=2">
 <title>{TITLE}</title><style>{CSS}</style></head><body>
 {NAVBAR}
 <div class="page">

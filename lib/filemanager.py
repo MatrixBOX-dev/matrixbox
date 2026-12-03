@@ -178,7 +178,7 @@ body{display:flex;flex-direction:column;height:100vh;overflow:hidden;padding-bot
 #listing{flex:1;overflow-y:auto;padding:0;min-height:0}
 #listing-wrap.dragover{outline:2px dashed var(--accent);outline-offset:-2px}
 #listing-wrap.dragover #listing{background:var(--surface2)}
-#drop-hint{display:none;position:absolute;inset:0;align-items:center;justify-content:center;pointer-events:none;background:rgba(124,111,255,.1);color:var(--accent);font-size:.9rem;font-weight:700;z-index:5}
+#drop-hint{display:none;position:absolute;inset:0;align-items:center;justify-content:center;pointer-events:none;background:rgba(255,138,31,.12);color:var(--accent);font-size:.9rem;font-weight:700;z-index:5}
 #listing-wrap.dragover #drop-hint{display:flex}
 #upload-bar{display:none;background:var(--surface);padding:8px 14px;border-bottom:1px solid var(--border);font-size:.78rem;color:var(--muted);flex-shrink:0;align-items:center;gap:10px}
 #upload-bar .ubar-track{flex:1;height:6px;border-radius:4px;background:var(--surface2);overflow:hidden}
@@ -193,8 +193,8 @@ body{display:flex;flex-direction:column;height:100vh;overflow:hidden;padding-bot
 .abtn:hover{color:var(--text);border-color:var(--accent)}
 .abtn.del:hover{color:#ff6060;border-color:#ff6060}
 #editor{display:none;flex-direction:column;flex:1;overflow:hidden;min-height:0}
-#editor-bar{background:var(--surface);padding:8px 14px;display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--border);flex-shrink:0}
-#path-bar .path-file{color:var(--accent);font-weight:700}
+#path-bar .path-file{color:var(--text);font-weight:700}
+#path-bar .btn{margin-left:6px}
 #editor-area{flex:1;background:var(--bg);color:var(--text);border:none;padding:12px 14px;font-family:'Cascadia Mono','Fira Code','Consolas',monospace;font-size:.84rem;resize:none;outline:none;tab-size:4;line-height:1.5}
 #modal-bg{display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:200;align-items:center;justify-content:center}
 #modal{background:var(--surface2);border:1px solid var(--border);border-radius:var(--r-lg);padding:18px;width:280px;box-shadow:var(--shadow)}
@@ -206,18 +206,13 @@ body{display:flex;flex-direction:column;height:100vh;overflow:hidden;padding-bot
 <div id="toolbar">
 <span>&#x1F4C1; File Manager</span>
 <div style="flex:1"></div>
-<button class="btn btn-sm" onclick="newFile()">&#x2795; File</button>
-<button class="btn btn-sm" onclick="newDir()">&#x1F4C1;+ Dir</button>
+<button class="btn btn-sm" onclick="newFile()">+ File</button>
+<button class="btn btn-sm" onclick="newDir()">+ Dir</button>
 </div>
 <div id="path-bar"></div>
 <div id="upload-bar"><span id="upload-label">Uploading...</span><div class="ubar-track"><div class="ubar-fill" id="upload-fill"></div></div></div>
 <div id="listing-wrap"><div id="listing"></div><div id="drop-hint">&#x2B07; Drop files or a folder here</div></div>
 <div id="editor">
-<div id="editor-bar">
-<div style="flex:1"></div>
-<button class="btn btn-sm btn-success" onclick="saveFile()" id="saveBtn">&#x1F4BE; Save</button>
-<button class="btn btn-sm btn-ghost" onclick="closeEditor()">&#x2715; Close</button>
-</div>
 <textarea id="editor-area" spellcheck="false"></textarea>
 </div>
 <div id="modal-bg" onclick="closeModal()">
@@ -253,7 +248,7 @@ function fmtSize(b){
 function renderPath(){
  var el=document.getElementById("path-bar");
  var parts=cwd.split("/").filter(Boolean);
- var html='<span onclick="go(\\'/'+'\\')">&#x1F4C0;</span>';
+ var html='<span onclick="go(\\'/'+'\\')">/</span>';
  var p="";
  for(var i=0;i<parts.length;i++){
   p+="/"+parts[i];
@@ -265,14 +260,15 @@ function renderPath(){
    // listing is the more useful click, and the open file (appended
    // below, as the one and only path row -- no separate editor label)
    // is the rename target instead.
-   html+=' / <span onclick="renamePathSegment(\\''+p+'\\')" title="Click to rename this folder">'+parts[i]+'</span>';
+   html+=(i?' / ':' ')+'<span onclick="renamePathSegment(\\''+p+'\\')" title="Click to rename this folder">'+parts[i]+'</span>';
   }else{
-   html+=' / <span onclick="go(\\''+p+'\\')">'+parts[i]+'</span>';
+   html+=(i?' / ':' ')+'<span onclick="go(\\''+p+'\\')">'+parts[i]+'</span>';
   }
  }
  if(editingFile){
   var fname=editingFile.split("/").pop();
-  html+=' / <span class="path-file" onclick="renamePathSegment(\\''+editingFile+'\\')" title="Click to rename this file">'+fname+'</span>';
+  html+=(parts.length?' / ':' ')+'<span class="path-file" onclick="renamePathSegment(\\''+editingFile+'\\')" title="Click to rename this file">'+fname+'</span>';
+  html+='<i style="flex:1"></i><button class="btn btn-sm btn-success" onclick="saveFile()" id="saveBtn">Save</button><button class="btn btn-sm btn-warning" onclick="closeEditor()">Close</button>';
  }
  el.innerHTML=html;
 }
@@ -289,13 +285,13 @@ function doList(path){
   var el=document.getElementById("listing");
   var html="";
   if(cwd!=="/"){
-   html+='<div class="row" ondblclick="go(\\''+parentDir()+'\\')" onclick="go(\\''+parentDir()+'\\')"><span class="icon">&#x1F4C1;</span><span class="name" style="color:#7c7cff">..</span><span class="size"></span><span class="acts"></span></div>';
+   html+='<div class="row" ondblclick="go(\\''+parentDir()+'\\')" onclick="go(\\''+parentDir()+'\\')"><span class="icon">&#x1F4C1;</span><span class="name" >..</span><span class="size"></span><span class="acts"></span></div>';
   }
   for(var i=0;i<d.items.length;i++){
    var it=d.items[i];
    var fp=cwd.replace(/\\/$/,"")+"/" +it.n;
    if(it.d){
-    html+='<div class="row" ondblclick="go(\\''+fp+'\\')" onclick="go(\\''+fp+'\\')"><span class="icon">&#x1F4C1;</span><span class="name" style="color:#7c7cff">'+it.n+'</span><span class="size"></span><span class="acts"><button class="abtn del" onclick="event.stopPropagation();del(\\''+fp+'\\')">&#x1F5D1;</button></span></div>';
+    html+='<div class="row" ondblclick="go(\\''+fp+'\\')" onclick="go(\\''+fp+'\\')"><span class="icon">&#x1F4C1;</span><span class="name" >'+it.n+'</span><span class="size"></span><span class="acts"><button class="abtn del" onclick="event.stopPropagation();del(\\''+fp+'\\')">&#x1F5D1;</button></span></div>';
    }else{
     html+='<div class="row" onclick="edit(\\''+fp+'\\')"><span class="icon">&#x1F4C4;</span><span class="name">'+it.n+'</span><span class="size">'+fmtSize(it.s)+'</span><span class="acts"><button class="abtn del" onclick="event.stopPropagation();del(\\''+fp+'\\')">&#x1F5D1;</button></span></div>';
    }
@@ -326,8 +322,8 @@ function saveFile(){
  var btn=document.getElementById("saveBtn");
  btn.textContent="Saving...";
  api("/system/fm/write",ta.dataset.path,ta.value).then(function(d){
-  if(d.error){alert(d.error);btn.textContent="\\u1F4BE Save";}
-  else{btn.textContent="\\u2705 Saved";setTimeout(function(){btn.innerHTML="&#x1F4BE; Save"},1500);}
+  if(d.error){alert(d.error);btn.textContent="Save";}
+  else{btn.textContent="Saved";setTimeout(function(){btn.textContent="Save"},1500);}
  });
 }
 function closeEditor(){go(cwd);}

@@ -153,7 +153,7 @@ def __read_request(client):
 
 def __send_response(client, code, headers, data):
     headers['Access-Control-Allow-Origin'] = '*'
-    headers["Content-Type"] = "text/html; charset=utf-8"
+    if "Content-Type" not in headers: headers["Content-Type"] = "text/html; charset=utf-8"   # a route may set its own (the favicon is an SVG image)
     headers["Server"] = "Ampule/0.0.1-alpha (CircuitPython)"
     headers["Connection"] = "close"
     if isinstance(data, str):

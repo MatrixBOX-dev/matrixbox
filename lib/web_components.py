@@ -19,14 +19,14 @@ def checkbox(field_id, checked, label, name=None, onchange="", zero_fallback=Fal
 </div>"""
 
 def save_button(label="Save Settings", form_id=None, onclick=None):
-    # Fixed styling + emoji so every settings form saves with the same look.
+    # Fixed styling so every settings form saves with the same look.
     if onclick:
-        return f'<button type="button" class="btn btn-full btn-success" onclick="{onclick}">&#128190; {label}</button>'
+        return f'<button type="button" class="btn btn-full btn-success" onclick="{onclick}">{label}</button>'
     form_attr = f' form="{form_id}"' if form_id else ""
-    return f'<button type="submit" class="btn btn-full btn-success"{form_attr}>&#128190; {label}</button>'
+    return f'<button type="submit" class="btn btn-full btn-success"{form_attr}>{label}</button>'
 
 def password_field(field_id, name, placeholder):
     return f"""<div class="pw-wrap">
 <input type="password" id="{field_id}" name="{name}" placeholder="{placeholder}">
-<button type="button" class="pw-toggle" aria-label="Show password" onclick="var i=document.getElementById('{field_id}');i.type=i.type==='password'?'text':'password';this.innerHTML=i.type==='password'?'&#128065;':'&#128584;'">&#128065;</button>
+<button type="button" class="pw-toggle" aria-label="Show password" onclick="var i=document.getElementById('{field_id}');i.type=i.type==='password'?'text':'password';this.classList.toggle('shown',i.type==='text')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path class="pw-off" d="M4 4l16 16"/></svg></button>
 </div>"""
