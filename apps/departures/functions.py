@@ -574,6 +574,14 @@ def sort_by_hours(lst):
 
 def _converttime(ts, age = 0): return time.mktime(time.struct_time((int(ts[:4]),int(ts[5:7]),int(ts[8:10]),int(ts[11:13]),int(ts[14:16]),int(ts[17:19]) + int(age),0,-1,-1)))
 
+def _server_msg_row(data):
+    # A message from the data server shown in place of the departures.
+    # "Loading..." is retried fast (data is on its way); any other message
+    # (e.g. "Use VBB/BVG" when a live source is down) can stay for a long time,
+    # so list mode goes back to its normal refresh interval for it.
+    varinit.server_msg = not str(data["msg"]).startswith("Loading")
+    return [["1", data["msg"], "***","",""]]
+
 def traffic_parser(data, traffic_type, num="1"):
     ## Vänder "DIRECTION" på BUSES och TRAINS ##############
     stn = varinit.settings["stations"][num]
@@ -593,7 +601,7 @@ def traffic_parser(data, traffic_type, num="1"):
     offset = int(stn["offset"])
     try: 
         if not data["departures"] and "msg" in data:
-            return [["1", data["msg"], "***","",""]]
+            return _server_msg_row(data)
     except: pass
     for all in data["departures"]:
         if len(dataout) > _maxdest: break
@@ -641,7 +649,7 @@ def traffic_parser(data, traffic_type, num="1"):
     return dataout
 
 def get_departure(num = "1", dataout = [["1", "^ Data error","","",""]]):
-    
+    varinit.server_msg = False
     if varinit.settings["stations"][num]["siteid"] == "00" or not varinit.settings["stations"][num]["operator"]: return [["1", dicts.language[varinit.settings["language"]]["settings"]["select_operator"], "***","",""]]
     if varinit.settings["stations"][num]["siteid"] == "0": return [["1", dicts.language[varinit.settings["language"]]["settings"]["search"], "***","",""]]
     if varinit.settings["stations"][num]["siteid"] == "000": return [["1", dicts.language[varinit.settings["language"]]["display"]["select_station"], "***","",""]]
@@ -703,7 +711,7 @@ def get_departure(num = "1", dataout = [["1", "^ Data error","","",""]]):
         print(e)
         cls(topbottom)
         try:
-            if not data["departures"] and "msg" in data: return [["1", data["msg"], "***","",""]]
+            if not data["departures"] and "msg" in data: return _server_msg_row(data)
         except: pass
         return [["1", dicts.language[varinit.settings["language"]]["settings"]["no_data"],"***","",""]]
     return dataout
@@ -1136,6 +1144,7 @@ def list_mode(mini=False, half=False):
             if not half and "str" in str(type(trainlist)): 
                 sysprint("".join(trainlist[:30]), 100)
                 if dicts.language[settings["language"]]["display"]["no_more_departures"] in trainlist: return time.monotonic()
+                if varinit.server_msg: return time.monotonic()   # a lasting server message: normal interval, not every 2 s
                 return time.monotonic() - varinit.updatedelay + 2
             elif "str" in str(type(trainlist)): 
                 print(trainlist)
