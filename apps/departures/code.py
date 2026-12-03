@@ -23,6 +23,11 @@ def check_button():
 delay = version_delay()
 #microcontroller.cpu.frequency = 240000000
 from functions import refresh
+# Scrolling long destination names is the standard. Boards that saved the old default (off)
+# are switched over once; after that the switch on the settings page decides.
+if not varinit.settings.get("dest_scroll_std"):
+    varinit.settings["dest_scroll"] = 1
+    varinit.settings["dest_scroll_std"] = 1
 disp_init()
 if varinit.display.width <= 64 or varinit.display.height > 32:
     varinit.settings["listmode"] = 1
@@ -86,7 +91,7 @@ while not varinit.exit:
         if _skin == "list": ticker_tick()
         else: ticker_hide()
         # Dest TileGrid smooth scroll (runs every main-loop iteration in listmode)
-        if _skin == "list" and int(varinit.settings.get("dest_scroll", 0)):
+        if _skin == "list" and int(varinit.settings.get("dest_scroll", 1)):
             try:
                 # One pixel per step, at most 25 steps a second. A name moves left until its end
                 # is visible, waits, moves back to its start, waits, and so on.

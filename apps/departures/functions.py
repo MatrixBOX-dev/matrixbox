@@ -833,7 +833,7 @@ def traffic_parser(data, traffic_type, num="1"):
     ## Vänder "DIRECTION" på BUSES och TRAINS ##############
     stn = varinit.settings["stations"][num]
     direction = int(stn["direction"])
-    night_buses_only = int(stn["buses_option"])
+    night_buses_only = 0    # the "night buses only" option was removed from the settings page
     if traffic_type in ("TRAIN", "BUS", "TRAM") and direction:
         direction = 3 - direction
     ########################################################
@@ -1251,16 +1251,17 @@ def scroll_mode():
 CLOCK_ROW_MARK = "__clock__"
 MSG_ROW_MARK = "__msg__"
 
-def clock_string():
+def clock_parts():
+    # (left text, right text) of the clock row: the time alone, or the date on the left
+    # and the time on the right.
     t = time.localtime(varinit.currenttime)
     def _z(n):
         s = str(n)
         return "0" + s if len(s) == 1 else s
     hhmm = _z(t[3]) + ":" + _z(t[4])
     if int(varinit.settings.get("clock_row_date", 0)):
-        datepart = _z(t[2]) + "." + _z(t[1]) + "." + _z(t[0] % 100)
-        return datepart + " - " + hhmm
-    return hhmm
+        return _z(t[2]) + "." + _z(t[1]) + "." + _z(t[0] % 100), hhmm
+    return hhmm, ""
 
 def apply_clock_row(trainlist, is_clock_station=True):
     # Reserves the same row position (top or bottom) in every station's list,
@@ -1280,7 +1281,8 @@ def apply_clock_row(trainlist, is_clock_station=True):
     if _tick: n = max(1, min(n, varinit.display.height // 6 - 1))
     if not _clock: return trainlist[:n]
     kept = trainlist[:max(0, n - 1)]
-    kept.insert(0, ["0", "", clock_string() if is_clock_station else "", "", CLOCK_ROW_MARK])
+    _left, _right = clock_parts() if is_clock_station else ("", "")
+    kept.insert(0, ["0", "", _left, _right, CLOCK_ROW_MARK])
     return kept
 
 def _mask_overlay(x0, x1, y0, y1):
@@ -1324,7 +1326,7 @@ def list_mode(mini=False, half=False):
     extrarow = 1 if mini else 0
     varinit.tg1.y, varinit.tg2.y, varinit.tg3.y = extrarow + 0-32, extrarow + 16-32, extrarow + 0
 
-    _dest_scroll = int(varinit.settings.get("dest_scroll", 0))
+    _dest_scroll = int(varinit.settings.get("dest_scroll", 1))
     _now = time.monotonic()
     cls(topbottom)
     # Hide dest TileGrids and overlay; will be shown per-row if dest_scroll active
@@ -1555,6 +1557,7 @@ def list_mode(mini=False, half=False):
                 lin_color = "yellow" if not varinit.settings["listcolor"] else "white"
                 # White, grey or orange (the text colour). Older saved values: yellow = orange.
                 clock_color = {"gray": "white", "orange": "yellow", "yellow": "yellow"}.get(varinit.settings.get("clock_row_color", "white"), "brightwhite")
+                if is_clock_row: min_color = clock_color      # the time on the right, when the date is on the left
                 if varinit.rotated or varinit.display.width <= 64:
                     added_space_w = 0
                     line = ""
@@ -1571,6 +1574,7 @@ def list_mode(mini=False, half=False):
 
                 if is_clock_row:
                     _clock_align = varinit.settings.get("clock_row_align", "left")
+                    if all[3]: _clock_align = "left"            # date left, time right: nothing to align
                     _clock_avail = varinit.display.width if varinit.display.width <= 64 else varinit.if_long
                     _clock_pad = max(0, _clock_avail - strlen(dest))
                     if _clock_align == "center": _clock_pad = _clock_pad // 2
@@ -1616,7 +1620,10 @@ def list_mode(mini=False, half=False):
                             renderstring(line, 100+x, 0, 0, inv, mini=mini,
                                          sys_msg=lin_color, target_bmp=varinit.overlay_bmp, start_x=multiple_offset)
                         _mask_overlay(_clip_r, varinit.display.width if _xs else varinit.if_long, x * _row_step, (x + 1) * _row_step)
-                        _mask_overlay(multiple_offset, _tg_x, x * _row_step, (x + 1) * _row_step)
+                        # One column past the start: every glyph begins with an empty column, so a
+                        # name at rest starts there. Without it a moving name shows one pixel further
+                        # left than the rows that stand still.
+                        _mask_overlay(multiple_offset, _tg_x + 1, x * _row_step, (x + 1) * _row_step)
                         varinit.overlay_tg.y = extrarow
                         varinit.overlay_tg.hidden = False
                     else:

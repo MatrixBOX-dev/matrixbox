@@ -177,7 +177,7 @@ settingstxt = {"password": "none",
             "clock_row_position":"bottom",
             "clock_row_align":"left",
             "clock_row_color":"white",
-            "dest_scroll":0,
+            "dest_scroll":1,
 
             "dlr_scroll_delay": 15,
             "custom_scroll_show": 0,

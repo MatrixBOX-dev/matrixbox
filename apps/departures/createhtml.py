@@ -607,7 +607,7 @@ def huvudsidan(request):
         # The page sends the switch's own state (1/0), so a page that shows an old state
         # cannot flip it the wrong way; "switch" still flips, for older pages.
         _v = request.params["dest_scroll"]
-        varinit.settings["dest_scroll"] = int(_v) if _v in ("0", "1") else 1 - int(varinit.settings.get("dest_scroll", 0))
+        varinit.settings["dest_scroll"] = int(_v) if _v in ("0", "1") else 1 - int(varinit.settings.get("dest_scroll", 1))
         functions.switch(_screen=False)
         return (200, {}, "")
     elif "invert" in request.params: 
