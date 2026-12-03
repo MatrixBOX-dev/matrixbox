@@ -246,6 +246,9 @@ def convert_date(dt):
     _second = dt.split(_minute + ":")[1][:2]
     
     if not varinit.first_start: varinit._currenttime = (_hour + ":" + _minute)
+    # Reference for tick_clock(): the clock keeps running while nothing is fetched.
+    try: varinit.clock_ref = (time.monotonic(), int(_hour) * 60 + int(_minute), dicts.weekday.index(varinit.today))
+    except: varinit.clock_ref = None
     _newtime = time.mktime(time.struct_time((int(_year), int(_month), int(_date), int(_hour), int(_minute), int(_second), 0, 0, -1)))
     return _newtime + if_gmt
 
@@ -1414,14 +1417,84 @@ def update_screen():
     
     renderstring("http://" + str(wifi.radio.ipv4_address_ap), lastrow+1,shading=True, smallfont=True, _refresh=True)
 
+# ---- Low fetch state ------------------------------------------------------------
+# While nobody can see the data the main loop fetches nothing:
+#   "off"   screen switched off (button or LED in the web menu): no fetching at all
+#   "timer" the weekly timer says off: no fetching, the clock runs on from the last server time
+#   "sleep" hidden after "no more departures" (sleep setting): one check every LOW_FETCH_INTERVAL,
+#           because only a fetch can tell that departures are back
+# When the screen comes back on, the next loop turn fetches straight away.
+LOW_FETCH_INTERVAL = 300
+varinit.clock_ref = None      # (monotonic, minutes into the day, weekday index) at the last server time
+varinit.low_state = ""        # current reason, "" = normal
+varinit.low_next = 0          # next check fetch in the "sleep" state
+varinit.timer_checked = 0
+varinit.timer_dark = False
+
+def tick_clock():
+    # Advance _currenttime/today from the last server time (they only change on a fetch otherwise).
+    ref = varinit.clock_ref
+    if not ref or varinit.first_start: return
+    days, mins = divmod(ref[1] + int((time.monotonic() - ref[0]) // 60), 1440)
+    varinit._currenttime = "%02d:%02d" % (mins // 60, mins % 60)
+    if days: varinit.today = dicts.weekday[(ref[2] + days) % 7]
+
+def dark_reason():
+    if not int(varinit.on_off_counter): return "off"
+    now = time.monotonic()
+    if now >= varinit.timer_checked + 5:      # the timer only needs a look every few seconds
+        varinit.timer_checked = now
+        tick_clock()
+        varinit.timer_dark = not check_timer()
+    if varinit.timer_dark: return "timer"
+    try:
+        if int(varinit.settings["sleep"]) == 1 and varinit.shared["nightcount"] > 1: return "sleep"
+    except: pass
+    return ""
+
+def low_fetch():
+    # Called every turn of the main loop. True: skip fetching and drawing this turn.
+    now = time.monotonic()
+    reason = dark_reason()
+    if reason != varinit.low_state:
+        print("Low fetch state:", reason or "ended")
+        if reason and not varinit.low_state: varinit.low_next = now + LOW_FETCH_INTERVAL
+        if not reason and varinit.low_state != "sleep":   # leaving "sleep" happens inside a fetch already
+            varinit.shared["scroll_timer"] = now - varinit.updatedelay - 1   # fetch right away
+        varinit.low_state = reason
+        nightcheck(); refresh()   # the timer switching on or off shows at once, not at the next redraw
+    if not reason: return False
+    if reason == "sleep" and now >= varinit.low_next:
+        varinit.low_next = now + LOW_FETCH_INTERVAL
+        varinit.shared["scroll_timer"] = now - varinit.updatedelay - 1
+        return False              # one normal update: are there departures again?
+    return True
+
+def led_hook(toggle=True):
+    # The LED item in the web menu (web_interface) ends up here while this app runs.
+    # It flips the same switch as a short press on the button, so the next redraw
+    # (nightcheck) keeps the screen off instead of lighting it again.
+    if toggle:
+        varinit.on_off_counter = 1 - int(varinit.on_off_counter)
+        nightcheck()
+        refresh()
+    return not int(varinit.on_off_counter)
+
+try:
+    import load_settings as _ls
+    _ls.led_hook = led_hook
+    _ls.led_off = False
+except Exception as e: print("led_hook:", e)
+
 def savesettings(_settings=varinit.settings, saved=dicts.language[varinit.settings["language"]]["display"]["saving"]):
+    _was_hidden = varinit.group.hidden
     varinit.group.hidden = True; refresh()
     try:
         with open("settings.txt", "w") as f:
             f.write(json.dumps(_settings))
         print("Saved!")
     except: saved = "Read only"
-    varinit.group.hidden = False; refresh()
+    varinit.group.hidden = _was_hidden; refresh()  # a switched-off screen stays off
     sysprint(saved, 0, color="red", shading=True, _refresh=True, ontop=True)
     reset_scroll(_delay=0.5)
 

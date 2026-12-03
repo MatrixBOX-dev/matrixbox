@@ -14,7 +14,7 @@ def _hide_display():
 def _show_display(msg=None, color="green"):
     try:
         from __main__ import display, pprint, refresh
-        display.root_group.hidden = False
+        display.root_group.hidden = load_settings.led_off
         if msg:
             pprint(msg, line=-1, color=color)  # last row (line -1 = max_lines - 1), same as the home screen's app name
         refresh()
@@ -68,7 +68,6 @@ def _fm_write(request):
             display.root_group.hidden = True; refresh()
             f.write(request.body)
         _show_display("Saved: " + path.split("/")[-1])
-        display.root_group.hidden = False
         return (200, {}, json.dumps({"ok": True}))
     except Exception as e:
         _show_display(str(e), "red")
@@ -114,7 +113,7 @@ def _fm_upload(request):
         _hide_display()
         with open(path, "ab" if append else "wb") as f:
             f.write(data)
-        display.root_group.hidden = False
+        display.root_group.hidden = load_settings.led_off
         refresh()
         return (200, {}, json.dumps({"ok": True}))
     except Exception as e:

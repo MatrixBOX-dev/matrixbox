@@ -15,14 +15,25 @@ backbutton = """<a class="back-btn" href="../">&#8592; Back</a>"""
 bootloaderbutton = """<button class="btn btn-danger" onclick="if(confirm('Enter bootloader mode?'))fetch('/bootloader',{method:'POST'})">&#x26A1; Bootloader</button>"""
 unlock = """<button type="button" class="btn btn-full btn-warning" onclick="fetch('/system/settings?unlock=true', {method: 'POST'})">Unlock disk</button>"""
 # -- LED on/off toggle ---------------------------------------------------------
-_led_off = False
+# The state lives in load_settings so clearscreen(), the file manager and apps can
+# respect it. An app that switches its own screen (departures redraws and would
+# light it again) registers load_settings.led_hook and does the switching itself.
+def _led_is_off():
+    hook = load_settings.led_hook
+    if hook:
+        try: return bool(hook(False))
+        except Exception as e: print("led_hook:", e)
+    return load_settings.led_off
 
 def _led_toggle():
-    global _led_off
-    _led_off = not _led_off
-    display.root_group.hidden = _led_off
-    refresh()
-    return _led_off
+    hook = load_settings.led_hook
+    if hook:
+        try: return bool(hook(True))
+        except Exception as e: print("led_hook:", e)
+    load_settings.led_off = not load_settings.led_off
+    load_screen.display.root_group.hidden = load_settings.led_off
+    load_screen.display.refresh()
+    return load_settings.led_off
 
 def _get_installed_apps():
     apps = []
@@ -674,6 +685,7 @@ select option{background:var(--surface2)}
 .toggle-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--border)}
 .toggle-row:last-child{border-bottom:none}
 .toggle-row label{margin:0}
+.app-behavior .toggle-row{border-bottom:none;padding:4px 0 8px}
 .toggle-row .toggle-label{font-size:.85rem;color:var(--text);text-transform:none;letter-spacing:0;font-weight:500;flex:1}
 .switch{position:relative;display:inline-block;width:42px;height:24px;flex-shrink:0}
 .switch input{opacity:0;width:0;height:0;position:absolute}
@@ -819,16 +831,15 @@ def navbar(title=None, app=False):
     rssi = _rssi()
     perf = _perf()
     ro_badge = '<span class="ro-badge" title="Filesystem is read-only">READ-ONLY</span>' if storage.getmount("/").readonly else ""
-    led_item = f'<button class="nav-menu-item{" led-off" if _led_off else ""}" id="ledbtn" onclick="fetch(\'/system/led\',{{method:\'POST\'}}).then(function(r){{return r.json()}}).then(function(j){{var b=document.getElementById(\'ledbtn\');if(j.off){{b.classList.add(\'led-off\')}}else{{b.classList.remove(\'led-off\')}}}})">{_nav_icon("bulb")} LED</button>'
+    led_item = f'<button class="nav-menu-item{" led-off" if _led_is_off() else ""}" id="ledbtn" onclick="fetch(\'/system/led\',{{method:\'POST\'}}).then(function(r){{return r.json()}}).then(function(j){{var b=document.getElementById(\'ledbtn\');if(j.off){{b.classList.add(\'led-off\')}}else{{b.classList.remove(\'led-off\')}}}})">{_nav_icon("bulb")} LED</button>'
+    try:
+        with open("/reboot_required"): _reboot_cls = " reboot-needed"
+    except OSError: _reboot_cls = ""
+    # /system/reset also answers while an app runs (an app only keeps the /system/ routes).
+    action_item = f'<button class="nav-menu-item{_reboot_cls}" onclick="if(confirm(\'Restart?\'))fetch(\'/system/reset\',{{method:\'POST\'}})">{_nav_icon("refresh")} Restart Device</button>'
+    burger_cls = _reboot_cls
     if app:
-        action_item = f'<a class="nav-menu-item" href="/exit">{_nav_icon("x")} Exit App</a>'
-        burger_cls = ""
-    else:
-        try:
-            with open("reboot_required"): _reboot_cls = " reboot-needed"
-        except OSError: _reboot_cls = ""
-        action_item = f'<button class="nav-menu-item{_reboot_cls}" onclick="if(confirm(\'Restart?\'))fetch(\'/reset\',{{method:\'POST\'}})">{_nav_icon("refresh")} Restart Device</button>'
-        burger_cls = _reboot_cls
+        action_item = f'<a class="nav-menu-item" href="/exit">{_nav_icon("x")} Exit App</a>' + action_item
     has_page_title = title and title != "MatrixBox"
     # Always rendered; hidden client-side when already on "/" (script below) --
     # that's the true home page when idle, or an app's own root page when one
@@ -1115,7 +1126,7 @@ def _settings_content():
     main_html, app_html, adv_html = textbox(settings)
     # Skip a card with no fields -- otherwise just a title over dead space.
     main_card =f'<div class="card"><div class="section-title">Device Settings</div>{main_html}</div>' if main_html else ""
-    app_card = f'<div class="card"><div class="section-title">App Behavior</div>{app_html}</div>' if app_html else ""
+    app_card = f'<div class="card"><div class="section-title">App Behavior</div><div class="app-behavior">{app_html}</div></div>' if app_html else ""
     adv_card = f'<div class="card"><details><summary>Advanced <span class="caret">&#9660;</span></summary>{adv_html}</details></div>' if adv_html else ""
     return """<div class="logo"><h1>Settings</h1><p>Configure your device</p></div>
 """ + _quick_actions_card() + wlan.config_card() + f"""
@@ -1397,9 +1408,14 @@ def showsettings(request):
 
 @ampule.route('/reset', method='POST')
 def reset(request):
-    try: os.remove("reboot_required")
+    try: os.remove("/reboot_required")
     except OSError: pass
     microcontroller.reset()
+
+@ampule.route('/system/reset', method='POST')
+def _system_reset(request):
+    # Same restart, reachable while an app runs (Restart Device in the menu).
+    return reset(request)
 
 @ampule.route('/system/led', method='POST')
 def led_toggle(request):

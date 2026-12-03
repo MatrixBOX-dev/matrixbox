@@ -51,7 +51,7 @@ class _blank_for_disk_write:
 
     def __exit__(self, exc_type, exc_value, traceback):
         try:
-            display.root_group.hidden = False
+            display.root_group.hidden = bool(getattr(load_settings, "led_off", False))  # stays dark if switched off in the menu
             display.refresh()
         except Exception:
             pass
@@ -1610,6 +1610,7 @@ else:
 last_board_check = time.monotonic()
 last_map_tick = time.monotonic()
 MAP_TICK_INTERVAL = 1.0  # reposition aircraft sprites at least this often
+_dark = False            # True while the screen is off (low fetch state)
 
 while load_settings.app_running:
     now    = time.monotonic()
@@ -1618,6 +1619,20 @@ while load_settings.app_running:
     if check_if_button_pressed() == 2:   # long press leaves the app, as in the other apps
         load_settings.app_running = False
         break
+
+    # Low fetch state: the screen is switched off in the menu, nobody sees the
+    # data, so nothing is fetched or drawn. The web page keeps answering.
+    if getattr(load_settings, "led_off", False):
+        _dark = True
+        try:
+            ampule.listen(socket)
+        except: pass
+        time.sleep(0.05)
+        continue
+    if _dark:
+        _dark = False
+        last_fetch = 0           # fetch right away now that the screen is back on
+        last_planes_fetch = 0
 
     # Work queued by the web handler (see index()), run here -- after the
     # request's own socket has been closed -- so outbound connections don't

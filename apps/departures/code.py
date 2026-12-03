@@ -63,6 +63,9 @@ while not varinit.exit:
         if x: 
             ampule.listen(socket)
             check_button()
+        if low_fetch():              # screen dark: nothing to fetch or draw; web page and button stay live
+            time.sleep(0.02)
+            continue
         _skin = get_skin()
         if _skin not in ("scroll", "list") and varinit.active_skin_id != _skin:
             set_skin(_skin)          # (down)loads a plugin skin and calls its on_enter()
