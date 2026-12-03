@@ -362,10 +362,13 @@ def disp_init():
         _dest_tg_group.append(_dtg)
     varinit.group.append(_dest_tg_group)
     # Overlay TileGrid: line ID + minutes text drawn on top of dest TileGrids (transparent bg)
-    varinit.overlay_palette = displayio.Palette(10)
+    # Index 10 is a solid black: it covers the scrolling destination where the line id and
+    # the minutes are, so the name slides in behind them instead of through them.
+    varinit.overlay_palette = displayio.Palette(11)
     for _i in range(10): varinit.overlay_palette[_i] = varinit.palette[_i]
+    varinit.overlay_palette[10] = 0x000000
     varinit.overlay_palette.make_transparent(0)
-    varinit.overlay_bmp = displayio.Bitmap(topbottom.width, topbottom.height, 10)
+    varinit.overlay_bmp = displayio.Bitmap(topbottom.width, topbottom.height, 11)
     varinit.overlay_tg = displayio.TileGrid(varinit.overlay_bmp, pixel_shader=varinit.overlay_palette, x=0, y=0)
     varinit.overlay_tg.hidden = True
     _overlay_group = displayio.Group()
@@ -1031,6 +1034,14 @@ def apply_clock_row(trainlist, is_clock_station=True):
         kept.append(reserved_row)
     return kept
 
+def _mask_overlay(x0, x1, y0, y1):
+    # Makes the empty pixels of an overlay area solid black (see disp_init).
+    _bmp = varinit.overlay_bmp
+    x0 = max(0, x0); x1 = min(x1, _bmp.width); y1 = min(y1, _bmp.height)
+    for _yy in range(y0, y1):
+        for _xx in range(x0, x1):
+            if not _bmp[_xx, _yy]: _bmp[_xx, _yy] = 10
+
 def list_mode(mini=False, half=False):
     mini = varinit.settings["mini"]
 
@@ -1068,7 +1079,9 @@ def list_mode(mini=False, half=False):
     _now = time.monotonic()
     cls(topbottom)
     # Hide dest TileGrids and overlay; will be shown per-row if dest_scroll active
+    _old_scroll = {}
     try:
+        _old_scroll = varinit.dest_scroll_state   # a row that shows the same name again keeps its place
         for _dtg in varinit.dest_tgs: _dtg.hidden = True
         varinit.overlay_tg.hidden = True
         varinit.overlay_bmp.fill(0)
@@ -1225,8 +1238,12 @@ def list_mode(mini=False, half=False):
                     if not varinit.rotated and xs_line_id and not (is_clock_row or is_msg_row):
                         _max_px -= _xs_max_lw + 2
                     all[2] = abbreviate_dest(all[2], _max_px)
-                    while len(all[2]) > 0 and strlen(all[2]) > _max_px:
-                        all[2] = all[2][:-1]
+                    if (_dest_scroll and not varinit.rotated and not (is_clock_row or is_msg_row)
+                            and strlen(all[2]) > max(0, _max_px)):
+                        _full_dest_w = strlen(all[2])     # too long: the row scrolls it (below)
+                    else:
+                        while len(all[2]) > 0 and strlen(all[2]) > _max_px:
+                            all[2] = all[2][:-1]
                 elif large_list:
                     _max_px = varinit.if_long - strlen(all[3]) - line_col
                     _font = fonts[varinit.currentfont]
@@ -1321,27 +1338,34 @@ def list_mode(mini=False, half=False):
                     if x > 4: continue
                 else:
                     _use_tg = (_dest_scroll and not half and not varinit.rotated
-                               and varinit.display.width > 64
+                               and x < len(varinit.dest_tgs)
                                and _full_dest_w > max(0, _max_px))
                     if _use_tg:
-                        # TileGrid smooth scroll: dest in dest_bmp, line+mins in overlay_bmp
+                        # TileGrid smooth scroll: dest in dest_bmp, line+mins in overlay_bmp.
+                        # The name moves between _tg_x and _clip_r, back and forth (code.py).
                         _row_step = 6 if mini else 8
-                        _overflow = _full_dest_w - _max_px
+                        _xs = varinit.display.width <= 64
+                        _tg_x = (multiple_offset + added_space_w) if _xs else _line_col_w
+                        _clip_r = _tg_x + _max_px - (1 if _xs else 0)   # XS: one dark column before the minutes
                         varinit.dest_bmps[x].fill(0)
-                        renderstring(dest, 100+x, 0, 0, inv, mini=mini,
+                        _dest_px = renderstring(dest, 100+x, 0, 0, inv, mini=mini,
                                      target_bmp=varinit.dest_bmps[x], target_offs=0)
-                        varinit.dest_tgs[x].x = _line_col_w
+                        _overflow = _dest_px - (_clip_r - _tg_x)
+                        _st = _old_scroll.get(x)
+                        if not (_st and _st.get("text") == dest and _st["overflow"] == _overflow and _st["start_x"] == _tg_x):
+                            _st = {"overflow": _overflow, "pos": 0, "dir": 1, "text": dest,
+                                   "pause_end": time.monotonic() + 2.0, "start_x": _tg_x}
+                        varinit.dest_scroll_state[x] = _st
+                        varinit.dest_tgs[x].x = _tg_x - _st["pos"]
                         varinit.dest_tgs[x].y = extrarow + x * _row_step
                         varinit.dest_tgs[x].hidden = False
-                        varinit.dest_scroll_state[x] = {
-                            "overflow": _overflow, "pos": 0,
-                            "pause_end": _now + x * 0.8 + 2.0, "start_x": _line_col_w
-                        }
                         renderstring(all[3], 100+x, 0, 0, inv, mini=mini,
                                      sys_msg=min_color, target_bmp=varinit.overlay_bmp, start_x=mins_start_x)
                         if _show_line:
                             renderstring(line, 100+x, 0, 0, inv, mini=mini,
                                          sys_msg=lin_color, target_bmp=varinit.overlay_bmp, start_x=multiple_offset)
+                        _mask_overlay(_clip_r, varinit.display.width if _xs else varinit.if_long, x * _row_step, (x + 1) * _row_step)
+                        _mask_overlay(multiple_offset, _tg_x, x * _row_step, (x + 1) * _row_step)
                         varinit.overlay_tg.y = extrarow
                         varinit.overlay_tg.hidden = False
                     else:
