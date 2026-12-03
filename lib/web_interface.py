@@ -10,7 +10,7 @@ import storage
 
 # The round MatrixBOX mark (brand-assets/favicon-round-b), redrawn compactly: dots are zero-length round strokes.
 _FAVICON_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><defs><clipPath id="c"><circle cx="5" cy="5" r="5"/></clipPath><filter id="g" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation=".3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs><g clip-path="url(#c)" fill="none" stroke-linecap="round" stroke-width=".72"><rect width="10" height="10" fill="#000"/><path stroke="#1c1c1c" opacity=".5" d="M4 1h0M5 1h0M6 1h0M2 2h0M3 2h0M4 2h0M5 2h0M6 2h0M7 2h0M8 2h0M2 3h0M4 3h0M5 3h0M6 3h0M8 3h0M1 4h0M2 4h0M5 4h0M8 4h0M9 4h0M1 5h0M2 5h0M4 5h0M6 5h0M8 5h0M9 5h0M1 6h0M2 6h0M4 6h0M5 6h0M6 6h0M8 6h0M9 6h0M2 7h0M4 7h0M5 7h0M6 7h0M8 7h0M2 8h0M3 8h0M4 8h0M5 8h0M6 8h0M7 8h0M8 8h0M4 9h0M5 9h0M6 9h0"/><path stroke="#ff8a1f" filter="url(#g)" d="M3 3h0M7 3h0M3 4h0M4 4h0M6 4h0M7 4h0M3 5h0M5 5h0M7 5h0M3 6h0M7 6h0M3 7h0M7 7h0"/></g></svg>'
-exitbutton = """<html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><link rel="icon" type="image/svg+xml" href="/system/favicon.svg"><style>body{background:#e9e9e9;color:#121212;font-family:system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;gap:16px;margin:0}a.xbtn{display:inline-flex;align-items:center;gap:8px;padding:12px 28px;border-radius:10px;background:linear-gradient(135deg,#e03c3c,#ff6060);color:#fff;font-weight:700;font-size:.95rem;text-decoration:none;box-shadow:0 2px 14px rgba(224,60,60,.35)}.lbl{color:#6b6b6b;font-size:.75rem;text-transform:uppercase;letter-spacing:1.5px}</style></head><body><p class="lbl">App Running</p><a class="xbtn" href="/exit">&#x2715; Exit App</a>"""
+exitbutton = """<html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><link rel="icon" type="image/svg+xml" href="/system/favicon.svg?v=2"><style>body{background:#e9e9e9;color:#121212;font-family:system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;gap:16px;margin:0}a.xbtn{display:inline-flex;align-items:center;gap:8px;padding:12px 28px;border-radius:10px;background:linear-gradient(135deg,#e03c3c,#ff6060);color:#fff;font-weight:700;font-size:.95rem;text-decoration:none;box-shadow:0 2px 14px rgba(224,60,60,.35)}.lbl{color:#6b6b6b;font-size:.75rem;text-transform:uppercase;letter-spacing:1.5px}</style></head><body><p class="lbl">App Running</p><a class="xbtn" href="/exit">&#x2715; Exit App</a>"""
 backbutton = """<a class="back-btn" href="../">&#8592; Back</a>"""
 bootloaderbutton = """<button class="btn btn-danger" onclick="if(confirm('Enter bootloader mode?'))fetch('/bootloader',{method:'POST'})">&#x26A1; Bootloader</button>"""
 unlock = """<button type="button" class="btn btn-full btn-warning" onclick="fetch('/system/settings?unlock=true', {method: 'POST'})">Unlock</button>"""
@@ -580,7 +580,8 @@ function del"""+dir+"""(e){_busyWait("/?delete="""+dir+"""",e.currentTarget)}</s
             applist += f'<div class="download-item" style="flex-direction:column;align-items:stretch"><div style="display:flex;align-items:flex-start;justify-content:space-between"><div style="display:flex;min-width:0;flex:1">{_icon_html}<div style="min-width:0">{_vrow}</div></div>' + """<button class="btn btn-sm btn-success" style="flex-shrink:0;margin-left:8px" onclick="install"""+dir+"""(event)">Install</button>
 <script>function install"""+dir+"""(e){_busyWait("/?install="""+dir+"""",e.currentTarget)}</script></div>""" + '<div id="dt-' + dir + '" data-ver="' + r_ver + '">' + _vdh + '</div></div>'
     if pending:
-        applist += "<div id='sd-pending' hidden data-base='" + settings["repository_url"] + "' data-apps='" + json.dumps(pending) + "'></div>"
+        # in front of the list, so the last app stays the last element and gets no divider line
+        applist = "<div id='sd-pending' hidden data-base='" + settings["repository_url"] + "' data-apps='" + json.dumps(pending) + "'></div>" + applist
     return applist
 
 
@@ -659,6 +660,10 @@ input[type="text"]:focus,input[type="password"]:focus,select:focus{border-color:
 .pw-wrap{position:relative}
 .pw-wrap input[type="password"],.pw-wrap input[type="text"],.pw-wrap select{padding-right:38px}
 .pw-toggle{position:absolute;right:4px;top:50%;transform:translateY(-50%);background:none;border:none;cursor:pointer;font-size:1rem;line-height:1;padding:6px;color:var(--muted)}
+.pw-toggle svg{width:18px;height:18px;display:block}
+.pw-toggle .pw-off{display:none}
+.pw-toggle.shown .pw-off{display:inline}
+.pw-toggle:hover{color:var(--text)}
 .pw-toggle.spinning{animation:spin-centered .6s linear infinite}
 @keyframes spin-centered{to{transform:translateY(-50%) rotate(360deg)}}
 select option{background:var(--surface2)}
@@ -680,7 +685,7 @@ details>summary{display:flex;align-items:center;gap:6px;cursor:pointer;color:var
 details>summary::-webkit-details-marker{display:none}
 details>summary .caret{display:inline-block;font-size:.6rem;transition:transform .15s}
 details[open]>summary{margin-bottom:8px;color:var(--text)}
-details[open]>summary .caret{transform:rotate(90deg)}
+details[open]>summary .caret{transform:rotate(180deg)}
 .swatch-row{display:flex;align-items:center;gap:8px;margin-top:6px;flex-wrap:wrap}
 .color-swatch{width:26px;height:26px;border-radius:7px;border:2px solid var(--border);cursor:pointer;transition:transform .1s,border-color .1s}
 .color-swatch:hover,.color-swatch.active{transform:scale(1.15);border-color:#000}
@@ -877,7 +882,7 @@ def header(title="Settings", app=False):
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <link rel="icon" type="image/svg+xml" href="/system/favicon.svg">
+    <link rel="icon" type="image/svg+xml" href="/system/favicon.svg?v=2">
     <title>{title}</title>
     <style>{css()}</style>
 </head>
@@ -893,7 +898,7 @@ def _shell(content, title="MatrixBox", frag="/f/apps", app=False):
 <html lang="en"><head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<link rel="icon" type="image/svg+xml" href="/system/favicon.svg">
+<link rel="icon" type="image/svg+xml" href="/system/favicon.svg?v=2">
 <title>{title}</title>
 <style>{css()}</style>
 </head>
@@ -1111,7 +1116,7 @@ def _settings_content():
     # Skip a card with no fields -- otherwise just a title over dead space.
     main_card =f'<div class="card"><div class="section-title">Device Settings</div>{main_html}</div>' if main_html else ""
     app_card = f'<div class="card"><div class="section-title">App Behavior</div>{app_html}</div>' if app_html else ""
-    adv_card = f'<div class="card"><details><summary><span class="caret">&#9656;</span>&#9881; Advanced</summary>{adv_html}</details></div>' if adv_html else ""
+    adv_card = f'<div class="card"><details><summary>Advanced <span class="caret">&#9660;</span></summary>{adv_html}</details></div>' if adv_html else ""
     return """<div class="logo"><h1>Settings</h1><p>Configure your device</p></div>
 """ + _quick_actions_card() + wlan.config_card() + f"""
 <form id="settingsform" onsubmit="sav(event)">
