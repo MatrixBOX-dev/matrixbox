@@ -22,7 +22,7 @@ if "apps" in os.listdir():
 # _LOGO_STYLE 0: "Matrix" in font_small, "BOX" in font_large, left-aligned.
 # _LOGO_STYLE 1: "BOX" in the same font as "Matrix", and the whole word
 #                centred on the panel's width (XS 64, X/2X 128, XL 192).
-_LOGO_STYLE = 0
+_LOGO_STYLE = 1
 _LOGO_GAP = 0                       # pixels between "Matrix" and "BOX" in style 0
 _LOGO_BAND_TOP = 1
 _LOGO_BAND_H = 12
