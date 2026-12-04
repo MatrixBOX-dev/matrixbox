@@ -40,9 +40,10 @@ def _opt(val, cur, label):
     return "<option value='" + str(val) + "'" + s + ">" + label + "</option>"
 
 
-def _chk(name, val, url, label):
+def _chk(name, val, url, label, nb=False):
+    # nb: no separator line under the row (it belongs with the row below it)
     c = " checked" if int(val) else ""
-    return ('<div class="toggle-row"><label for="' + name + '" class="toggle-label">' + label + '</label>'
+    return ('<div class="toggle-row' + (" nb" if nb else "") + '"><label for="' + name + '" class="toggle-label">' + label + '</label>'
             '<label class="switch"><input type="checkbox" id="' + name + '" data-u="' + url + '"' + c + '><span class="slider"></span></label></div>')
 
 
@@ -125,6 +126,7 @@ PAGE_TPL = """<!DOCTYPE html>
 {TRAM_SECTION}
 {SHIP_SECTION}
 </div>
+<div class="sep"></div>
 {SL_SECTION}
 <div class="grp" style="margin-top:14px">
 <div class="form-row">{SCROLL_SECTION}<div class="col">
@@ -136,7 +138,7 @@ PAGE_TPL = """<!DOCTYPE html>
 <label for="offset">{T_HIDE_DEPARTURES}</label>
 <select id="offset" name="offset" class="form-control" data-p="offset" data-e="change">{OFFSET_OPTIONS}</select>
 </div><div class="col">{DIRECTION_SECTION}</div></div></div>
-<div style="border-top:1px solid var(--border);margin-top:14px"></div>
+<div class="sep" style="margin-top:14px"></div>
 {CLOCKTIME_CHK}
 {DISRUPTIONS}
 
@@ -364,7 +366,7 @@ def html():
     bc = " checked" if int(stn["blue"]) else ""
     sl_disp = "" if op_code == "SL" else "display:none;"
     _mc = s.get("msgs_color", "orange")
-    devs_html = (_chk("show_msgs", s["show_msgs"], "/?show_msgs=1", T["t_info"])
+    devs_html = (_chk("show_msgs", s["show_msgs"], "/?show_msgs=1", T["t_info"], nb=True)
                  + '<div class="toggle-row"><label for="msgs_color" class="toggle-label">Message color</label>'
                  '<select id="msgs_color" class="form-control" style="width:130px" data-p="msgs_color" data-e="change">'
                  + _opt("white", _mc, "White") + _opt("gray", _mc, "Gray") + _opt("orange", _mc, "Orange") + '</select></div>')
@@ -378,7 +380,7 @@ def html():
         '<label class="line-chip" for="g"><span class="dot" style="background:#16a34a"></span>Green</label>',
         '<input type="checkbox" class="btn-check" id="b" name="blue" data-u="/?line=blue"', bc, '>',
         '<label class="line-chip" for="b"><span class="dot" style="background:#2563eb"></span>Blue</label>',
-        '</div></div>', devs_html, '</div>',])
+        '</div></div>', devs_html, '<div class="sep"></div></div>',])
 
     
     disruptions = devs_html if op_code in ["VT"] else ""
@@ -598,18 +600,18 @@ def html():
         '</span>'
     )
     font_size_row = '<div class="toggle-row"><span class="toggle-label">' + T["font_mini"] + '</span>' + font_size_html + '</div>' if if_long > 64 else ""
-    xs_line_id_chk = _chk("XS_LINE_ID", s.get("xs_line_id", 0), "/?xs_line_id=switch", "Show line ID") if if_long <= 64 else ""
-    multi_station_line_id_chk = _chk("MULTI_STATION_LINE_ID", s.get("multi_station_line_id", 0), "/?multi_station_line_id=switch", "Show line ID in multi-line list mode") if if_long > 64 else ""
+    xs_line_id_chk = _chk("XS_LINE_ID", s.get("xs_line_id", 0), "/?xs_line_id=switch", "Show line ID", nb=True) if if_long <= 64 else ""
+    multi_station_line_id_chk = _chk("MULTI_STATION_LINE_ID", s.get("multi_station_line_id", 0), "/?multi_station_line_id=switch", "Show line ID in multi-line list mode", nb=True) if if_long > 64 else ""
     _cc = s.get("clock_row_color", "white")
     if _cc == "yellow": _cc = "orange"      # older saved value
-    def _selrow(label, sid, opts, disabled=False):
-        return ('<div class="toggle-row"><label for="' + sid + '" class="toggle-label">' + label + '</label>'
+    def _selrow(label, sid, opts, disabled=False, nb=False):
+        return ('<div class="toggle-row' + (" nb" if nb else "") + '"><label for="' + sid + '" class="toggle-label">' + label + '</label>'
                 '<select id="' + sid + '" class="form-control" style="width:130px" data-p="' + sid + '" data-e="change"'
                 + (" disabled" if disabled else "") + '>' + opts + '</select></div>')
     _ca = s.get("clock_row_align", "left")
     clock_row_html = (
-        _chk("SHOW_CLOCK_ROW", s.get("show_clock_row", 0), "/?show_clock_row=switch", "Show clock")
-        + _selrow("Clock align", "clock_row_align", _opt("left", _ca, "Left") + _opt("center", _ca, "Center") + _opt("right", _ca, "Right"))
+        _chk("SHOW_CLOCK_ROW", s.get("show_clock_row", 0), "/?show_clock_row=switch", "Show clock", nb=True)
+        + _selrow("Clock align", "clock_row_align", _opt("left", _ca, "Left") + _opt("center", _ca, "Center") + _opt("right", _ca, "Right"), nb=True)
         + _selrow("Clock color", "clock_row_color", _opt("white", _cc, "White") + _opt("gray", _cc, "Gray") + _opt("orange", _cc, "Orange"))
     )
     # dest_scroll

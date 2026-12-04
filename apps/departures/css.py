@@ -73,6 +73,8 @@ tr:last-child td{border-bottom:none}
 .tt-grid .toggle-label{text-transform:capitalize}
 .page a:hover{text-decoration:underline}
 small{font-size:.8rem;color:var(--muted)}
+.toggle-row.nb{border-bottom:none;padding-bottom:2px}
+.sep{border-top:1px solid var(--border)}
 .seg button{height:28px;padding:0 10px}
 .scr-btn{height:30px;padding:0 12px;background:var(--surface2);color:var(--muted);border:1px solid var(--border);border-radius:8px;font-size:.8rem;font-weight:700;cursor:pointer;transition:all .15s}
 .scr-btn.act{background:#000;color:#fff;border-color:transparent}
