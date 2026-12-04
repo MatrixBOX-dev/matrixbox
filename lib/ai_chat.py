@@ -272,20 +272,34 @@ function post(url, body) {
   });
 }
 
-function toolLine(r) {
-  var s = '[' + r.tool + (r.path ? ' ' + r.path : '') + (r.ok ? ' ok' : ' FAILED') + ']';
-  if (r.error) s += ' ' + r.error;
-  if (r.note) s += ' ' + r.note;
-  if (r.output) s += '\\n' + r.output;
-  if (r.content) s += '\\n' + r.content.substring(0, 300);
-  if (r.entries) s += '\\n' + r.entries.map(function (e) { return typeof e === 'object' ? e.name : e; }).join('  ');
-  if (r.total != null) s += '\\nTotal ' + r.total + ' B, used ' + r.used + ' B, free ' + r.free + ' B';
-  return s;
+function toolStatus(r) {
+  // One short line per tool call: what it is doing, not the code or output.
+  var isCode = !!(r.path && /\.py$/.test(r.path));
+  var what = {
+    read_file: isCode ? 'Reading code' : 'Reading file',
+    write_file: isCode ? 'Writing code' : 'Writing file',
+    patch_file: isCode ? 'Editing code' : 'Editing file',
+    list_dir: 'Listing folder',
+    delete: 'Deleting',
+    mkdir: 'Creating folder',
+    disk_usage: 'Checking disk space',
+    run_code: 'Running code',
+    restart: 'Restarting device'
+  }[r.tool] || r.tool;
+  var target = r.path ? ' ' + r.path : '';
+  if (r.ok) return what + target + ' ... done';
+  return what + target + ' failed' + (r.error ? ': ' + r.error : '');
+}
+
+// Stored replies end with a short tool summary after a newline and "[": drop it for display.
+function cleanText(t) {
+  var i = t.lastIndexOf('\\n[');
+  return (i >= 0 && t.charAt(t.length - 1) === ']') ? t.substring(0, i) : t;
 }
 
 function show(d) {
   if (d.reply) line('ai', d.reply);
-  (d.results || []).forEach(function (r) { line('tool', toolLine(r)); });
+  (d.results || []).forEach(function (r) { line('tool', toolStatus(r)); });
   if (d.error) line('err', d.error);
   if (d.restart_required) restartBtn.style.display = '';
 }
@@ -441,7 +455,7 @@ fetch('/chat/notes').then(function (r) { return r.json(); }).then(function (d) {
 });
 fetch('/chat/history').then(function (r) { return r.json(); }).then(function (h) {
   if (!h.length) { line('note', 'Hello! I can read, write and change files on this MatrixBox. What would you like to do?'); return; }
-  h.forEach(function (m) { line(m.role === 'user' ? 'you' : 'ai', m.role === 'user' ? '> ' + m.content : m.content); });
+  h.forEach(function (m) { line(m.role === 'user' ? 'you' : 'ai', m.role === 'user' ? '> ' + m.content : cleanText(m.content)); });
 }).catch(function (e) { line('err', 'History: ' + e.message); });
 </script>"""
 
