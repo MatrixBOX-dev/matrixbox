@@ -1252,16 +1252,13 @@ CLOCK_ROW_MARK = "__clock__"
 MSG_ROW_MARK = "__msg__"
 
 def clock_parts():
-    # (left text, right text) of the clock row: the time alone, or the date on the left
-    # and the time on the right.
+    # (left text, right text) of the clock row.
     t = time.localtime(varinit.currenttime)
     def _z(n):
         s = str(n)
         return "0" + s if len(s) == 1 else s
-    hhmm = _z(t[3]) + ":" + _z(t[4])
-    if int(varinit.settings.get("clock_row_date", 0)):
-        return _z(t[2]) + "." + _z(t[1]) + "." + _z(t[0] % 100), hhmm
-    return hhmm, ""
+    # The time only: the "show date" option was removed, a saved value is ignored.
+    return _z(t[3]) + ":" + _z(t[4]), ""
 
 def apply_clock_row(trainlist, is_clock_station=True):
     # Reserves the same row position (top or bottom) in every station's list,
@@ -1553,11 +1550,14 @@ def list_mode(mini=False, half=False):
 
                 mins_start_x = multiple_offset + offs
         
-                min_color = "white" if varinit.settings.get("listcolor_time", 0) or varinit.rotated else "yellow"
-                lin_color = "yellow" if not varinit.settings["listcolor"] else "white"
+                # Line id and minutes: white, grey or orange (the text colour). Boards that only
+                # have the old on/off switches get grey for "on" and orange for "off".
+                _cmap = {"white": "brightwhite", "gray": "white", "orange": "yellow"}
+                min_color = _cmap.get(varinit.settings.get("mins_color"), "white" if varinit.settings.get("listcolor_time", 0) else "yellow")
+                if varinit.rotated: min_color = "white"
+                lin_color = _cmap.get(varinit.settings.get("line_color"), "white" if varinit.settings["listcolor"] else "yellow")
                 # White, grey or orange (the text colour). Older saved values: yellow = orange.
                 clock_color = {"gray": "white", "orange": "yellow", "yellow": "yellow"}.get(varinit.settings.get("clock_row_color", "white"), "brightwhite")
-                if is_clock_row: min_color = clock_color      # the time on the right, when the date is on the left
                 if varinit.rotated or varinit.display.width <= 64:
                     added_space_w = 0
                     line = ""
@@ -1574,7 +1574,6 @@ def list_mode(mini=False, half=False):
 
                 if is_clock_row:
                     _clock_align = varinit.settings.get("clock_row_align", "left")
-                    if all[3]: _clock_align = "left"            # date left, time right: nothing to align
                     _clock_avail = varinit.display.width if varinit.display.width <= 64 else varinit.if_long
                     _clock_pad = max(0, _clock_avail - strlen(dest))
                     if _clock_align == "center": _clock_pad = _clock_pad // 2
@@ -1601,7 +1600,12 @@ def list_mode(mini=False, half=False):
                         _row_step = 6 if mini else 8
                         _xs = varinit.display.width <= 64
                         _tg_x = (multiple_offset + added_space_w) if _xs else _line_col_w
-                        _clip_r = _tg_x + _max_px - (1 if _xs else 0)   # XS: one dark column before the minutes
+                        # The name is visible up to three dark columns before the first lit pixel
+                        # of this row's minutes (the minutes text can start with spaces, and every
+                        # glyph starts with one empty column).
+                        _m = all[3]
+                        _mins_lit = mins_start_x + strlen(_m[:len(_m) - len(_m.lstrip(" " + BLANK))]) + 1
+                        _clip_r = max(_tg_x + 1, _mins_lit - 3)
                         varinit.dest_bmps[x].fill(0)
                         _dest_px = renderstring(dest, 100+x, 0, 0, inv, mini=mini,
                                      target_bmp=varinit.dest_bmps[x], target_offs=0)

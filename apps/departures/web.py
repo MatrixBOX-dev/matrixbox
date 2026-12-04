@@ -145,7 +145,6 @@ PAGE_TPL = """<!DOCTYPE html>
 {CLOCK_ROW_HTML}
 <table>{DLR_SETTINGS_SECTION}</table>
 <div class="toggle-row"><span class="toggle-label">Timer</span><button type="button" class="btn btn-sm btn-dark" onclick="location.href='/?timer=set'">Configure</button></div>
-<script>(function(){var d=document.getElementById('CLOCK_ROW_DATE'),a=document.getElementById('clock_row_align');if(d&&a)d.addEventListener('change',function(){a.disabled=d.checked;});})()</script>
 {RT_INDICATOR_CHK}
 {XS_LINE_ID_CHK}
 {MULTI_STATION_LINE_ID_CHK}
@@ -612,8 +611,7 @@ def html():
     _ca = s.get("clock_row_align", "left")
     clock_row_html = (
         _chk("SHOW_CLOCK_ROW", s.get("show_clock_row", 0), "/?show_clock_row=switch", "Show clock")
-        + _chk("CLOCK_ROW_DATE", s.get("clock_row_date", 0), "/?clock_row_date=switch", "Show date")
-        + _selrow("Clock align", "clock_row_align", _opt("left", _ca, "Left") + _opt("center", _ca, "Center") + _opt("right", _ca, "Right"), int(s.get("clock_row_date", 0)))
+        + _selrow("Clock align", "clock_row_align", _opt("left", _ca, "Left") + _opt("center", _ca, "Center") + _opt("right", _ca, "Right"))
         + _selrow("Clock color", "clock_row_color", _opt("white", _cc, "White") + _opt("gray", _cc, "Gray") + _opt("orange", _cc, "Orange"))
     )
     # dest_scroll
@@ -621,8 +619,12 @@ def html():
 
     # rt_indicator
     rt_indicator_html = _chk("RT_INDICATOR", s["rt_indicator"], "/?rt_indicator=switch", T["rt_indicator"])
-    listcolor_html = _chk("LISTCOLOR", s["listcolor"], "/?listcolor=switch", T["list_colors_line"])
-    listcolor_time_html = _chk("LISTCOLOR_TIME", s.get("listcolor_time", 0), "/?listcolor_time=switch", T["list_colors_time"])
+    def _color_opts(cur):
+        return _opt("white", cur, "White") + _opt("gray", cur, "Gray") + _opt("orange", cur, "Orange")
+    _lc = s.get("line_color") or ("gray" if int(s["listcolor"]) else "orange")
+    _tc = s.get("mins_color") or ("gray" if int(s.get("listcolor_time", 0)) else "orange")
+    listcolor_html = _selrow("Line color", "line_color", _color_opts(_lc))
+    listcolor_time_html = _selrow("Minutes color", "mins_color", _color_opts(_tc))
 
     # navbar led toggle: on_off_counter == 0 means display currently off
     led_off_cls = "" if int(varinit.on_off_counter) else " led-off"

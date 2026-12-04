@@ -555,6 +555,16 @@ def huvudsidan(request):
         varinit.settings["clocktime"] = 1 - varinit.settings["clocktime"]
         functions.switch(_screen = False)
         return (200, {}, "")
+    elif "mins_color" in request.params or "line_color" in request.params:
+        # White / Gray / Orange. The old on/off values follow along (on = not orange),
+        # because other parts of the app still read them.
+        k = "mins_color" if "mins_color" in request.params else "line_color"
+        v = request.params[k]
+        if v not in ("white", "gray", "orange"): v = "gray"
+        varinit.settings[k] = v
+        varinit.settings["listcolor_time" if k == "mins_color" else "listcolor"] = 0 if v == "orange" else 1
+        functions.switch(_screen=False)
+        return (200, {}, "")
     elif "listcolor_time" in request.params:
         varinit.settings["listcolor_time"] = 1 - int(varinit.settings.get("listcolor_time", 0))
         functions.switch(_screen=False)
