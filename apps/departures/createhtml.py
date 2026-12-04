@@ -18,11 +18,10 @@ def mkhtml(checknet=0, version_message=False, reset_message=0):
         varinit.version_msg = version_message
 
     if checknet and not varinit.saving_state:
-        functions.sysprint(dicts.language[varinit.settings["language"]]["display"]["select_network"], 10, cls=topbottom, shading=True)
-        functions.sysprint(dicts.language[varinit.settings["language"]]["display"]["save"], 11, shading=False)
+        functions.screen_message(functions.prompt_text(dicts.language[varinit.settings["language"]]["display"]["select_network"]), color1=True)
 
     if reset_message:
-        functions.sysprint(dicts.language[varinit.settings["language"]]["display"]["reboot"], 10, cls=topbottom)
+        functions.screen_message(dicts.language[varinit.settings["language"]]["display"]["reboot"], color1="brightwhite")
         varinit.shared["loop_counter"] = -7
 
     varinit.netlist = functions.scan() if checknet > 0 else []
@@ -316,6 +315,7 @@ def huvudsidan(request):
         stn["operator"] = request.params["operator"].lower()
         if "country" in request.params:
             varinit.deviations_list = []
+            functions.ticker_reset()
             stn["country"] = request.params["country"].lower()
         return (200, {}, "")
     elif "change_screen" in request.params:
@@ -349,8 +349,7 @@ def huvudsidan(request):
             varinit.settings["stations"][num]["mystation"] = str(varinit.datadict[station_decoded]).split(",")[0].split("(")[0]
         except: pass
         print("New: ------ ", request.params["newstation"])
-        functions.cls(topbottom), functions.cls(top), functions.cls(bottom)
-        functions.sysprint(functions.LOGO_CHAR + varinit.settings["stations"][num]["mystation"],0, _refresh=True, ontop=True)
+        functions.screen_message(varinit.settings["stations"][num]["mystation"], color1=True)
         try: varinit.settings["stations"][num]["siteid"] = request.params["newstation"]
         except: pass
         functions.reset_scroll(_delay=1)
@@ -390,8 +389,7 @@ def huvudsidan(request):
         #functions.sysprint(str(varinit.settings["ssid"]),11, _refresh=True, _delay=1)
         return (200, {}, "")
     elif "connect_wifi" in request.params:
-        functions.sysprint(str(dicts.language[varinit.settings["language"]]["display"]["connecting"]),10,cls=topbottom)
-        functions.sysprint(str(varinit.settings["ssid"]),11, _refresh=True, _delay=1)
+        functions.screen_message(dicts.language[varinit.settings["language"]]["display"]["connecting"], varinit.settings["ssid"], _delay=1)
         functions.wifiattempt()
         if functions.wifi.radio.connected == True: functions.savesettings()
         x = json.dumps(functions.wifi.radio.connected)
@@ -402,6 +400,7 @@ def huvudsidan(request):
         return (200, {}, x)
     elif "show_msgs" in request.params:
         varinit.settings["show_msgs"] = 1 - varinit.settings["show_msgs"]
+        functions.ticker_reset()
         functions.switch(_screen=False)
         return (200, {}, "")
     elif "sleep" in request.params:
@@ -556,6 +555,16 @@ def huvudsidan(request):
         varinit.settings["clocktime"] = 1 - varinit.settings["clocktime"]
         functions.switch(_screen = False)
         return (200, {}, "")
+    elif "mins_color" in request.params or "line_color" in request.params:
+        # White / Gray / Orange. The old on/off values follow along (on = not orange),
+        # because other parts of the app still read them.
+        k = "mins_color" if "mins_color" in request.params else "line_color"
+        v = request.params[k]
+        if v not in ("white", "gray", "orange"): v = "gray"
+        varinit.settings[k] = v
+        varinit.settings["listcolor_time" if k == "mins_color" else "listcolor"] = 0 if v == "orange" else 1
+        functions.switch(_screen=False)
+        return (200, {}, "")
     elif "listcolor_time" in request.params:
         varinit.settings["listcolor_time"] = 1 - int(varinit.settings.get("listcolor_time", 0))
         functions.switch(_screen=False)
@@ -584,9 +593,10 @@ def huvudsidan(request):
         varinit.settings["clock_row_date"] = 1 - int(varinit.settings.get("clock_row_date", 0))
         functions.switch(_screen=False)
         return (200, {}, "")
-    elif "clock_row_position" in request.params:
-        v = request.params["clock_row_position"]
-        varinit.settings["clock_row_position"] = v if v in ("top", "bottom") else "bottom"
+    elif "msgs_color" in request.params:
+        v = request.params["msgs_color"]
+        varinit.settings["msgs_color"] = v if v in ("white", "gray", "orange") else "orange"
+        functions.ticker_color()
         functions.switch(_screen=False)
         return (200, {}, "")
     elif "clock_row_align" in request.params:
@@ -596,7 +606,7 @@ def huvudsidan(request):
         return (200, {}, "")
     elif "clock_row_color" in request.params:
         v = request.params["clock_row_color"]
-        varinit.settings["clock_row_color"] = v if v in ("white", "yellow", "red", "green", "blue") else "white"
+        varinit.settings["clock_row_color"] = v if v in ("white", "gray", "orange") else "white"
         functions.switch(_screen=False)
         return (200, {}, "")
     elif "multi_station_line_id" in request.params:
@@ -607,7 +617,7 @@ def huvudsidan(request):
         # The page sends the switch's own state (1/0), so a page that shows an old state
         # cannot flip it the wrong way; "switch" still flips, for older pages.
         _v = request.params["dest_scroll"]
-        varinit.settings["dest_scroll"] = int(_v) if _v in ("0", "1") else 1 - int(varinit.settings.get("dest_scroll", 0))
+        varinit.settings["dest_scroll"] = int(_v) if _v in ("0", "1") else 1 - int(varinit.settings.get("dest_scroll", 1))
         functions.switch(_screen=False)
         return (200, {}, "")
     elif "invert" in request.params: 

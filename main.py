@@ -185,7 +185,7 @@ def initialize_app():
 
     try:
         clearscreen(lines=True)
-        pprint(f">> {load_settings.app_running}...")
+        pprint(f"> {load_settings.app_running}...", line=0, color="brightwhite")
         os.chdir(load_settings.app_running)
         time.sleep(0.5)
 
@@ -195,9 +195,13 @@ def initialize_app():
 
         import __init__
     except Exception as e:
+        # The display only says that it failed; the reason goes to the web page and the log.
         print(f"{e}")
-        pprint(f"{e}")
-        time.sleep(1)
+        pprint("Start failed", line=1, color="white")
+        _why = f"{load_settings.app_running} could not start: {type(e).__name__}: {e}"
+        load_settings.notify(_why, "error")
+        load_settings.log_error(_why)
+        time.sleep(2)
         settings["autostart"] = 0
     finally:
         # Apps that change the matrix's color bit depth (e.g. flights needs
@@ -273,11 +277,8 @@ def render_home_screen():
     if wifi.radio.connected:
         _wifi_address = f"IP: {wifi.radio.ipv4_address}" if wifi.radio.ipv4_address else "OFFLINE"
         pprint(_wifi_address, line=2)
-        if wlan.STATUS:
-            # Full message is in the Settings error box; screen is too narrow for it.
-            pprint("READ-ONLY", line=5, color="red")
-        else:
-            pprint("Select app:", line=3)
+        # A failed save (wlan.STATUS) is shown on the web page, not here.
+        pprint("Select app:", line=3)
         show_first_app()
     elif wifi.radio.ap_active:
         load_screen.window.fill(0)

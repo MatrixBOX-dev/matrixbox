@@ -121,6 +121,228 @@ def reset_scroll(_delay=0):
     if varinit.first_start: return
     varinit.shared["loop_counter"] = 0
 
+def _D():
+    return dicts.language[varinit.settings["language"]]["display"]
+
+def status_text(msg):
+    # One look for every status text on the display: no icon, no trailing symbols, three dots.
+    m = str(msg).strip()
+    if m.startswith("^"): m = m[1:].strip()
+    while m and m[-1] in ":. ": m = m[:-1]
+    return m + "..."
+
+def prompt_text(msg):
+    # Something for the person to do on the web page: "Select station >".
+    m = str(msg).strip()
+    while m and m[-1] in ":. ": m = m[:-1]
+    return m + " >"
+
+def _prompt(msg):
+    return [["1", prompt_text(msg), "", "", ""]]
+
+def _status(msg):
+    # A status text in place of the departures (third field empty: no "***" after it).
+    return [["1", status_text(msg), "", "", ""]]
+
+def _fault_texts():
+    return (status_text(_D().get("no_connection", "No connection")), status_text(_D().get("data_error", "Data error")), "-", "*")
+
+def gui_notify(text, kind="info"):
+    # Pop-up on the web page (system 0.996+); silently skipped on an older system.
+    try:
+        import load_settings
+        load_settings.notify(text, kind)
+    except Exception as e: print("notify:", e)
+
+def hide_scroll_layers():
+    # The scrolling destination names sit above everything else: hide them before a message.
+    try:
+        for _dtg in varinit.dest_tgs: _dtg.hidden = True
+        varinit.overlay_tg.hidden = True
+    except: pass
+    ticker_hide()
+
+def _blit_text(bmp, text, font, x, y, color=1):
+    # Plain text into a bitmap, without renderstring()'s side effects (night count, font
+    # switching). Returns the x after the last glyph. Multi-colour glyphs are skipped.
+    lower = font is fonts[2] if len(fonts) > 2 else False
+    fh = font["fontheight"]
+    bw, bh = bmp.width, bmp.height
+    for ch in text:
+        if lower: ch = ch.lower()
+        if ch not in font: ch = "_"
+        g = font[ch]
+        if not isinstance(g[1], int): continue
+        gw = g[0]
+        for wx in range(gw):
+            px = x + wx
+            if px < 0 or px >= bw: continue
+            shift = gw - wx
+            for h in range(fh):
+                py = y + h
+                if 0 <= py < bh and (g[h + 1] >> shift) & 1: bmp[px, py] = color
+        x += gw
+    return x
+
+def _text_width(text, font):
+    lower = font is fonts[2] if len(fonts) > 2 else False
+    total = 0
+    for ch in text:
+        if lower: ch = ch.lower()
+        if ch not in font: ch = "_"
+        g = font[ch]
+        if isinstance(g[1], int): total += g[0]
+    return total
+
+def show_station_name(seconds=3):
+    # "Periodically show station name" in the list view: the name alone on the screen,
+    # centred, in the text colour, for a few seconds. The list is drawn again right after.
+    name = str(varinit.settings["stations"]["1"]["mystation"]).strip()
+    if not name: return
+    xs = varinit.display.width <= 64
+    font = fonts[2] if (xs and len(fonts) > 2) else fonts[1]
+    width = varinit.display.width
+    while name and _text_width(name, font) > width: name = name[:-1]
+    hide_scroll_layers()
+    cls(topbottom)
+    x = (width - _text_width(name, font)) // 2
+    y = (varinit.display.height - font["fontheight"]) // 2 - varinit.tg3.y
+    _blit_text(topbottom, name, font, x, max(0, y), 1)
+    refresh()
+    time.sleep(seconds)
+    cls(topbottom)
+
+# ── Traffic disruption messages on the last row of the list (XS) ──────────────────────────
+# The last row is taken from the departures while there are messages. Each message runs once
+# from the right edge to the left, then the next one starts. code.py moves it (ticker_tick).
+TICKER_REFETCH = 600      # seconds between fetches of the message list
+TICKER_STEP = 0.03        # seconds per pixel
+_ticker = {"msgs": [], "idx": 0, "fetched": -100000, "w": 0, "x": 0, "loaded": False, "step_at": 0}
+
+def ticker_wanted():
+    try:
+        return (varinit.display.width <= 64 and not varinit.rotated
+                and int(varinit.settings.get("show_msgs", 0))
+                and varinit.settings["stations"]["1"]["operator"] in ("sl", "vt")
+                and varinit.shared["nightcount"] < 2
+                and getattr(varinit, "ticker_tg", None) is not None)
+    except Exception as e:
+        print("ticker:", e)
+        return False
+
+def ticker_hide():
+    try: varinit.ticker_tg.hidden = True
+    except: pass
+
+def ticker_reset():
+    # Station, operator or the setting changed: forget the messages and fetch again.
+    _ticker["msgs"] = []; _ticker["idx"] = 0; _ticker["fetched"] = -100000; _ticker["loaded"] = False
+    ticker_hide()
+
+def ticker_color():
+    try:
+        c = varinit.settings.get("msgs_color", "orange")
+        varinit.ticker_palette[1] = varinit.palette[8] if c == "white" else (varinit.palette[2] if c == "gray" else varinit.palette[1])
+    except: pass
+
+def _ticker_fetch():
+    now = time.monotonic()
+    if now < _ticker["fetched"] + TICKER_REFETCH: return
+    _ticker["fetched"] = now
+    try:
+        stn = varinit.settings["stations"]["1"]
+        data = json.loads(fetch_data(*data_server(), args="/get_deviations?country=" + stn["country"] + "&operator=" + stn["operator"] + "&station=" + str(stn["siteid"])))
+        msgs = [" ".join(str(m).split()) for m in data if str(m).strip()] if isinstance(data, list) else []
+        if msgs != _ticker["msgs"]:
+            _ticker["msgs"] = msgs; _ticker["idx"] = 0; _ticker["loaded"] = False
+    except Exception as e:
+        print("ticker fetch:", e)      # keep showing the messages we already have
+
+def _ticker_load():
+    msgs = _ticker["msgs"]
+    if not msgs: return False
+    text = msgs[_ticker["idx"] % len(msgs)]
+    _ticker["idx"] = (_ticker["idx"] + 1) % len(msgs)
+    bmp = varinit.ticker_bmp
+    font = fonts[2]
+    while text and _text_width(text, font) > bmp.width: text = text[:-1]
+    bmp.fill(0)
+    _ticker["w"] = _blit_text(bmp, text, font, 0, 0, 1)
+    _ticker["x"] = varinit.display.width
+    varinit.ticker_tg.x = _ticker["x"]
+    _ticker["loaded"] = True
+    return True
+
+def ticker_rows(trainlist):
+    """Called for each list that is about to be drawn. True when the last row belongs to the
+    messages (the list then gets one row less); also shows or hides the moving text."""
+    if not ticker_wanted() or not isinstance(trainlist, list) or not trainlist or not isinstance(trainlist[0], list):
+        ticker_hide()
+        return False
+    _ticker_fetch()
+    if not _ticker["msgs"]:
+        ticker_hide()
+        return False
+    if not _ticker["loaded"]: _ticker_load()
+    ticker_color()
+    rows = varinit.display.height // 6
+    varinit.ticker_tg.y = 1 + (rows - 1) * 6
+    varinit.ticker_tg.hidden = False
+    return True
+
+def ticker_tick():
+    # One pixel to the left per step; after the last pixel has left the screen the next message starts.
+    try:
+        tg = varinit.ticker_tg
+        if tg.hidden or not _ticker["loaded"]: return
+        now = time.monotonic()
+        if now < _ticker["step_at"]: return
+        _ticker["step_at"] = now + TICKER_STEP
+        _ticker["x"] -= 1
+        if _ticker["x"] < -_ticker["w"]: _ticker_load()
+        else: tg.x = _ticker["x"]
+        refresh()
+    except Exception as e: print("ticker tick:", e)
+
+def screen_message(line1, line2=None, color1="white", color2=True, _delay=0):
+    """A message on an otherwise empty screen: line1 (grey unless color1=True for the
+    text colour), optionally line2 below it. The app's next redraw replaces it."""
+    hide_scroll_layers()
+    cls(top); cls(bottom)
+    sysprint(str(line1), 100, color=color1, cls=topbottom, _refresh=line2 is None)
+    if line2 is not None: sysprint(str(line2), 101, color=color2, _refresh=True)
+    if _delay: time.sleep(_delay)
+
+def wifi_error_text(e):
+    s = str(e).lower()
+    if "no network with" in s: return "Network not found"
+    if "authentication" in s: return "Wrong password"
+    return "Connect failed"
+
+def show_status(text):
+    # A status text or a message from the data server: wrapped over the rows of the screen
+    # when it is longer than one row.
+    mini = varinit.settings["long"] == -1 or varinit.rotated or varinit.display.width <= 64
+    font = fonts[2] if (mini and len(fonts) > 2) else fonts[1]
+    def _w(s):
+        if mini: s = s.lower()
+        return sum(font[c][0] if c in font else font["_"][0] for c in s)
+    width = varinit.display.width
+    rows = max(1, varinit.display.height // (6 if mini else 8))
+    lines, cur = [], ""
+    for word in str(text).split():
+        trial = (cur + " " + word) if cur else word
+        if cur and _w(trial) > width:
+            lines.append(cur); cur = word
+        else: cur = trial
+    if cur: lines.append(cur)
+    # "No departures" drives the night count in renderstring(), which looks for the whole
+    # phrase in one row: never split it.
+    if _D()["no_more_departures"] in str(text): lines = [str(text)]
+    lines = lines[:rows] or [""]
+    for i, l in enumerate(lines):
+        sysprint(l, 100 + i, _refresh=(i == len(lines) - 1))
+
 def sysprint(_string, line, color=True, cls=False, shading=False, _refresh=True, ontop=False, _delay=0):
     _invertcolor = 2 if shading else 0
     renderstring(_string + " ", line, smallfont=True, sys_msg=color, shading=shading, shade=False, invertcolor=_invertcolor, _cls=cls, ontop=ontop)
@@ -169,9 +391,9 @@ def set_skin(skin_id):
     import skinloader
     try:
         if not skinloader.is_downloaded(skin_id):
-            sysprint("Downloading skin...", 0, color="red", shading=True, _refresh=True, ontop=True)
+            screen_message("Downloading skin...")
         elif skin_id not in varinit.skin_update_checked and skinloader.check_for_update(skin_id):
-            sysprint("Updating skin...", 0, color="red", shading=True, _refresh=True, ontop=True)
+            screen_message("Updating skin...")
             skinloader.update(skin_id)
         varinit.skin_update_checked.add(skin_id)
         ns = skinloader.load(skin_id)
@@ -190,14 +412,14 @@ def load_text():
     #http = "" if int(varinit.settings["long"]) == -1 else "http://"
     http = "" if varinit.matrix.width == 64 else"http://"
     if not varinit.settings["no_more_departures"]: varinit.settings["no_more_departures"] = dicts.language[settings["language"]]["display"]["no_more_departures"]
-    _logo = (BLANK * 2) + LOGO_CHAR + " "
+    _logo = ""   # the old logo tile is no longer drawn in front of the app or station name
     return [_logo+dicts.language[settings["language"]]["display"]["sign"],#+" v" + settings["version"] + "     ",
             "WIFI: " + settings["ssid"] + "      ",
             dicts.language[settings["language"]]["display"]["your_settings"],
             http,
             _logo,
             "",
-            varinit.settings["no_more_departures"] + " "*200,
+            status_text(varinit.settings["no_more_departures"]) + " "*200,
             dicts.language[settings["language"]]["display"]["check_connection"] + ": http://",
             "Besök t-skylt.se för driftstatus",
             dicts.language[settings["language"]]["display"]["_north_south"],
@@ -211,6 +433,7 @@ def colors():
     elif varinit.settings["color"] == 1: _color = (factor*40,factor*20,0)
     elif varinit.settings["color"] == 2: _color = (factor*20,factor*20,factor*20)
     varinit.palette[1] = _color
+    ticker_color()
     try: varinit.dest_palette[1] = _color
     except: pass
     try:
@@ -281,12 +504,12 @@ def wifiattempt(errmsg=True, _timeout=None, skipversion=False):
         wifi.radio.enabled = True
         wifi.radio.connect(ssid=varinit.settings["ssid"], password=varinit.settings["password"].replace("%23","#"), timeout=_timeout)
         print("Connected to ", varinit.settings["ssid"])
-        if not varinit.first_start: sysprint(varinit.settings["ssid"], 100, cls=topbottom)
+        if not varinit.first_start: screen_message(_D()["connecting"], varinit.settings["ssid"])
     except Exception as e: 
         print("WIFI fail for " + varinit.settings["ssid"] + ": ", e)
         varinit.network_delay = 20 if "authentication" in str(e).lower() else 5
         if errmsg:
-            if not varinit.first_start: sysprint(str(e), 100, _refresh=True, cls=topbottom, _delay=1)
+            if not varinit.first_start: screen_message(wifi_error_text(e), _delay=1)
 
 def check_version():
     try: 
@@ -342,6 +565,7 @@ def disp_init():
     varinit.tg2.x = varinit.if_long; varinit.tg2.y = 16
     varinit.tg3.y = 32
     varinit.palette[2] = (32,32,32)    # vit
+    varinit.palette[8] = (100,100,100) # bright white (same as the system's)
     varinit.palette[3] = 0x000765      # morkbla
     varinit.palette[4] = (100,0,0)     # rod
     varinit.palette[5] = (20,20,20)    # grå
@@ -378,6 +602,23 @@ def disp_init():
     _overlay_group.append(varinit.overlay_tg)
     varinit.group.append(_overlay_group)
     varinit.dest_scroll_state = {}  # row_x -> {"overflow": int, "pos": int, "pause_end": float, "start_x": int}
+    # Traffic disruption messages (XS): one row high, above the list, black behind the text.
+    varinit.ticker_tg = None
+    if varinit.display.width <= 64:
+        try:
+            varinit.ticker_palette = displayio.Palette(2)
+            varinit.ticker_palette[0] = 0x000000
+            varinit.ticker_palette[1] = varinit.palette[1]
+            varinit.ticker_bmp = displayio.Bitmap(1600, 6, 2)
+            varinit.ticker_tg = displayio.TileGrid(varinit.ticker_bmp, pixel_shader=varinit.ticker_palette, x=varinit.display.width, y=0)
+            varinit.ticker_tg.hidden = True
+            _ticker_group = displayio.Group()
+            _ticker_group.append(varinit.ticker_tg)
+            varinit.group.append(_ticker_group)
+            _ticker["loaded"] = False
+        except Exception as e:
+            print("ticker init:", e)
+            varinit.ticker_tg = None
     #if varinit.if_long > 128: varinit.palette[2] = (50,30,0)      # svart
 
 
@@ -586,13 +827,13 @@ def _server_msg_row(data):
     # (e.g. "Use VBB/BVG" when a live source is down) can stay for a long time,
     # so list mode goes back to its normal refresh interval for it.
     varinit.server_msg = not str(data["msg"]).startswith("Loading")
-    return [["1", data["msg"], "***","",""]]
+    return [["1", data["msg"], "","",""]]
 
 def traffic_parser(data, traffic_type, num="1"):
     ## Vänder "DIRECTION" på BUSES och TRAINS ##############
     stn = varinit.settings["stations"][num]
     direction = int(stn["direction"])
-    night_buses_only = int(stn["buses_option"])
+    night_buses_only = 0    # the "night buses only" option was removed from the settings page
     if traffic_type in ("TRAIN", "BUS", "TRAM") and direction:
         direction = 3 - direction
     ########################################################
@@ -654,17 +895,17 @@ def traffic_parser(data, traffic_type, num="1"):
                             dataout.append(dep)
     return dataout
 
-def get_departure(num = "1", dataout = [["1", "^ Data error","","",""]]):
+def get_departure(num = "1", dataout = [["1", "Data error...","","",""]]):
     varinit.server_msg = False
-    if varinit.settings["stations"][num]["siteid"] == "00" or not varinit.settings["stations"][num]["operator"]: return [["1", dicts.language[varinit.settings["language"]]["settings"]["select_operator"], "***","",""]]
-    if varinit.settings["stations"][num]["siteid"] == "0": return [["1", dicts.language[varinit.settings["language"]]["settings"]["search"], "***","",""]]
-    if varinit.settings["stations"][num]["siteid"] == "000": return [["1", dicts.language[varinit.settings["language"]]["display"]["select_station"], "***","",""]]
+    if varinit.settings["stations"][num]["siteid"] == "00" or not varinit.settings["stations"][num]["operator"]: return _prompt(dicts.language[varinit.settings["language"]]["settings"]["select_operator"])
+    if varinit.settings["stations"][num]["siteid"] == "0": return _prompt(_D().get("search_station", "Search station"))
+    if varinit.settings["stations"][num]["siteid"] == "000": return _prompt(_D()["select_station"])
     if time.monotonic() > varinit.show_station_timer + varinit.show_station_interval and not varinit.shared["nightcount"]:
         if "demo" in os.listdir() or int(settings["show_my_station"]):
             _out = varinit.text[4]+ settings["stations"][num]["mystation"]
             if "demo" in os.listdir(): _out = "%-Skylt.se"
             if not varinit.settings["listmode"]: renderstring(_out, 1,0,1, _cls=top)
-            else: renderstring(_out, 100, 0, 1)
+            elif "demo" not in os.listdir(): show_station_name()
         varinit.show_station_timer = time.monotonic()
     if varinit.use_cached_data and num in varinit.cached_departure_data:
         data = varinit.cached_departure_data[num]
@@ -685,7 +926,7 @@ def get_departure(num = "1", dataout = [["1", "^ Data error","","",""]]):
                 varinit.active_message = True
                 if str(wifi.radio.ipv4_address) == "0.0.0.0":   ########
                     pass#wifi.radio.enabled = False                  ######## TESTAR
-                return [["1", "-","","",""]]
+                return _status(_D().get("no_connection", "No connection"))
       except Exception as e: 
         cls(topbottom)
         print(e)
@@ -698,16 +939,19 @@ def get_departure(num = "1", dataout = [["1", "^ Data error","","",""]]):
         if errno == "TypeError": err_msg = "**"
         if errno == "ValueError": err_msg = "***"#dicts.language[varinit.settings["language"]]["display"]["decoding_error"]
         print("Avkodningsfel: ", errno)
-        return [["1", err_msg,"","",""]]
+        return _status(_D().get("data_error", "Data error"))
       except: 
         cls(topbottom)
         varinit.active_message = True
         print("Avkodningsfel.")
-        return [["1", "^ Unknown error: 1","","",""]]
+        return _status(_D().get("data_error", "Data error"))
       varinit.cached_departure_data[num] = data
     try:
         dataout = []
         print("■", varinit.settings["stations"][num]["mystation"], varinit.settings["stations"][num]["siteid"])
+        # Every traffic type switched off gives an empty list: say what to do instead of "No departures".
+        if not [t for t in varinit.traffic_dict if int(varinit.settings["stations"][num][t])]:
+            return _prompt(_D().get("select_traffic", "Select traffic type"))
         for t_types in varinit.traffic_dict:
             if varinit.settings["stations"][num][t_types]: dataout.extend(traffic_parser(data, t_types, num))
         if not varinit.settings["clocktime"]: dataout = sort_by_minutes(dataout)[slice(varinit.settings["maxdest"])]
@@ -719,7 +963,7 @@ def get_departure(num = "1", dataout = [["1", "^ Data error","","",""]]):
         try:
             if not data["departures"] and "msg" in data: return _server_msg_row(data)
         except: pass
-        return [["1", dicts.language[varinit.settings["language"]]["settings"]["no_data"],"***","",""]]
+        return _status(dicts.language[varinit.settings["language"]]["settings"]["no_data"])
     return dataout
 
 def merge_departures(nums):
@@ -738,7 +982,7 @@ def merge_departures(nums):
         combined.extend(rows)
     if not combined:
         if fallback_msg: return fallback_msg
-        return [["1", dicts.language[varinit.settings["language"]]["display"]["no_more_departures"], "***", "", ""]]
+        return _status(_D()["no_more_departures"])
     if not varinit.settings["clocktime"]: combined = sort_by_minutes(combined)
     else: combined = sort_by_hours(combined)
     return combined[slice(varinit.settings["maxdest"])]
@@ -813,7 +1057,9 @@ def reformat_data(trainlist):
         cls(top)
         cls(bottom)
         return varinit.text[6]
-    if trainlist[0][0] == "1": return trainlist[0][1] + "  " + trainlist[0][2] + "  " + trainlist[0][3]  
+    if trainlist[0][0] == "1":
+        if not trainlist[0][2]: return trainlist[0][1]      # status text: nothing after it
+        return trainlist[0][1] + "  " + trainlist[0][2] + "  " + trainlist[0][3]
     elif int(varinit.settings["listmode"]): return trainlist
     else: return long_buffer + "         ".join(["  ".join([a[1][:varinit.settings["line_length"]] + (spacing * 2), a[2] + (6 * spacing), a[3] + (varinit.settings["mins"] if not varinit.settings["clocktime"] else "") + (spacing * 10)]) for a in top_screen_filter(trainlist[0])])
 
@@ -830,7 +1076,7 @@ def renderstring(_string, screen_partition = 0, min = 0, slow = 0, invertcolor =
     cls(_cls) if _cls else None
     #print("LEN: ", len(_string), _string, type(_string))
     if dicts.language[varinit.settings["language"]]["display"]["no_more_departures"] in _string: varinit.shared["nightcount"] += 1 
-    elif str(_string) == "-" or str(_string) == "*": pass # testing
+    elif str(_string).strip() in _fault_texts(): pass   # a fetch fault says nothing about departures: leave the night count alone
     else:
         if varinit.shared["nightcount"] > 1: varinit.on_off_counter = 1
         varinit.shared["nightcount"] = 0
@@ -863,6 +1109,7 @@ def renderstring(_string, screen_partition = 0, min = 0, slow = 0, invertcolor =
     elif sys_msg == "blue": _color = (0,3)
     elif sys_msg == "green": _color = (0,7)
     elif sys_msg == "white": _color = (0,2)
+    elif sys_msg == "brightwhite": _color = (0,8)
     elif sys_msg == "yellow": _color = (0,1)
     
     font = fonts[varinit.currentfont]
@@ -935,7 +1182,7 @@ def scroll_mode():
         varinit.font = varinit.fonts[0]
         _logo = varinit.text[0]# if "boot.py" in os.listdir() else "% DEBUG"
         
-        renderstring(_logo, 1, 0, 1, large=True, block=True, logo=True)
+        # (the app name is no longer drawn here: the start-up screen follows right away)
         wifiattempt()
         #check_version()
         varinit.first_start = False
@@ -1007,34 +1254,35 @@ def scroll_mode():
 CLOCK_ROW_MARK = "__clock__"
 MSG_ROW_MARK = "__msg__"
 
-def clock_string():
+def clock_parts():
+    # (left text, right text) of the clock row.
     t = time.localtime(varinit.currenttime)
     def _z(n):
         s = str(n)
         return "0" + s if len(s) == 1 else s
-    hhmm = _z(t[3]) + ":" + _z(t[4])
-    if int(varinit.settings.get("clock_row_date", 0)):
-        datepart = _z(t[2]) + "." + _z(t[1]) + "." + _z(t[0] % 100)
-        return datepart + " * " + hhmm
-    return hhmm
+    # The time only: the "show date" option was removed, a saved value is ignored.
+    return _z(t[3]) + ":" + _z(t[4]), ""
 
 def apply_clock_row(trainlist, is_clock_station=True):
     # Reserves the same row position (top or bottom) in every station's list,
     # so the clock can use the full display width in half mode without a
     # neighboring station ever having a real departure sharing that row.
-    if not int(varinit.settings.get("show_clock_row", 0)): return trainlist
-    # wrap a message string into a row so it still leaves room for the clock row below
+    # The clock is always the top row. The last row goes to the traffic messages when there
+    # are any (ticker_rows), so the departures get what is left in between.
+    _tick = ticker_rows(trainlist)
+    _clock = int(varinit.settings.get("show_clock_row", 0))
+    if not _clock and not _tick: return trainlist
+    # wrap a message string into a row so it still leaves room for the clock row
     if isinstance(trainlist, str):
         trainlist = [["", "", trainlist[:40], "", MSG_ROW_MARK]]
     if not isinstance(trainlist, list) or not trainlist: return trainlist
     if not isinstance(trainlist[0], list): return trainlist
     n = max(1, int(varinit.settings.get("maxdest", 1)))
+    if _tick: n = max(1, min(n, varinit.display.height // 6 - 1))
+    if not _clock: return trainlist[:n]
     kept = trainlist[:max(0, n - 1)]
-    reserved_row = ["0", "", clock_string() if is_clock_station else "", "", CLOCK_ROW_MARK]
-    if varinit.settings.get("clock_row_position", "bottom") == "top":
-        kept.insert(0, reserved_row)
-    else:
-        kept.append(reserved_row)
+    _left, _right = clock_parts() if is_clock_station else ("", "")
+    kept.insert(0, ["0", "", _left, _right, CLOCK_ROW_MARK])
     return kept
 
 def _mask_overlay(x0, x1, y0, y1):
@@ -1078,7 +1326,7 @@ def list_mode(mini=False, half=False):
     extrarow = 1 if mini else 0
     varinit.tg1.y, varinit.tg2.y, varinit.tg3.y = extrarow + 0-32, extrarow + 16-32, extrarow + 0
 
-    _dest_scroll = int(varinit.settings.get("dest_scroll", 0))
+    _dest_scroll = int(varinit.settings.get("dest_scroll", 1))
     _now = time.monotonic()
     cls(topbottom)
     # Hide dest TileGrids and overlay; will be shown per-row if dest_scroll active
@@ -1088,6 +1336,7 @@ def list_mode(mini=False, half=False):
         for _dtg in varinit.dest_tgs: _dtg.hidden = True
         varinit.overlay_tg.hidden = True
         varinit.overlay_bmp.fill(0)
+        ticker_hide()        # shown again by ticker_rows() below, before the next refresh
         varinit.dest_scroll_state = {}
     except: pass
 
@@ -1158,7 +1407,7 @@ def list_mode(mini=False, half=False):
                 trainlist = [row[:] for row in trainlist if isinstance(row, list)]
             if int(record) > _r: continue
             if not half and "str" in str(type(trainlist)): 
-                sysprint("".join(trainlist[:30]), 100)
+                show_status(trainlist.strip())
                 if dicts.language[settings["language"]]["display"]["no_more_departures"] in trainlist: return time.monotonic()
                 if varinit.server_msg: return time.monotonic()   # a lasting server message: normal interval, not every 2 s
                 return time.monotonic() - varinit.updatedelay + 2
@@ -1304,9 +1553,14 @@ def list_mode(mini=False, half=False):
 
                 mins_start_x = multiple_offset + offs
         
-                min_color = "white" if varinit.settings.get("listcolor_time", 0) or varinit.rotated else "yellow"
-                lin_color = "yellow" if not varinit.settings["listcolor"] else "white"
-                clock_color = varinit.settings.get("clock_row_color", "white")
+                # Line id and minutes: white, grey or orange (the text colour). Boards that only
+                # have the old on/off switches get grey for "on" and orange for "off".
+                _cmap = {"white": "brightwhite", "gray": "white", "orange": "yellow"}
+                min_color = _cmap.get(varinit.settings.get("mins_color"), "white" if varinit.settings.get("listcolor_time", 0) else "yellow")
+                if varinit.rotated: min_color = "white"
+                lin_color = _cmap.get(varinit.settings.get("line_color"), "white" if varinit.settings["listcolor"] else "yellow")
+                # White, grey or orange (the text colour). Older saved values: yellow = orange.
+                clock_color = {"gray": "white", "orange": "yellow", "yellow": "yellow"}.get(varinit.settings.get("clock_row_color", "white"), "brightwhite")
                 if varinit.rotated or varinit.display.width <= 64:
                     added_space_w = 0
                     line = ""
@@ -1349,7 +1603,12 @@ def list_mode(mini=False, half=False):
                         _row_step = 6 if mini else 8
                         _xs = varinit.display.width <= 64
                         _tg_x = (multiple_offset + added_space_w) if _xs else _line_col_w
-                        _clip_r = _tg_x + _max_px - (1 if _xs else 0)   # XS: one dark column before the minutes
+                        # The name is visible up to three dark columns before the first lit pixel
+                        # of this row's minutes (the minutes text can start with spaces, and every
+                        # glyph starts with one empty column).
+                        _m = all[3]
+                        _mins_lit = mins_start_x + strlen(_m[:len(_m) - len(_m.lstrip(" " + BLANK))]) + 1
+                        _clip_r = max(_tg_x + 1, _mins_lit - 3)
                         varinit.dest_bmps[x].fill(0)
                         _dest_px = renderstring(dest, 100+x, 0, 0, inv, mini=mini,
                                      target_bmp=varinit.dest_bmps[x], target_offs=0)
@@ -1368,7 +1627,10 @@ def list_mode(mini=False, half=False):
                             renderstring(line, 100+x, 0, 0, inv, mini=mini,
                                          sys_msg=lin_color, target_bmp=varinit.overlay_bmp, start_x=multiple_offset)
                         _mask_overlay(_clip_r, varinit.display.width if _xs else varinit.if_long, x * _row_step, (x + 1) * _row_step)
-                        _mask_overlay(multiple_offset, _tg_x, x * _row_step, (x + 1) * _row_step)
+                        # One column past the start: every glyph begins with an empty column, so a
+                        # name at rest starts there. Without it a moving name shows one pixel further
+                        # left than the rows that stand still.
+                        _mask_overlay(multiple_offset, _tg_x + 1, x * _row_step, (x + 1) * _row_step)
                         varinit.overlay_tg.y = extrarow
                         varinit.overlay_tg.hidden = False
                     else:
@@ -1391,31 +1653,29 @@ def list_splash(_settings=False):
     if varinit.settings["direction"] == 2: direction = varinit.text[11]
     varinit.text[5] = extra_space + direction
     if varinit.shared["startup"] == 1 or _settings:
-        sysprint(extra_space + varinit.text[2], lastrow, _refresh=False)
-        sysprint(varinit.text[3]+str(wifi.radio.ipv4_address), lastrow+1, _refresh=False)
+        sysprint(extra_space + _D()["settings"].strip(), lastrow, color="white", _refresh=False)
+        sysprint(extra_space + "IP: " + str(wifi.radio.ipv4_address), lastrow+1, color="white", _refresh=False)
     else:
         if int(varinit.settings["stations"]["1"]["offset"]):
-            sysprint(str(dicts.language[settings["language"]]["display"]["hiding"]) + str(varinit.settings["stations"]["1"]["offset"]) + varinit.settings["mins"], 102, _refresh=False)
-    sysprint(LOGO_CHAR+str(varinit.settings["stations"]["1"]["mystation"]), 100, _refresh=False)
-    sysprint(varinit.text[5], 101, _refresh=True)
+            sysprint(str(dicts.language[settings["language"]]["display"]["hiding"]) + str(varinit.settings["stations"]["1"]["offset"]) + varinit.settings["mins"], 102, color="white", _refresh=False)
+    sysprint(str(varinit.settings["stations"]["1"]["mystation"]), 100, _refresh=False)
+    sysprint(varinit.text[5], 101, color="white", _refresh=True)
 
 def update_screen():
     
     lastrow = 103 if int(varinit.settings["long"]) == -1 else 102
         
     if wifi.radio.connected == True: return
-    renderstring("1. " + dicts.language[varinit.settings["language"]]["display"]["connect_to"], 100, shading=True, smallfont=True, _cls=topbottom)
-    renderstring("1. ", 100, shading=True, smallfont=True, sys_msg="white")
-
+    # Same four lines as the system's own WiFi setup screen (lib/wlan.py): steps in grey,
+    # the network name in the text colour, the address as "IP: ...".
     macid = "matrixbox-" + "".join([hex(i) for i in wifi.radio.mac_address]).replace("0x","")[:3] # mac-id för hotspot
-    renderstring(str(macid), 101, shading=True, smallfont=True)
-    #renderstring("t-skylt" + id[-2:], 101, shading=True, smallfont=True)
-    
-    renderstring("2. " + dicts.language[varinit.settings["language"]]["display"]["go_to"], lastrow,shading=True, smallfont=True)
-    
-    renderstring("2. ", lastrow,shading=True, smallfont=True, sys_msg="white")
-    
-    renderstring("http://" + str(wifi.radio.ipv4_address_ap), lastrow+1,shading=True, smallfont=True, _refresh=True)
+    indent = BLANK * 7
+    hide_scroll_layers()
+    cls(top); cls(bottom)
+    sysprint(_D().get("wifi_step1", "1. Connect to WiFi"), 100, color="white", cls=topbottom, _refresh=False)
+    sysprint(indent + str(macid), 101, _refresh=False)
+    sysprint(_D().get("wifi_step2", "2. Browse to"), lastrow, color="white", _refresh=False)
+    sysprint(indent + "IP: " + str(wifi.radio.ipv4_address_ap), lastrow+1, _refresh=True)
 
 # ---- Low fetch state ------------------------------------------------------------
 # While nobody can see the data the main loop fetches nothing:
@@ -1486,16 +1746,21 @@ try:
     _ls.led_off = False
 except Exception as e: print("led_hook:", e)
 
-def savesettings(_settings=varinit.settings, saved=dicts.language[varinit.settings["language"]]["display"]["saving"]):
+def savesettings(_settings=varinit.settings, saved=None):
+    # "Saving..." alone on the screen, in grey, for 2 seconds, then back to the app. The
+    # display is dark for the write itself (see the disk-write note in the system). A failed save is reported on the web page, not on the display.
     _was_hidden = varinit.group.hidden
+    if not _was_hidden:
+        screen_message(saved or _D()["saving"], _delay=2)
     varinit.group.hidden = True; refresh()
     try:
         with open("settings.txt", "w") as f:
             f.write(json.dumps(_settings))
         print("Saved!")
-    except: saved = "Read only"
+    except Exception as e:
+        print("Save failed:", e)
+        gui_notify("Settings could not be saved: the drive is read-only (unlocked over USB?)", "error")
     varinit.group.hidden = _was_hidden; refresh()  # a switched-off screen stays off
-    sysprint(saved, 0, color="red", shading=True, _refresh=True, ontop=True)
     reset_scroll(_delay=0.5)
 
 try: 

@@ -1,6 +1,5 @@
 css = ""
-_nav_css = ""
-try: from css import _css as css, _nav_css
+try: from css import _app_css as css   # this app's own rules; the rest is the system stylesheet
 except: pass
 from dicts import language
 
@@ -41,9 +40,10 @@ def _opt(val, cur, label):
     return "<option value='" + str(val) + "'" + s + ">" + label + "</option>"
 
 
-def _chk(name, val, url, label):
+def _chk(name, val, url, label, nb=False):
+    # nb: no separator line under the row (it belongs with the row below it)
     c = " checked" if int(val) else ""
-    return ('<div class="toggle-row"><label for="' + name + '" class="toggle-label">' + label + '</label>'
+    return ('<div class="toggle-row' + (" nb" if nb else "") + '"><label for="' + name + '" class="toggle-label">' + label + '</label>'
             '<label class="switch"><input type="checkbox" id="' + name + '" data-u="' + url + '"' + c + '><span class="slider"></span></label></div>')
 
 
@@ -80,10 +80,12 @@ PAGE_TPL = """<!DOCTYPE html>
 <button type="button" class="brand-lockup" id="brand-lockup" aria-label="Edit email address" aria-controls="signup-card" aria-expanded="true">
 <span class="brand-name">Matrix<b>BOX</b> <span>Departures</span></span>
 </button>
-<a class="signup-link" href="http://subscription.matrixbox.app/" target="_blank" rel="noopener noreferrer">Sign up!</a>
 </header>
 <div class="card signup-card" id="signup-card">
-<input type="email" id="signup-email" class="form-control" value="{USER_EMAIL}" placeholder="your.name@example.com" autocomplete="email" aria-label="Email address">
+<div class="form-row" style="align-items:center">
+<div class="col"><input type="email" id="signup-email" class="form-control" value="{USER_EMAIL}" placeholder="your.name@example.com" autocomplete="email" aria-label="Email address"></div>
+<a class="btn" href="http://subscription.matrixbox.app/" target="_blank" rel="noopener noreferrer">Sign up</a>
+</div>
 </div>
 <form method="post" action="/">
 <div class="card">
@@ -124,19 +126,9 @@ PAGE_TPL = """<!DOCTYPE html>
 {TRAM_SECTION}
 {SHIP_SECTION}
 </div>
+<div class="sep"></div>
 {SL_SECTION}
-</div>
-<div class="card">
-{CLOCKTIME_CHK}
-{DEVIATIONS_SECTION}
-{DISRUPTIONS}
-
-{BUTTON_MODE_CHK}
-{SLEEP_CHK}
-{SHOW_STATION_CHK}
-</div>
-<div class="card">
-<div class="grp">
+<div class="grp" style="margin-top:14px">
 <div class="form-row">{SCROLL_SECTION}<div class="col">
 <label for="maxdest">{T_NO_DEPARTURES}</label>
 <select id="maxdest" name="maxdest" class="form-control" data-p="maxdest" data-e="change">{MAXDEST_OPTIONS}</select>
@@ -146,40 +138,43 @@ PAGE_TPL = """<!DOCTYPE html>
 <label for="offset">{T_HIDE_DEPARTURES}</label>
 <select id="offset" name="offset" class="form-control" data-p="offset" data-e="change">{OFFSET_OPTIONS}</select>
 </div><div class="col">{DIRECTION_SECTION}</div></div></div>
-</div>
-<div class="card"><details>
-<summary>{T_ADVANCED}</summary>
-<table>
-<tr><td><b>{T_TONE}</b></td><td><div style="display:flex;gap:10px">{TONE_SWATCHES}</div></td></tr>
-{FONT_SIZE_ROW}
+<div class="sep" style="margin-top:14px"></div>
+{CLOCKTIME_CHK}
+{DISRUPTIONS}
+
+{BUTTON_MODE_CHK}
+{SLEEP_CHK}
+{SHOW_STATION_CHK}
 {CLOCK_ROW_HTML}
-{DLR_SETTINGS_SECTION}
-<tr><td><b>Timer</b></td><td><button type="button" class="btn btn-sm btn-dark" onclick="location.href='/?timer=set'">Configure</button></td></tr>
-<tr><td><b>{T_ROTATION}</b></td><td><button type="button" class="btn btn-sm btn-dark" data-u="/?rotate=1">90&deg;</button></td></tr>
-<tr><td><b>{T_POWER}</b></td><td><input type="text" id="power" class="form-control" style="width:80px;display:inline" placeholder="{POWER_VAL}" data-p="power" data-e="blur"></td></tr>
-<tr><td><b>{T_LINE_LENGTH}</b></td><td><input type="text" id="line_length" class="form-control" style="width:80px;display:inline" placeholder="{LINE_LENGTH_VAL}" data-p="line_length" data-e="blur"><br><small>{T_LINE_LENGTH_HELP}</small></td></tr>
-<tr><td><b>{T_SHOW_LINES}</b></td><td><input type="text" id="show_lines" class="form-control" style="width:160px;display:inline" placeholder="{SHOW_LINES_VAL}" data-p="show_lines" data-e="blur"></td></tr>
-<tr><td><b>Strip from destination</b></td><td><input type="text" id="strip_dest" class="form-control" style="width:160px;display:inline" placeholder="{STRIP_DEST_VAL}" data-p="strip_dest" data-e="blur" data-enc="1"></td></tr>
-<tr><td><b>Destination abbreviations</b></td><td><input type="text" id="dest_abbrev" class="form-control" style="width:160px;display:inline" placeholder="{DEST_ABBREV_VAL}" data-p="dest_abbrev" data-e="blur" data-enc="1"></td></tr>
-<tr><td><b>{T_NO_MORE_DEP}</b></td><td><input type="text" id="no_more_departures" class="form-control" style="width:160px;display:inline" placeholder="{NO_MORE_DEP_VAL}" data-p="no_more_departures" data-e="blur" data-enc="1"></td></tr>
-<tr><td><b>{T_MINS}</b></td><td><input type="text" id="mins" class="form-control" style="width:160px;display:inline" placeholder="{MINS_VAL}" data-p="mins" data-e="blur" data-enc="1"></td></tr>
-{SKIN_DELETE_SECTION}
-</table>
+<table>{DLR_SETTINGS_SECTION}</table>
+<div class="toggle-row"><span class="toggle-label">Timer</span><button type="button" class="btn btn-sm btn-dark" onclick="location.href='/?timer=set'">Configure</button></div>
 {RT_INDICATOR_CHK}
 {XS_LINE_ID_CHK}
 {MULTI_STATION_LINE_ID_CHK}
 {LISTCOLOR_CHK}
 {LISTCOLOR_TIME_CHK}
 {DEST_SCROLL_CHK}
+</div>
+<div class="card"><details>
+<summary>{T_ADVANCED}</summary>
+<div class="toggle-row"><span class="toggle-label">{T_POWER}</span><input type="text" id="power" class="form-control" style="width:80px" placeholder="{POWER_VAL}" data-p="power" data-e="blur"></div>
+<div class="toggle-row"><span class="toggle-label">{T_TONE}</span><div style="display:flex;gap:10px">{TONE_SWATCHES}</div></div>
+{FONT_SIZE_ROW}
+<div class="toggle-row"><span class="toggle-label">{T_ROTATION}</span><button type="button" class="btn btn-sm btn-dark" data-u="/?rotate=1">90&deg;</button></div>
+<div class="toggle-row"><span class="toggle-label">{T_LINE_LENGTH}<br><small>{T_LINE_LENGTH_HELP}</small></span><input type="text" id="line_length" class="form-control" style="width:80px" placeholder="{LINE_LENGTH_VAL}" data-p="line_length" data-e="blur"></div>
+<div class="toggle-row"><span class="toggle-label">{T_SHOW_LINES}</span><input type="text" id="show_lines" class="form-control" style="width:160px" placeholder="{SHOW_LINES_VAL}" data-p="show_lines" data-e="blur"></div>
+<div class="toggle-row"><span class="toggle-label">Remove from destination names</span><input type="text" id="strip_dest" class="form-control" style="width:160px" placeholder="{STRIP_DEST_VAL}" data-p="strip_dest" data-e="blur" data-enc="1"></div>
+<div class="toggle-row"><span class="toggle-label">Destination abbreviations</span><input type="text" id="dest_abbrev" class="form-control" style="width:160px" placeholder="{DEST_ABBREV_VAL}" data-p="dest_abbrev" data-e="blur" data-enc="1"></div>
+<div class="toggle-row"><span class="toggle-label">{T_NO_MORE_DEP}</span><input type="text" id="no_more_departures" class="form-control" style="width:160px" placeholder="{NO_MORE_DEP_VAL}" data-p="no_more_departures" data-e="blur" data-enc="1"></div>
+<div class="toggle-row"><span class="toggle-label">{T_MINS}</span><input type="text" id="mins" class="form-control" style="width:160px" placeholder="{MINS_VAL}" data-p="mins" data-e="blur" data-enc="1"></div>
+<table>{SKIN_DELETE_SECTION}</table>
 {DNS_SECTION}
 </details></div>
 <div class="card"><details>
 <summary>{T_DEVELOPER}</summary>
-<table>
-<tr><td><b>Data server</b></td><td><input type="text" id="data_server" class="form-control" style="width:160px;display:inline" placeholder="{DATA_SERVER_VAL}" data-p="data_server" data-e="blur" data-enc="1"><br><small>host or host:port. Type "default" to restore data.t-skylt.se:90.</small></td></tr>
-</table>
+<div class="toggle-row"><span class="toggle-label">Data server<br><small>host or host:port. Type "default" to restore data.t-skylt.se:90.</small></span><input type="text" id="data_server" class="form-control" style="width:160px" placeholder="{DATA_SERVER_VAL}" data-p="data_server" data-e="blur" data-enc="1"></div>
 </details></div>
-<button type="button" class="btn btn-full" data-u="/?save=true">&#128190; {T_SAVE}</button>
+<button type="button" class="btn btn-full" data-u="/?save=true">{T_SAVE}</button>
 <div style="text-align:center;margin-top:14px"><small>Need help? Visit <a href="https://www.matrixbox.app" target="_blank" rel="noopener noreferrer">www.matrixbox.app</a> or email <a href="mailto:support@matrixbox.app">support@matrixbox.app</a></small></div>
 <div id="opsdata" style="display:none">{OPS_JSON}</div>
 <div id="stndata" style="display:none">{STN_JSON}</div>
@@ -215,7 +210,7 @@ function setColor(v,el){fetch('/?color='+v);el.parentNode.querySelectorAll('.col
 document.querySelectorAll('[data-u],[data-p]').forEach(function(el){
 el.addEventListener(el.dataset.e||'click',function(ev){
 var u=el.dataset.u;
-if(el.id==='night_buses')u='/?buses_option='+(el.checked?'1':'0');
+if(el.id==='METRO'){var mf=document.getElementById('metrofilter');if(mf)mf.style.display=el.checked?'':'none';}
 if(el.id==='DEST_SCROLL')u='/?dest_scroll='+(el.checked?'1':'0');
 if(!u){var v=ev.target.value.replace(/#/g,'%23');if(el.dataset.enc)v=encodeURIComponent(v);u='/?'+el.dataset.p+'='+v;}
 fetch(u,{method:'GET'});
@@ -250,7 +245,7 @@ _PARTS.append((PAGE_TPL[_tpl_last:], ""))
 
 def html():
     import varinit, functions
-    from web_interface import navbar, NAV_CSS
+    from web_interface import navbar, css as system_css
     num = varinit.screen_selector
     s = varinit.settings
     stn = s["stations"][num]
@@ -370,9 +365,13 @@ def html():
     gc = " checked" if int(stn["green"]) else ""
     bc = " checked" if int(stn["blue"]) else ""
     sl_disp = "" if op_code == "SL" else "display:none;"
-    night_bus_html = _chk("night_buses", stn["buses_option"], "/?buses_option=1", T["only_nightbuses"])
-    devs_html = _chk("show_msgs", s["show_msgs"], "/?show_msgs=1", T["t_info"])
+    _mc = s.get("msgs_color", "orange")
+    devs_html = (_chk("show_msgs", s["show_msgs"], "/?show_msgs=1", T["t_info"], nb=True)
+                 + '<div class="toggle-row"><label for="msgs_color" class="toggle-label">Message color</label>'
+                 '<select id="msgs_color" class="form-control" style="width:130px" data-p="msgs_color" data-e="change">'
+                 + _opt("white", _mc, "White") + _opt("gray", _mc, "Gray") + _opt("orange", _mc, "Orange") + '</select></div>')
     sl_section = ''.join(['<div id="slsection" style="', sl_disp, ';margin-top:10px">',
+        '<div id="metrofilter" style="', ("" if int(stn["METRO"]) else "display:none"), '">',
         '<label class="control-label" style="margin-bottom:6px">Metro line filter</label>',
         '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:6px">',
         '<input type="checkbox" class="btn-check" id="r" name="red" data-u="/?line=red"', rc, '>',
@@ -381,7 +380,7 @@ def html():
         '<label class="line-chip" for="g"><span class="dot" style="background:#16a34a"></span>Green</label>',
         '<input type="checkbox" class="btn-check" id="b" name="blue" data-u="/?line=blue"', bc, '>',
         '<label class="line-chip" for="b"><span class="dot" style="background:#2563eb"></span>Blue</label>',
-        '</div>', night_bus_html, devs_html, '</div>',])
+        '</div></div>', devs_html, '<div class="sep"></div></div>',])
 
     
     disruptions = devs_html if op_code in ["VT"] else ""
@@ -482,7 +481,7 @@ def html():
     # existing real-per-line-colors mode) goes right.
     vbz_settings_html = (
         '<div id="vbz_settings_rows" style="' + ("" if _vbz_active else "display:none;") + '">'
-        + _toggle2("vbz_color", s.get("vbz_color", 1), "/?vbz_color=switch", "Classic", "Color", "Line colors:")
+        + _toggle2("vbz_color", s.get("vbz_color", 1), "/?vbz_color=switch", "Classic", "Color", "Line colors")
         + '</div>'
     )
 
@@ -568,9 +567,7 @@ def html():
     clock_html = _toggle2("clocktime", s["clocktime"], "/?clocktime=switch", T["countdown"], T["clock_time"], T["time_label"])
 
     # deviations (SL only)
-    devs_html = ""
-    if op_code == "SL":
-        devs_html = _chk("show_msgs", s["show_msgs"], "/?show_msgs=1", T["t_info"])
+    # (the option itself is built once, with the SL section above)
 
     # sleep
     sleep_html = _chk("sleep", s["sleep"], "/?sleep=1", T["turn_off"])
@@ -602,36 +599,32 @@ def html():
         '<button type="button" onclick="setFont(\'large\',this)" class="' + ("on" if _fs == "large" else "") + '">large</button>'
         '</span>'
     )
-    font_size_row = '<tr><td><b>' + T["font_mini"] + '</b></td><td>' + font_size_html + '</td></tr>' if if_long > 64 else ""
-    xs_line_id_chk = _chk("XS_LINE_ID", s.get("xs_line_id", 0), "/?xs_line_id=switch", "Show line ID") if if_long <= 64 else ""
-    multi_station_line_id_chk = _chk("MULTI_STATION_LINE_ID", s.get("multi_station_line_id", 0), "/?multi_station_line_id=switch", "Show line ID in multi-line list mode") if if_long > 64 else ""
+    font_size_row = '<div class="toggle-row"><span class="toggle-label">' + T["font_mini"] + '</span>' + font_size_html + '</div>' if if_long > 64 else ""
+    xs_line_id_chk = _chk("XS_LINE_ID", s.get("xs_line_id", 0), "/?xs_line_id=switch", "Show line ID", nb=True) if if_long <= 64 else ""
+    multi_station_line_id_chk = _chk("MULTI_STATION_LINE_ID", s.get("multi_station_line_id", 0), "/?multi_station_line_id=switch", "Show line ID in multi-line list mode", nb=True) if if_long > 64 else ""
+    _cc = s.get("clock_row_color", "white")
+    if _cc == "yellow": _cc = "orange"      # older saved value
+    def _selrow(label, sid, opts, disabled=False, nb=False):
+        return ('<div class="toggle-row' + (" nb" if nb else "") + '"><label for="' + sid + '" class="toggle-label">' + label + '</label>'
+                '<select id="' + sid + '" class="form-control" style="width:130px" data-p="' + sid + '" data-e="change"'
+                + (" disabled" if disabled else "") + '>' + opts + '</select></div>')
+    _ca = s.get("clock_row_align", "left")
     clock_row_html = (
-        '<tr><td><b>Clock row</b></td><td>' + _chk("SHOW_CLOCK_ROW", s.get("show_clock_row", 0), "/?show_clock_row=switch", "Show date/time instead of a departure") + '</td></tr>'
-        '<tr><td><b>Clock: show date</b></td><td>' + _chk("CLOCK_ROW_DATE", s.get("clock_row_date", 0), "/?clock_row_date=switch", "Include date") + '</td></tr>'
-        '<tr><td><b>Clock: position</b></td><td><select id="clock_row_position" class="form-control" style="width:130px;display:inline" data-p="clock_row_position" data-e="change">'
-        + _opt("bottom", s.get("clock_row_position", "bottom"), "Bottom row")
-        + _opt("top", s.get("clock_row_position", "bottom"), "Top row")
-        + '</select></td></tr>'
-        '<tr><td><b>Clock: align</b></td><td><select id="clock_row_align" class="form-control" style="width:130px;display:inline" data-p="clock_row_align" data-e="change">'
-        + _opt("left", s.get("clock_row_align", "left"), "Left")
-        + _opt("center", s.get("clock_row_align", "left"), "Center")
-        + _opt("right", s.get("clock_row_align", "left"), "Right")
-        + '</select></td></tr>'
-        '<tr><td><b>Clock: color</b></td><td><select id="clock_row_color" class="form-control" style="width:130px;display:inline" data-p="clock_row_color" data-e="change">'
-        + _opt("white", s.get("clock_row_color", "white"), "White")
-        + _opt("yellow", s.get("clock_row_color", "white"), "Yellow / amber")
-        + _opt("red", s.get("clock_row_color", "white"), "Red")
-        + _opt("green", s.get("clock_row_color", "white"), "Green")
-        + _opt("blue", s.get("clock_row_color", "white"), "Blue")
-        + '</select></td></tr>'
+        _chk("SHOW_CLOCK_ROW", s.get("show_clock_row", 0), "/?show_clock_row=switch", "Show clock", nb=True)
+        + _selrow("Clock align", "clock_row_align", _opt("left", _ca, "Left") + _opt("center", _ca, "Center") + _opt("right", _ca, "Right"), nb=True)
+        + _selrow("Clock color", "clock_row_color", _opt("white", _cc, "White") + _opt("gray", _cc, "Gray") + _opt("orange", _cc, "Orange"))
     )
     # dest_scroll
-    dest_scroll_html = _chk("DEST_SCROLL", s.get("dest_scroll", 0), "/?dest_scroll=switch", "Scroll long destination names")
+    dest_scroll_html = _chk("DEST_SCROLL", s.get("dest_scroll", 1), "/?dest_scroll=switch", "Scroll long destination names")
 
     # rt_indicator
     rt_indicator_html = _chk("RT_INDICATOR", s["rt_indicator"], "/?rt_indicator=switch", T["rt_indicator"])
-    listcolor_html = _chk("LISTCOLOR", s["listcolor"], "/?listcolor=switch", T["list_colors_line"])
-    listcolor_time_html = _chk("LISTCOLOR_TIME", s.get("listcolor_time", 0), "/?listcolor_time=switch", T["list_colors_time"])
+    def _color_opts(cur):
+        return _opt("white", cur, "White") + _opt("gray", cur, "Gray") + _opt("orange", cur, "Orange")
+    _lc = s.get("line_color") or ("gray" if int(s["listcolor"]) else "orange")
+    _tc = s.get("mins_color") or ("gray" if int(s.get("listcolor_time", 0)) else "orange")
+    listcolor_html = _selrow("Line color", "line_color", _color_opts(_lc))
+    listcolor_time_html = _selrow("Minutes color", "mins_color", _color_opts(_tc))
 
     # navbar led toggle: on_off_counter == 0 means display currently off
     led_off_cls = "" if int(varinit.on_off_counter) else " led-off"
@@ -639,9 +632,8 @@ def html():
 
     # build page using pre-split template (single pass, no scanning)
     _v = {
-        # Shared navbar (web_interface) with its WiFi menu; NAV_CSS goes after
-        # this app's own CSS so its navbar rules win over the older ones in css.py.
-        "CSS": css + NAV_CSS + _nav_css, "TITLE": T["title"],
+        # The system stylesheet (it includes the shared navbar's rules), then this app's own.
+        "CSS": system_css() + css, "TITLE": T["title"],
         "NAVBAR": navbar(T["title"], app=True),
         "USER_EMAIL": str(s.get("user", "")).replace("&", "&amp;").replace('"', "&quot;").replace("<", "&lt;").replace(">", "&gt;"),
         "LED_OFF_CLS": led_off_cls,
@@ -729,6 +721,7 @@ def timer(_language, timer):
         try: timer[i][1]
         except: timer[i] = ["00:00", "00:00"]
     T = language[_language]["settings"]
+    from web_interface import css as _system_css
     days = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
     rows = ""
     for day in days:
@@ -743,9 +736,9 @@ def timer(_language, timer):
                  'function send(){if(s.value&&e.value)fetch("/?set_timer=' + day + '&start="+encodeURIComponent(s.value+"to="+e.value),{method:"GET"})}'
                  's.addEventListener("change",send);e.addEventListener("change",send);})()</script>')
     body = ('<div class="card"><div class="section-title">' + T["timer_title"] + '</div>' + rows
-            + '<button type="button" class="btn btn-full btn-ghost" onclick="location.href=\'/\'">' + T["return"] + '</button>'
-            + '<button type="button" class="btn btn-full btn-danger" onclick="location.href=\'/?cleartimer=true\'">' + T["clear"] + '</button></div>')
+            + '<button type="button" class="btn btn-full" style="margin-top:14px" onclick="location.href=\'/\'">' + T["return"] + '</button>'
+            + '<button type="button" class="btn btn-full btn-dark" style="margin-top:8px" onclick="location.href=\'/?cleartimer=true\'">' + T["clear"] + '</button></div>')
     return ('<!DOCTYPE html><html><head><meta name="viewport" content="width=device-width,initial-scale=1" charset="UTF-8">'
-            '<title>' + T["timer_title"] + '</title><style>' + css + _nav_css + '</style></head>'
+            '<title>' + T["timer_title"] + '</title><style>' + _system_css() + css + '</style></head>'
             '<body><nav class="navbar"><a class="nav-x" href="/" title="Back" style="margin-left:0">&#8592;</a>'
             '<span class="nav-title">' + T["timer_title"] + '</span></nav><div class="page">' + body + '</div></body></html>')

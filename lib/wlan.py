@@ -3,6 +3,7 @@ import time
 import ampule
 import web_components
 import web_interface
+import load_settings
 
 from __main__ import (
     macid,
@@ -84,17 +85,21 @@ def connect_to_network(timeout=False, silent=False, save=False):
         if save and wifi.radio.connected:
             if not savesettings(settings):
                 STATUS = "Connected, but couldn't save settings (read-only filesystem)"
+                load_settings.notify(STATUS, "error")
 
     except Exception as e:
         if "unknown failure" in str(e).lower():
             e = "Router distance!"
         if "no network with" in str(e).lower():
-            e = "Wrong WiFi name"
+            e = "Network not found"
         if "authentication failure" in str(e).lower():
             e = "Wrong password"
 
         print(e)
         STATUS = str(e)
+        if not silent:   # the background retry repeats every few seconds: no pop-up for those
+            load_settings.notify("WiFi " + str(settings.get("ssid", "")) + ": " + STATUS, "error")
+        load_settings.log_error("WiFi " + str(settings.get("ssid", "")) + ": " + STATUS)
 
     return time.monotonic()
 
@@ -116,16 +121,14 @@ def show_setup_on_led():
     # One space per pixel so name and IP align.
     pprint("1. Connect to WiFi", line=0)
     pprint(f"       {macid}", line=1, color="orange")
-    pprint("2. Go to", line=2)
-    pprint(f"       http://{wifi.radio.ipv4_address_ap!s}", line=3)
+    pprint("2. Browse to", line=2)
+    pprint(f"       IP: {wifi.radio.ipv4_address_ap!s}", line=3, color="orange")
 
 
 def show_status_on_led():
-    # Last connection error (STATUS) on line 5, in red. Cleared when there is none.
-    if STATUS:
-        pprint(STATUS, line=4, color="red")
-    else:
-        pprint("", line=5)
+    # The last connection error (STATUS) is not printed here any more: it pops up
+    # on the web page (see connect_to_network). Only clears the rows below the setup text.
+    pprint("", line=4)
 
 
 def _current_options(current_ssid=""):
