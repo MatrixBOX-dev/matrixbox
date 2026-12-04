@@ -772,7 +772,7 @@ input[type="color"]::-webkit-color-swatch{border:none;border-radius:5px}
 @keyframes spin{to{transform:rotate(360deg)}}
 @keyframes store-pulse{0%,100%{box-shadow:0 0 0 0 rgba(255,138,31,0)}60%{box-shadow:0 0 0 5px rgba(255,138,31,.3)}}
 .busy-warn{position:fixed;top:52px;left:0;right:0;background:var(--accent);color:#000;text-align:center;font-weight:700;font-size:.86rem;padding:10px;z-index:200;letter-spacing:.3px}
-"""
+""" + _dark_css()
 
 def _rssi():
     try:
@@ -945,9 +945,11 @@ def _dark_css():
     if not _dark_enabled():
         return ""
     return """
+:root{--bg:#0b0b0f;--surface:#18181f;--surface2:#22222b;--surface3:#2c2c2c;--text:#f5f5f5;--muted:#a8a8b3;--border:#333}
+.wifi-nav-panel{--text:#f5f5f5;--muted:#a8a8b3;--surface:#18181f;--surface2:#22222b;--surface3:#2c2c2c;--border:#333}
 body, .page { background:#0b0b0f !important; color:#f5f5f5 !important; }
 .card { background:#18181f !important; color:#f5f5f5 !important; border-color:#333 !important; }
-.section-title, h1, h2, h3, label, p, span, td, th, summary { color:#f5f5f5 !important; }
+.section-title, h1, h2, h3, label, p, span:not([style]), td, th, summary { color:#f5f5f5 !important; }
 input, select, textarea { background:#22222b !important; color:#ffffff !important; border-color:#555 !important; }
 """
 
@@ -980,7 +982,7 @@ def header(title="Settings", app=False):
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link rel="icon" type="image/svg+xml" href="/system/favicon.svg?v=2">
     <title>{title}</title>
-    <style>{css()}{_dark_css()}</style>
+    <style>{css()}</style>
 </head>
 <body>{nav}<div class="page">"""
 
@@ -996,7 +998,7 @@ def _shell(content, title="MatrixBox", frag="/f/apps", app=False):
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <link rel="icon" type="image/svg+xml" href="/system/favicon.svg?v=2">
 <title>{title}</title>
-<style>{css()}{_dark_css()}</style>
+<style>{css()}</style>
 </head>
 <body>{nav}<div class="page" id="content">{content}</div>
 <script>
