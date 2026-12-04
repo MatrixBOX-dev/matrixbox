@@ -1735,6 +1735,10 @@ def list_mode(mini=False, half=False):
                         # The name ends at least three dark columns before the time of its own column.
                         _lead = line_col if (multi_station_line_id and not is_msg_row) else 0
                         _max_px = (_col_r - strlen(all[3])) - (_col_l + _lead) - (2 if all[3] else 0)
+                        # A time with one digit starts with an empty place: the name may use it,
+                        # so it always ends three dark columns before the first lit pixel of the time.
+                        _m = all[3]
+                        if _m: _max_px += strlen(_m[:len(_m) - len(_m.lstrip(" " + BLANK))])
                         if _dest_scroll and not is_msg_row and _max_px >= 10 and strlen(all[2]) > _max_px:
                             _cell_scroll = True           # too long: it scrolls inside its column (below)
                             while len(all[2]) > 0 and strlen(all[2]) > CELL_W: all[2] = all[2][:-1]

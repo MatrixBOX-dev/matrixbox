@@ -685,7 +685,7 @@ NAV_CSS = """
 .wifi-nav-rescan{background:none;border:1px solid var(--border);border-radius:6px;color:var(--muted);cursor:pointer;width:28px;height:24px;font-size:.85rem}
 .wifi-nav-rescan:hover{color:var(--text)}
 .wifi-nav-rescan:disabled{opacity:.4}
-.wifi-nav-connect{height:34px;border-radius:8px;border:none;background:var(--accent);color:#000;font-weight:600;cursor:pointer;font-family:inherit}
+.wifi-nav-connect{height:34px;border-radius:8px;border:none;background:#000;color:#fff;font-weight:600;cursor:pointer;font-family:inherit}
 .wifi-nav-connect:disabled{opacity:.5}
 @keyframes reboot-blink{0%,100%{color:#ff6060;border-color:rgba(255,96,96,.7);background:rgba(255,96,96,.15)}50%{color:var(--muted);border-color:var(--border);background:transparent}}
 .nav-x.reboot-needed{animation:reboot-blink 1s ease-in-out infinite}
@@ -748,13 +748,13 @@ details[open]>summary .caret{transform:rotate(180deg)}
 input[type="color"]{width:36px;height:36px;border:2px solid var(--border);border-radius:8px;background:var(--surface2);cursor:pointer;padding:2px;-webkit-appearance:none}
 input[type="color"]::-webkit-color-swatch-wrapper{padding:0;border-radius:5px}
 input[type="color"]::-webkit-color-swatch{border:none;border-radius:5px}
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:9px 18px;border:none;border-radius:var(--r);font-size:.86rem;font-weight:600;cursor:pointer;transition:opacity .15s,transform .1s,box-shadow .15s;color:#000;background:var(--accent);text-decoration:none;box-shadow:0 2px 8px rgba(255,138,31,.3)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:9px 18px;border:none;border-radius:var(--r);font-size:.86rem;font-weight:600;cursor:pointer;transition:opacity .15s,transform .1s,box-shadow .15s;color:#fff;background:#000;text-decoration:none;box-shadow:none}
 .btn:hover{opacity:.88;transform:translateY(-1px)}
 .btn:active{transform:translateY(0);opacity:1;box-shadow:none}
 .btn-sm{padding:6px 12px;font-size:.8rem}
 .btn-full{width:100%;padding:12px;font-size:.93rem;margin-top:10px}
 .btn-danger{background:linear-gradient(135deg,#e03c3c,#ff6060);color:#fff;box-shadow:0 2px 12px rgba(224,60,60,.3)}
-.btn-success{background:var(--accent);color:#000;box-shadow:0 2px 8px rgba(255,138,31,.3)}
+.btn-success{background:#000;color:#fff;box-shadow:none}
 .btn-warning{background:#000;color:#fff;box-shadow:none}
 .btn-ghost{background:var(--surface2);border:1px solid var(--border);color:var(--text);box-shadow:none}
 .btn-ghost:hover{border-color:var(--accent);background:var(--surface3)}
@@ -1227,7 +1227,7 @@ def _download_content(force=False):
 <div class="card"><div class="section-title">Available</div><div id="store-list">""" + apps + """</div></div>
 <div class="card"><div class="section-title">Download 3rd party apps</div>
 <p id="third-party-readme" style="font-size:.85rem;color:var(--muted);line-height:1.6;white-space:pre-line">Loading notice...</p>
-<div id="third-party-content" style="margin-top:12px"><button class="btn btn-sm btn-success" onclick="_loadThirdPartyApps(this)">Load 3rd party apps</button></div></div>
+<div id="third-party-content" style="margin-top:12px"><div style="display:flex;justify-content:flex-end"><button class="btn btn-sm" onclick="_loadThirdPartyApps(this)">Load 3rd party apps</button></div></div></div>
 <script>
 function _busyWait(url,btn){
     var old=btn.innerHTML;btn.disabled=true;btn.innerHTML='<span style="display:inline-block;width:14px;height:14px;border:2px solid #fff;border-top-color:transparent;border-radius:50%;animation:spin .6s linear infinite"></span>';
