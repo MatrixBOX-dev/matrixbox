@@ -58,6 +58,17 @@ def _chat_models(request):
         return _err(e)
 
 
+@ampule.route("/chat/prompt", method="POST")
+def _chat_prompt(request):
+    """Fetch system_prompt.md from the repository (repository_url) and cache it."""
+    import ai_agent
+    try:
+        r = ai_agent._refresh_prompt()
+        return _json(200, {"ok": r == "ok", "result": r})
+    except Exception as e:
+        return _err(e)
+
+
 @ampule.route("/chat/settings", method="POST")
 def _chat_settings(request):
     import __main__
@@ -212,7 +223,7 @@ body{display:flex;flex-direction:column;height:100vh;overflow:hidden;padding-bot
 </style>"""
 
 _BODY = """<div class="__CLS__">
-<div id="chat-meta"><span>__TITLE__ &middot; <span id="chat-where">__WHERE__</span></span><span><a href="#" id="chat-clear">new chat</a> &middot; <a href="#" id="chat-setup-toggle">key &amp; model</a></span></div>
+<div id="chat-meta"><span>__TITLE__ &middot; <span id="chat-where">__WHERE__</span></span><span><a href="#" id="chat-clear">new chat</a> &middot; <a href="#" id="chat-pull">pull prompt</a> &middot; <a href="#" id="chat-setup-toggle">key &amp; model</a></span></div>
 <details id="chat-setup"__SETUP_OPEN__>
 <summary>API key and model</summary>
 <div class="setup-row">
@@ -410,6 +421,14 @@ document.getElementById('chat-clear').addEventListener('click', function (ev) {
     out.innerHTML = '';
     line('note', 'New chat. Memory notes still apply.');
   }).catch(function (e) { line('err', e.message); });
+});
+document.getElementById('chat-pull').addEventListener('click', function (ev) {
+  ev.preventDefault();
+  if (busy) { line('err', 'Wait for the reply to finish.'); return; }
+  line('note', 'Pulling the system prompt from the repository...');
+  post('/chat/prompt', '').then(function (d) {
+    line(d.ok ? 'note' : 'err', d.ok ? 'System prompt updated.' : 'Pull failed: ' + d.result);
+  }).catch(function (e) { line('err', 'Pull failed: ' + e.message); });
 });
 document.getElementById('notes-save').addEventListener('click', function () {
   post('/chat/notes', document.getElementById('notes-text').value).then(function () {
