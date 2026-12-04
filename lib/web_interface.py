@@ -249,7 +249,7 @@ def _bootstrapper_urls(app):
         return raw, files
     except: return None, None
 
-def install_app(app, third_party=False):
+def install_app(app, third_party=False, _retried=False):
     if app == "system": app = "/"
     _ext_prefix = ""
     if third_party:
@@ -269,6 +269,7 @@ def install_app(app, third_party=False):
         except: pass
     error_color = "green"
     _ok = False   # True only when every file was downloaded and written
+    _stale = False   # True when the file list turned out to be older than the repository
     from load_screen import window
     try:
         try: microcontroller.cpu.frequency = 240000000
@@ -294,6 +295,18 @@ def install_app(app, third_party=False):
                 _draw_progress(x + 1, no_of_files, file, True)
                 try: resp.close()
                 except: pass
+                # A file that is gone (404) usually means the file list in memory is from before
+                # a release (the version file is renamed on every release). Fetch the list again
+                # and, if it changed, start over once with the new one.
+                if resp.status_code == 404 and not _retried and _ext_files is None:
+                    downloads = None
+                    gc.collect()
+                    pprint("Updating file list", color="white", line=-1, _refresh=True)
+                    _fresh = get_updates(force=True)
+                    if _fresh and _fresh.get(app, []) != _files:
+                        load_settings.latest_available_apps = _fresh
+                        _stale = True
+                        return
                 pprint("Failed", color="white", line=-1, _refresh=True)
                 _why = "Install of " + ("system" if app == "/" else str(app)) + " failed: " + file + " (http " + str(resp.status_code) + ")"
                 load_settings.notify(_why, "error")
@@ -323,6 +336,8 @@ def install_app(app, third_party=False):
         try: microcontroller.cpu.frequency = 180000000
         except: pass
         os.chdir("/")
+        if _stale:
+            return install_app(app, third_party, _retried=True)
         if not _ok:
             # Failed: nothing below applies. The old version marker stays, so the Apps page
             # still offers the update, and no restart is asked for.
