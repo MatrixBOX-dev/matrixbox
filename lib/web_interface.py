@@ -200,24 +200,24 @@ def _draw_progress(current, total, filename, error=False, label="installing"):
 
     # Draw filename on line 1 first (line=1 does NOT auto-refresh)
     name = filename.split("/")[-1]
-    pprint(name, 1, color="yellow", _refresh=False)
+    pprint(name, 1, color="orange", _refresh=False)
     # Draw progress bar (no refresh yet)
     bar_h = 4
     bar_y = h - bar_h - 9
     bar_x = 1
     bar_w = w - 2
     for px in range(bar_x, bar_x + bar_w):
-        pset(px, bar_y, 5)
-        pset(px, bar_y + bar_h, 5)
+        pset(px, bar_y, 2)                 # frame in white
+        pset(px, bar_y + bar_h, 2)
     for py in range(bar_y, bar_y + bar_h + 1):
-        pset(bar_x, py, 5)
-        pset(bar_x + bar_w - 1, py, 5)
+        pset(bar_x, py, 2)
+        pset(bar_x + bar_w - 1, py, 2)
     fill_w = int((bar_w - 2) * current / max(total, 1))
     for px in range(bar_x + 1, bar_x + 1 + fill_w):
         for py in range(bar_y + 1, bar_y + bar_h):
             pset(px, py, 7)
     # Draw label on line 0 LAST (line=0 auto-refreshes, showing complete frame)
-    pprint(label + " " + str(current) + "/" + str(total), 0, _clearscreen=False)
+    pprint(label + " " + str(current) + "/" + str(total), 0, color="brightwhite", _clearscreen=False)
 
 def _bootstrapper_urls(app):
     """Returns (raw_url, file_list) if app/__init__.py has a # Bootstraps comment."""
