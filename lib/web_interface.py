@@ -949,7 +949,6 @@ body, .page { background:#0b0b0f !important; color:#f5f5f5 !important; }
 .card { background:#18181f !important; color:#f5f5f5 !important; border-color:#333 !important; }
 .section-title, h1, h2, h3, label, p, span, td, th, summary { color:#f5f5f5 !important; }
 input, select, textarea { background:#22222b !important; color:#ffffff !important; border-color:#555 !important; }
-a { color:#7fd3ff !important; }
 """
 
 def _darkmode_card():
