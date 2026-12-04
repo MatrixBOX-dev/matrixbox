@@ -79,10 +79,12 @@ PAGE_TPL = """<!DOCTYPE html>
 <button type="button" class="brand-lockup" id="brand-lockup" aria-label="Edit email address" aria-controls="signup-card" aria-expanded="true">
 <span class="brand-name">Matrix<b>BOX</b> <span>Departures</span></span>
 </button>
-<a class="signup-link" href="http://subscription.matrixbox.app/" target="_blank" rel="noopener noreferrer">Sign up!</a>
 </header>
 <div class="card signup-card" id="signup-card">
-<input type="email" id="signup-email" class="form-control" value="{USER_EMAIL}" placeholder="your.name@example.com" autocomplete="email" aria-label="Email address">
+<div class="form-row" style="align-items:center">
+<div class="col"><input type="email" id="signup-email" class="form-control" value="{USER_EMAIL}" placeholder="your.name@example.com" autocomplete="email" aria-label="Email address"></div>
+<a class="btn" href="http://subscription.matrixbox.app/" target="_blank" rel="noopener noreferrer">Sign up</a>
+</div>
 </div>
 <form method="post" action="/">
 <div class="card">
@@ -134,8 +136,7 @@ PAGE_TPL = """<!DOCTYPE html>
 <label for="offset">{T_HIDE_DEPARTURES}</label>
 <select id="offset" name="offset" class="form-control" data-p="offset" data-e="change">{OFFSET_OPTIONS}</select>
 </div><div class="col">{DIRECTION_SECTION}</div></div></div>
-</div>
-<div class="card">
+<div style="border-top:1px solid var(--border);margin-top:14px"></div>
 {CLOCKTIME_CHK}
 {DISRUPTIONS}
 
@@ -154,28 +155,24 @@ PAGE_TPL = """<!DOCTYPE html>
 </div>
 <div class="card"><details>
 <summary>{T_ADVANCED}</summary>
-<table>
-<tr><td><b>{T_POWER}</b></td><td><input type="text" id="power" class="form-control" style="width:80px;display:inline" placeholder="{POWER_VAL}" data-p="power" data-e="blur"></td></tr>
-<tr><td><b>{T_TONE}</b></td><td><div style="display:flex;gap:10px">{TONE_SWATCHES}</div></td></tr>
+<div class="toggle-row"><span class="toggle-label">{T_POWER}</span><input type="text" id="power" class="form-control" style="width:80px" placeholder="{POWER_VAL}" data-p="power" data-e="blur"></div>
+<div class="toggle-row"><span class="toggle-label">{T_TONE}</span><div style="display:flex;gap:10px">{TONE_SWATCHES}</div></div>
 {FONT_SIZE_ROW}
-<tr><td><b>{T_ROTATION}</b></td><td><button type="button" class="btn btn-sm btn-dark" data-u="/?rotate=1">90&deg;</button></td></tr>
-<tr><td><b>{T_LINE_LENGTH}</b></td><td><input type="text" id="line_length" class="form-control" style="width:80px;display:inline" placeholder="{LINE_LENGTH_VAL}" data-p="line_length" data-e="blur"><br><small>{T_LINE_LENGTH_HELP}</small></td></tr>
-<tr><td><b>{T_SHOW_LINES}</b></td><td><input type="text" id="show_lines" class="form-control" style="width:160px;display:inline" placeholder="{SHOW_LINES_VAL}" data-p="show_lines" data-e="blur"></td></tr>
-<tr><td><b>Strip from destination</b></td><td><input type="text" id="strip_dest" class="form-control" style="width:160px;display:inline" placeholder="{STRIP_DEST_VAL}" data-p="strip_dest" data-e="blur" data-enc="1"></td></tr>
-<tr><td><b>Destination abbreviations</b></td><td><input type="text" id="dest_abbrev" class="form-control" style="width:160px;display:inline" placeholder="{DEST_ABBREV_VAL}" data-p="dest_abbrev" data-e="blur" data-enc="1"></td></tr>
-<tr><td><b>{T_NO_MORE_DEP}</b></td><td><input type="text" id="no_more_departures" class="form-control" style="width:160px;display:inline" placeholder="{NO_MORE_DEP_VAL}" data-p="no_more_departures" data-e="blur" data-enc="1"></td></tr>
-<tr><td><b>{T_MINS}</b></td><td><input type="text" id="mins" class="form-control" style="width:160px;display:inline" placeholder="{MINS_VAL}" data-p="mins" data-e="blur" data-enc="1"></td></tr>
-{SKIN_DELETE_SECTION}
-</table>
+<div class="toggle-row"><span class="toggle-label">{T_ROTATION}</span><button type="button" class="btn btn-sm btn-dark" data-u="/?rotate=1">90&deg;</button></div>
+<div class="toggle-row"><span class="toggle-label">{T_LINE_LENGTH}<br><small>{T_LINE_LENGTH_HELP}</small></span><input type="text" id="line_length" class="form-control" style="width:80px" placeholder="{LINE_LENGTH_VAL}" data-p="line_length" data-e="blur"></div>
+<div class="toggle-row"><span class="toggle-label">{T_SHOW_LINES}</span><input type="text" id="show_lines" class="form-control" style="width:160px" placeholder="{SHOW_LINES_VAL}" data-p="show_lines" data-e="blur"></div>
+<div class="toggle-row"><span class="toggle-label">Remove from destination names</span><input type="text" id="strip_dest" class="form-control" style="width:160px" placeholder="{STRIP_DEST_VAL}" data-p="strip_dest" data-e="blur" data-enc="1"></div>
+<div class="toggle-row"><span class="toggle-label">Destination abbreviations</span><input type="text" id="dest_abbrev" class="form-control" style="width:160px" placeholder="{DEST_ABBREV_VAL}" data-p="dest_abbrev" data-e="blur" data-enc="1"></div>
+<div class="toggle-row"><span class="toggle-label">{T_NO_MORE_DEP}</span><input type="text" id="no_more_departures" class="form-control" style="width:160px" placeholder="{NO_MORE_DEP_VAL}" data-p="no_more_departures" data-e="blur" data-enc="1"></div>
+<div class="toggle-row"><span class="toggle-label">{T_MINS}</span><input type="text" id="mins" class="form-control" style="width:160px" placeholder="{MINS_VAL}" data-p="mins" data-e="blur" data-enc="1"></div>
+<table>{SKIN_DELETE_SECTION}</table>
 {DNS_SECTION}
 </details></div>
 <div class="card"><details>
 <summary>{T_DEVELOPER}</summary>
-<table>
-<tr><td><b>Data server</b></td><td><input type="text" id="data_server" class="form-control" style="width:160px;display:inline" placeholder="{DATA_SERVER_VAL}" data-p="data_server" data-e="blur" data-enc="1"><br><small>host or host:port. Type "default" to restore data.t-skylt.se:90.</small></td></tr>
-</table>
+<div class="toggle-row"><span class="toggle-label">Data server<br><small>host or host:port. Type "default" to restore data.t-skylt.se:90.</small></span><input type="text" id="data_server" class="form-control" style="width:160px" placeholder="{DATA_SERVER_VAL}" data-p="data_server" data-e="blur" data-enc="1"></div>
 </details></div>
-<button type="button" class="btn btn-full" data-u="/?save=true">&#128190; {T_SAVE}</button>
+<button type="button" class="btn btn-full" data-u="/?save=true">{T_SAVE}</button>
 <div style="text-align:center;margin-top:14px"><small>Need help? Visit <a href="https://www.matrixbox.app" target="_blank" rel="noopener noreferrer">www.matrixbox.app</a> or email <a href="mailto:support@matrixbox.app">support@matrixbox.app</a></small></div>
 <div id="opsdata" style="display:none">{OPS_JSON}</div>
 <div id="stndata" style="display:none">{STN_JSON}</div>
@@ -211,7 +208,7 @@ function setColor(v,el){fetch('/?color='+v);el.parentNode.querySelectorAll('.col
 document.querySelectorAll('[data-u],[data-p]').forEach(function(el){
 el.addEventListener(el.dataset.e||'click',function(ev){
 var u=el.dataset.u;
-if(el.id==='night_buses')u='/?buses_option='+(el.checked?'1':'0');
+if(el.id==='METRO'){var mf=document.getElementById('metrofilter');if(mf)mf.style.display=el.checked?'':'none';}
 if(el.id==='DEST_SCROLL')u='/?dest_scroll='+(el.checked?'1':'0');
 if(!u){var v=ev.target.value.replace(/#/g,'%23');if(el.dataset.enc)v=encodeURIComponent(v);u='/?'+el.dataset.p+'='+v;}
 fetch(u,{method:'GET'});
@@ -372,6 +369,7 @@ def html():
                  '<select id="msgs_color" class="form-control" style="width:130px" data-p="msgs_color" data-e="change">'
                  + _opt("white", _mc, "White") + _opt("gray", _mc, "Gray") + _opt("orange", _mc, "Orange") + '</select></div>')
     sl_section = ''.join(['<div id="slsection" style="', sl_disp, ';margin-top:10px">',
+        '<div id="metrofilter" style="', ("" if int(stn["METRO"]) else "display:none"), '">',
         '<label class="control-label" style="margin-bottom:6px">Metro line filter</label>',
         '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:6px">',
         '<input type="checkbox" class="btn-check" id="r" name="red" data-u="/?line=red"', rc, '>',
@@ -380,7 +378,7 @@ def html():
         '<label class="line-chip" for="g"><span class="dot" style="background:#16a34a"></span>Green</label>',
         '<input type="checkbox" class="btn-check" id="b" name="blue" data-u="/?line=blue"', bc, '>',
         '<label class="line-chip" for="b"><span class="dot" style="background:#2563eb"></span>Blue</label>',
-        '</div>', devs_html, '</div>',])
+        '</div></div>', devs_html, '</div>',])
 
     
     disruptions = devs_html if op_code in ["VT"] else ""
@@ -481,7 +479,7 @@ def html():
     # existing real-per-line-colors mode) goes right.
     vbz_settings_html = (
         '<div id="vbz_settings_rows" style="' + ("" if _vbz_active else "display:none;") + '">'
-        + _toggle2("vbz_color", s.get("vbz_color", 1), "/?vbz_color=switch", "Classic", "Color", "Line colors:")
+        + _toggle2("vbz_color", s.get("vbz_color", 1), "/?vbz_color=switch", "Classic", "Color", "Line colors")
         + '</div>'
     )
 
@@ -599,7 +597,7 @@ def html():
         '<button type="button" onclick="setFont(\'large\',this)" class="' + ("on" if _fs == "large" else "") + '">large</button>'
         '</span>'
     )
-    font_size_row = '<tr><td><b>' + T["font_mini"] + '</b></td><td>' + font_size_html + '</td></tr>' if if_long > 64 else ""
+    font_size_row = '<div class="toggle-row"><span class="toggle-label">' + T["font_mini"] + '</span>' + font_size_html + '</div>' if if_long > 64 else ""
     xs_line_id_chk = _chk("XS_LINE_ID", s.get("xs_line_id", 0), "/?xs_line_id=switch", "Show line ID") if if_long <= 64 else ""
     multi_station_line_id_chk = _chk("MULTI_STATION_LINE_ID", s.get("multi_station_line_id", 0), "/?multi_station_line_id=switch", "Show line ID in multi-line list mode") if if_long > 64 else ""
     _cc = s.get("clock_row_color", "white")

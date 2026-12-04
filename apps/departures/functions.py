@@ -949,6 +949,9 @@ def get_departure(num = "1", dataout = [["1", "Data error...","","",""]]):
     try:
         dataout = []
         print("■", varinit.settings["stations"][num]["mystation"], varinit.settings["stations"][num]["siteid"])
+        # Every traffic type switched off gives an empty list: say what to do instead of "No departures".
+        if not [t for t in varinit.traffic_dict if int(varinit.settings["stations"][num][t])]:
+            return _prompt(_D().get("select_traffic", "Select traffic type"))
         for t_types in varinit.traffic_dict:
             if varinit.settings["stations"][num][t_types]: dataout.extend(traffic_parser(data, t_types, num))
         if not varinit.settings["clocktime"]: dataout = sort_by_minutes(dataout)[slice(varinit.settings["maxdest"])]
@@ -1179,7 +1182,7 @@ def scroll_mode():
         varinit.font = varinit.fonts[0]
         _logo = varinit.text[0]# if "boot.py" in os.listdir() else "% DEBUG"
         
-        renderstring(_logo, 1, 0, 1, large=True, block=True, logo=True)
+        # (the app name is no longer drawn here: the start-up screen follows right away)
         wifiattempt()
         #check_version()
         varinit.first_start = False
