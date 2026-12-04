@@ -5,8 +5,7 @@ A reply is produced one model call at a time:
     begin(msg)  ->  step() -> step() -> ... -> final reply
 
 Between steps the device returns to its web loop, so buttons and other pages
-stay responsive during long tool sequences. chat() runs a whole turn in one
-call for callers that do not need that.
+stay responsive during long tool sequences.
 
 Memory: finished turns are kept in /ai_log.json (survives reboot). The newest
 turns that fit HISTORY_CHARS are sent with every request. Optional owner notes
@@ -930,19 +929,6 @@ def cancel():
     return _finish(cancelled=True)
 
 
-def chat(user_msg, provider, key, model):
-    """Run a whole turn in one call. Results are collected across steps."""
-    begin(user_msg)
-    results = []
-    while True:
-        r = step(provider, key, model)
-        results.extend(r["results"])
-        if not r["more"]:
-            break
-    r["results"] = results
-    return r
-
-
 ANTHROPIC = "anthropic"   # the only provider the device UI offers
 
 
@@ -971,23 +957,6 @@ def list_models(key):
     return sorted(ids, reverse=True)
 
 
-def test_connection(provider, key, model):
-    messages = [{"role": "system", "content": "Reply briefly. Do not call tools."},
-                {"role": "user", "content": "Say connection OK."}]
-    response, error = _api_call(messages, provider, key, model)
-    if error:
-        return {"ok": False, "error": error}
-    if isinstance(response, dict):
-        if response["tools"]:
-            return {"ok": False, "error": "Model requested tools during connection test; none executed."}
-        reply = response["reply"]
-    else:
-        reply, calls = _parse_response(response)
-        if calls:
-            return {"ok": False, "error": "Model requested tools during connection test; none executed."}
-    return {"ok": True, "reply": reply}
-
-
 def get_history():
     return _load_log()
 
@@ -1003,10 +972,3 @@ def clear_history():
     return True
 
 
-def turn_active():
-    return _turn is not None
-
-
-def _push_prompt():
-    """Kept so the old route answers cleanly. Uploading the prompt is not supported."""
-    return "Prompt upload is disabled. Use Git or the GitHub website to update the repository."
