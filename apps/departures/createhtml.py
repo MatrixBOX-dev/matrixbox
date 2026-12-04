@@ -303,11 +303,6 @@ def huvudsidan(request):
     elif "checknet" in request.params: 
         varinit.currentfont = 1
         return (200, {}, mkhtml(1))
-    elif "language" in request.params: 
-        varinit.settings["language"] = request.params["language"]
-        varinit.text = functions.load_text()
-        varinit.html_cache = mkhtml(0)
-        return (200, {}, varinit.html_cache)
     elif "operator" in request.params:
         varinit.results = ""
         stn = varinit.settings["stations"][num]
@@ -669,14 +664,6 @@ def huvudsidan(request):
         if int(request.params["line_length"]) > -1 and int(request.params["line_length"]) < 9:
             varinit.settings["line_length"] = int(request.params["line_length"])
             functions.switch(_screen=False)
-        return (200, {}, "")
-    elif "no_more_departures" in request.params:
-        if request.params["no_more_departures"] == "": varinit.settings["no_more_departures"] = dicts.language[settings["language"]]["display"]["no_more_departures"]
-        else: varinit.settings["no_more_departures"] = str(request.params["no_more_departures"])
-        for a in html_decode:
-            varinit.settings["no_more_departures"] = varinit.settings["no_more_departures"].replace(a, html_decode[a])
-        varinit.text = functions.load_text()
-        functions.switch(_screen=False)
         return (200, {}, "")
     elif "mins" in request.params:
         varinit.settings["mins"] = str(request.params["mins"])

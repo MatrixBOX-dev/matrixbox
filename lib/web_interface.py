@@ -203,7 +203,10 @@ def _draw_progress(current, total, filename, error=False, label="installing"):
     pprint(name, 1, color="orange", _refresh=False)
     # Draw progress bar (no refresh yet)
     bar_h = 4
-    bar_y = h - bar_h - 9
+    # The bar ends one dark row above the last text row ("Failed" is printed there): the same
+    # distance on every display height. (On a 64-high display the text used to touch the bar.)
+    _last_row_y = 6 * (int(5 * (h * 1 / 32)) - 1) + 1
+    bar_y = min(h - bar_h - 9, _last_row_y - 2 - bar_h)
     bar_x = 1
     bar_w = w - 2
     for px in range(bar_x, bar_x + bar_w):
@@ -1150,7 +1153,7 @@ def rotate(request):
     try: __main__.show_logo()
     except:
         pprint("Rotated: " + str(new_r), line=0)
-        pprint(str(display.width) + "x" + str(display.height))
+        pprint("Size: " + str(display.width) + "x" + str(display.height))
     return (200, {}, "")
 
 def _settings_content():

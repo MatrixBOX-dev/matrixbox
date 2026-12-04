@@ -165,7 +165,6 @@ PAGE_TPL = """<!DOCTYPE html>
 <div class="toggle-row"><span class="toggle-label">{T_SHOW_LINES}</span><input type="text" id="show_lines" class="form-control" style="width:160px" placeholder="{SHOW_LINES_VAL}" data-p="show_lines" data-e="blur"></div>
 <div class="toggle-row"><span class="toggle-label">Remove from destination names</span><input type="text" id="strip_dest" class="form-control" style="width:160px" placeholder="{STRIP_DEST_VAL}" data-p="strip_dest" data-e="blur" data-enc="1"></div>
 <div class="toggle-row"><span class="toggle-label">Destination abbreviations</span><input type="text" id="dest_abbrev" class="form-control" style="width:160px" placeholder="{DEST_ABBREV_VAL}" data-p="dest_abbrev" data-e="blur" data-enc="1"></div>
-<div class="toggle-row"><span class="toggle-label">{T_NO_MORE_DEP}</span><input type="text" id="no_more_departures" class="form-control" style="width:160px" placeholder="{NO_MORE_DEP_VAL}" data-p="no_more_departures" data-e="blur" data-enc="1"></div>
 <div class="toggle-row"><span class="toggle-label">{T_MINS}</span><input type="text" id="mins" class="form-control" style="width:160px" placeholder="{MINS_VAL}" data-p="mins" data-e="blur" data-enc="1"></div>
 <table>{SKIN_DELETE_SECTION}</table>
 {DNS_SECTION}
@@ -702,8 +701,6 @@ def html():
         "DATA_SERVER_VAL": "%s:%d" % functions.data_server(),
         "STRIP_DEST_VAL": ",".join(s.get("strip_dest", [])) if isinstance(s.get("strip_dest"), list) else str(s.get("strip_dest", "")),
         "DEST_ABBREV_VAL": ",".join([p[0] + "=" + p[1] for p in s.get("dest_abbrev", []) if isinstance(p, list) and len(p) == 2]) if isinstance(s.get("dest_abbrev"), list) else str(s.get("dest_abbrev", "")),
-        "T_NO_MORE_DEP": T["no_more_departures_label"],
-        "NO_MORE_DEP_VAL": str(s["no_more_departures"]),
         "T_MINS": T["mins_label"],
         "MINS_VAL": str(s["mins"]),
         "OPS_JSON": ops_json, "STN_JSON": stn_json,

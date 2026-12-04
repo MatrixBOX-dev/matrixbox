@@ -106,6 +106,11 @@ for all in settingstxt:
     try:settings[all]
     except: settings[all] = settingstxt[all]#; print("Added: " + str(all) + " ---> " + settings[all])
 
+# The display texts are English only (the language choice was removed from the settings page);
+# a board that saved another language is switched over.
+if settings.get("language") not in dicts.language: settings["language"] = "en"
+settings.pop("no_more_departures", None)      # the own "no departures" text was removed
+
 try:
     if_long = display.width
     if_tall = display.height
