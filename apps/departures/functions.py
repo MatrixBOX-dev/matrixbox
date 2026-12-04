@@ -247,7 +247,104 @@ def _wrap_text(text, width):
 # from the right edge to the left, then the next one starts. code.py moves it (ticker_tick).
 TICKER_REFETCH = 600      # seconds between fetches of the message list
 TICKER_STEP = 0.03        # seconds per pixel
-_ticker = {"msgs": [], "idx": 0, "fetched": -100000, "w": 0, "x": 0, "loaded": False, "step_at": 0}
+_ticker = {"msgs": [], "idx": 0, "fetched": -100000, "w": 0, "x": 0, "loaded": False, "step_at": 0, "gap_at": 0}
+
+# ── Updates without a visible stop ────────────────────────────────────────────────────────
+# Fetching and redrawing the list takes a moment in which nothing can move. So the update
+# waits for a moment when nothing is moving: the gap between two messages, or all scrolling
+# names standing still. It never waits longer than FETCH_HOLD seconds past its time for a
+# message (NAME_HOLD for names: with several of them a common standstill can take long), and
+# a message that ends within FETCH_EARLY seconds before the update brings it forward.
+# While the board waits for the server's answer the moving parts keep moving (fetch_data).
+FETCH_HOLD = 25
+NAME_HOLD = 10
+FETCH_EARLY = 6
+GAP_MAX = 3               # the longest time the message row stays empty while it waits for an update
+_smooth = {"idle": False, "fails": 0, "off": False, "dest_at": 0}
+
+def ticker_moving():
+    try: return bool(_ticker["loaded"] and not varinit.ticker_tg.hidden and not _ticker["gap_at"])
+    except: return False
+
+def _ticker_in_gap():
+    try: return bool(_ticker["loaded"] and not varinit.ticker_tg.hidden and _ticker["gap_at"])
+    except: return False
+
+def _dest_moving(now):
+    # A name that scrolls, or starts to within half a second.
+    try:
+        if not int(varinit.settings.get("dest_scroll", 1)): return False
+        for _rs in varinit.dest_scroll_state.values():
+            if _rs["overflow"] > 0 and now > _rs.get("pause_end", 0) - 0.5: return True
+    except: pass
+    return False
+
+def list_update_due():
+    """True when the list should be fetched and redrawn now (called every turn of the main loop)."""
+    now = time.monotonic()
+    due = varinit.shared["scroll_timer"] + varinit.updatedelay
+    if _ticker_in_gap(): return now > due - FETCH_EARLY
+    if now <= due: return False
+    if ticker_moving(): return now > due + FETCH_HOLD
+    if _dest_moving(now): return now > due + NAME_HOLD
+    return True
+
+def dest_scroll_tick():
+    # One pixel per step, at most 25 steps a second. A name moves left until its end
+    # is visible, waits, moves back to its start, waits, and so on.
+    try:
+        if not int(varinit.settings.get("dest_scroll", 1)): return
+        _nt = time.monotonic()
+        if _nt < _smooth["dest_at"]: return
+        _scrolled = False
+        for _rx, _rs in varinit.dest_scroll_state.items():
+            _ov = _rs["overflow"]
+            if _ov <= 0: continue
+            if _nt < _rs.get("pause_end", 0): continue
+            _dir = _rs.get("dir", 1)
+            _pos = _rs["pos"] + _dir
+            _rs["pos"] = _pos
+            if "bmp" in _rs: _copy_window(topbottom, _rs["bmp"], _rs["start_x"], _rs["y"], _pos, _rs["w"])
+            else: varinit.dest_tgs[_rx].x = _rs["start_x"] - _pos
+            if _pos >= _ov or _pos <= 0:
+                _rs["dir"] = -_dir
+                _rs["pause_end"] = _nt + 1.5
+            _scrolled = True
+        if _scrolled:
+            _smooth["dest_at"] = _nt + 0.04
+            refresh()
+    except: pass
+
+# ── Scrolling names with several stations side by side ───────────────────────────────────
+# A column has no layer of its own to slide a name behind, so the visible part of the name
+# is copied from a bitmap that holds the whole name into the list, one pixel further each step.
+try: import bitmaptools
+except: bitmaptools = None
+CELL_W = 200
+_cell_bmps = {}
+
+def _copy_window(dst, src, x, y, x1, w):
+    # Copies w columns of src, from column x1 on, to (x, y) in dst. False if the board cannot.
+    try:
+        x2 = min(x1 + w, src.width)
+        if bitmaptools: bitmaptools.blit(dst, src, x, y, x1=x1, y1=0, x2=x2, y2=src.height)
+        else: dst.blit(x, y, src, x1=x1, y1=0, x2=x2, y2=src.height)
+        return True
+    except Exception as e:
+        print("copy window:", e)
+        return False
+
+def _cell_bmp(key, height):
+    b = _cell_bmps.get(key)
+    if b is None or b.height != height:
+        b = displayio.Bitmap(CELL_W, height, 10)
+        _cell_bmps[key] = b
+    return b
+
+def _fetch_idle():
+    # Called while the board waits for the server: the moving parts of the list go on.
+    ticker_tick(_hold=False)
+    dest_scroll_tick()
 
 def ticker_wanted():
     try:
@@ -302,6 +399,7 @@ def _ticker_load():
     bmp.fill(0)
     _ticker["w"] = _blit_text(bmp, text, font, 0, 0, 1)
     _ticker["x"] = varinit.display.width
+    _ticker["gap_at"] = 0
     varinit.ticker_tg.x = _ticker["x"]
     _ticker["loaded"] = True
     return True
@@ -324,17 +422,26 @@ def ticker_rows(trainlist):
     varinit.ticker_tg.hidden = False
     return True
 
-def ticker_tick():
-    # One pixel to the left per step; after the last pixel has left the screen the next message starts.
+def ticker_tick(_hold=True):
+    # One pixel to the left per step; after the last pixel has left the screen the next message
+    # starts. If the list is updated within a few seconds, the row first stays empty until that
+    # is done (_hold; see list_update_due).
     try:
         tg = varinit.ticker_tg
         if tg.hidden or not _ticker["loaded"]: return
         now = time.monotonic()
         if now < _ticker["step_at"]: return
         _ticker["step_at"] = now + TICKER_STEP
-        _ticker["x"] -= 1
-        if _ticker["x"] < -_ticker["w"]: _ticker_load()
-        else: tg.x = _ticker["x"]
+        if _ticker["x"] < -_ticker["w"]:
+            if not _hold: return          # an update is running: the next message starts after it
+            if not _ticker["gap_at"]: _ticker["gap_at"] = now
+            _soon = now > varinit.shared["scroll_timer"] + varinit.updatedelay - FETCH_EARLY
+            if _soon and now < _ticker["gap_at"] + GAP_MAX: return
+            _ticker["gap_at"] = 0
+            _ticker_load()
+        else:
+            _ticker["x"] -= 1
+            tg.x = _ticker["x"]
         refresh()
     except Exception as e: print("ticker tick:", e)
 
@@ -769,6 +876,40 @@ def dk_search_stop(name, api_key):
     print("DK stops found:", len(out))
     return out
 
+def _fetch_raw(host, port, request, idle=None):
+    # Sends the request and returns everything the server answers (1024 empty bytes first, as
+    # before). idle: called again and again while there is nothing to read yet.
+    cache = bytearray(1024)                                # MAX FILESIZE
+    try:
+        with pool.socket() as s:
+            s.settimeout(varinit.socket_timeout)
+            s.connect((host, port))
+            s.sendall(request)
+            buff = bytearray(512)
+            if idle:
+                s.settimeout(0.01)
+                _end = time.monotonic() + varinit.socket_timeout
+                while True:
+                    try: data = s.recv_into(buff)
+                    except OSError as e:
+                        _no = e.args[0] if e.args else None
+                        if _no in (11, 116) and time.monotonic() < _end:     # nothing to read yet
+                            idle()
+                            continue
+                        raise
+                    if not data: break
+                    cache += buff[:data]
+                    idle()
+            else:
+                data = s.recv_into(buff)
+                while data:
+                    cache += buff[:data]
+                    data = s.recv_into(buff)
+    except Exception as e:
+        print("Socket error: ", e)
+    except: print("Socket error")
+    return cache
+
 def fetch_data(host, port=80, args="", headers = "", filetype="text"):
     if varinit.if_long > 128 and not int(varinit.settings["listmode"]): version_delay(slowdown=1)
     
@@ -793,26 +934,19 @@ def fetch_data(host, port=80, args="", headers = "", filetype="text"):
     print("■ PORT: ", port)
     print("■ FILETYPE: ", filetype)
     request = b"GET " + args + " HTTP/1.0\r\n" + headers + "\r\n\r\n"
-    try:
-        #with pool.socket(pool.AF_INET, pool.SOCK_STREAM) as s:
-        with pool.socket() as s:
-            cache = bytearray(1024)                                # MAX FILESIZE
-            #s.setblocking(False)
-            s.settimeout(varinit.socket_timeout)
-            s.connect((host, port))
-            sent = s.sendall(request)
-            #buff = bytearray(512)
-            buff = bytearray(512)
-            data = s.recv_into(buff)
-            while data:
-                cache += buff[:data]
-                data = s.recv_into(buff)
-    except Exception as e: 
-        print("Socket error: ", e)
-        #if "-2" in str(e): reset()
-        #if "-2" in str(e): wifi.radio.enabled = False                  ######## TESTAR
-            
-    except: print("Socket error")
+    # While the list is shown, the answer is read in short waits with the moving text stepped in
+    # between (_fetch_idle). If that way of reading fails, the same request is made once more the
+    # plain way; after three such cases in a row it stays switched off until the next start.
+    _idle = _fetch_idle if (_smooth["idle"] and not _smooth["off"]) else None
+    cache = _fetch_raw(host, port, request, _idle)
+    if _idle:
+        if b"\r\n\r\n" in cache: _smooth["fails"] = 0
+        else:
+            print("Stepped read failed, plain read")
+            cache = _fetch_raw(host, port, request, None)
+            if b"\r\n\r\n" in cache:
+                _smooth["fails"] += 1
+                if _smooth["fails"] >= 3: _smooth["off"] = True; print("Stepped read switched off")
     try:
         if filetype == "binary":
             separator = b'\r\n\r\n'
@@ -1364,17 +1498,26 @@ def list_mode(mini=False, half=False):
 
     _dest_scroll = int(varinit.settings.get("dest_scroll", 1))
     _now = time.monotonic()
-    cls(topbottom)
-    # Hide dest TileGrids and overlay; will be shown per-row if dest_scroll active
+    # The old picture stays (and keeps moving) while the new data is fetched; it is cleared
+    # right before the new one is drawn.
     _old_scroll = {}
-    try:
-        _old_scroll = varinit.dest_scroll_state   # a row that shows the same name again keeps its place
-        for _dtg in varinit.dest_tgs: _dtg.hidden = True
-        varinit.overlay_tg.hidden = True
-        varinit.overlay_bmp.fill(0)
-        ticker_hide()        # shown again by ticker_rows() below, before the next refresh
-        varinit.dest_scroll_state = {}
-    except: pass
+    def _clear():
+        cls(topbottom)
+        # Hide dest TileGrids and overlay; will be shown per-row if dest_scroll active
+        _os = {}
+        try:
+            _os = varinit.dest_scroll_state   # a row that shows the same name again keeps its place
+            for _dtg in varinit.dest_tgs: _dtg.hidden = True
+            varinit.overlay_tg.hidden = True
+            varinit.overlay_bmp.fill(0)
+            varinit.dest_scroll_state = {}
+        except: pass
+        return _os
+
+    if varinit.shared["startup"] or varinit.shared["loop_counter"] == -7 \
+            or (time.monotonic() > varinit.ad_timer + varinit.ad_delay * 60 and varinit.shared["nightcount"] < 2):
+        _old_scroll = _clear()
+        ticker_hide()
 
     if varinit.shared["startup"]:
         list_splash()
@@ -1416,21 +1559,29 @@ def list_mode(mini=False, half=False):
     COL_MARGIN = 2
 
     merge_list_mode = int(varinit.settings["multiple"]) and varinit.display.width <= 64 and not varinit.rotated
-    if merge_list_mode:
-        print("Fetching merged stops")
-        varinit.traindata[1] = apply_clock_row(reformat_data(merge_departures(("1", "2", "3"))))
-    elif half:
-        # Round-robin: fetch one station per call instead of all at once, cycling 1..N, N+1=1...
-        if not hasattr(varinit, "fetch_cycle"): varinit.fetch_cycle = 0
-        i = varinit.fetch_cycle % _r
-        print("Fetching: ", i+1)
-        _data = reformat_data(get_departure(num = str(i+1)))
-        varinit.traindata[i+1] = apply_clock_row(_data, is_clock_station=(i == 0))
-        varinit.fetch_cycle = (varinit.fetch_cycle + 1) % _r
-    else:
-        print("Fetching: ", 1)
-        _data = reformat_data(get_departure(num = "1"))
-        varinit.traindata[1] = apply_clock_row(_data, is_clock_station=True)
+    _smooth["idle"] = True         # the moving text goes on while the board waits for the server
+    try:
+        if ticker_wanted(): _ticker_fetch()
+        if merge_list_mode:
+            print("Fetching merged stops")
+            _data = reformat_data(merge_departures(("1", "2", "3")))
+            i = 0
+        elif half:
+            # Round-robin: fetch one station per call instead of all at once, cycling 1..N, N+1=1...
+            if not hasattr(varinit, "fetch_cycle"): varinit.fetch_cycle = 0
+            i = varinit.fetch_cycle % _r
+            print("Fetching: ", i+1)
+            _data = reformat_data(get_departure(num = str(i+1)))
+            varinit.fetch_cycle = (varinit.fetch_cycle + 1) % _r
+        else:
+            print("Fetching: ", 1)
+            _data = reformat_data(get_departure(num = "1"))
+            i = 0
+    finally:
+        _smooth["idle"] = False
+    # From here on nothing moves until the new picture is complete.
+    _old_scroll = _clear() or _old_scroll
+    varinit.traindata[i+1] = apply_clock_row(_data, is_clock_station=(i == 0))
         
     
     
@@ -1542,6 +1693,7 @@ def list_mode(mini=False, half=False):
                 _full_dest_w = 0
                 _max_px = 0
                 _line_col_w = 0
+                _cell_scroll = False
                 if varinit.rotated or varinit.display.width <= 64:
                     _w = varinit.if_long if varinit.rotated else varinit.display.width
                     _max_px = _w - strlen(all[3])
@@ -1583,8 +1735,12 @@ def list_mode(mini=False, half=False):
                         # The name ends at least three dark columns before the time of its own column.
                         _lead = line_col if (multi_station_line_id and not is_msg_row) else 0
                         _max_px = (_col_r - strlen(all[3])) - (_col_l + _lead) - (2 if all[3] else 0)
-                        while len(all[2]) > 0 and strlen(all[2]) > max(0, _max_px):
-                            all[2] = all[2][:-1]
+                        if _dest_scroll and not is_msg_row and _max_px >= 10 and strlen(all[2]) > _max_px:
+                            _cell_scroll = True           # too long: it scrolls inside its column (below)
+                            while len(all[2]) > 0 and strlen(all[2]) > CELL_W: all[2] = all[2][:-1]
+                        else:
+                            while len(all[2]) > 0 and strlen(all[2]) > max(0, _max_px):
+                                all[2] = all[2][:-1]
                 mins = all[2]
 
                 if mini: all[2] = mins
@@ -1681,7 +1837,29 @@ def list_mode(mini=False, half=False):
                     varinit.overlay_tg.hidden = False
                 else:
                     renderstring(all[3], 100+x, 0, 0, inv, mini=mini, sys_msg=min_color, start_x=mins_start_x)
-                    renderstring(dest, 100+x, 0, 0, inv, mini=mini, sys_msg=(clock_color if is_clock_row else False), start_x=multiple_offset + added_space_w)
+                    _drawn = False
+                    if _cell_scroll:
+                        # The whole name goes into a bitmap of its own; the part that fits is
+                        # copied into the list, and moved on by dest_scroll_tick.
+                        _row_step = 6 if mini else 8
+                        _key = int(record) * 100 + x
+                        _cb = _cell_bmp(_key, _row_step)
+                        _cb.fill(0)
+                        _dest_px = renderstring(dest, 100+x, 0, 0, inv, mini=mini, target_bmp=_cb, target_offs=0)
+                        _tg_x = multiple_offset + added_space_w
+                        _overflow = _dest_px - _max_px
+                        _st = _old_scroll.get(_key)
+                        if not (_st and _st.get("text") == dest and _st["overflow"] == _overflow and _st["start_x"] == _tg_x):
+                            _st = {"overflow": _overflow, "pos": 0, "dir": 1, "text": dest,
+                                   "pause_end": time.monotonic() + 2.0, "start_x": _tg_x}
+                        _st["bmp"] = _cb; _st["w"] = _max_px; _st["y"] = x * _row_step
+                        if _overflow > 0 and _copy_window(topbottom, _cb, _tg_x, x * _row_step, _st["pos"], _max_px):
+                            varinit.dest_scroll_state[_key] = _st
+                            _drawn = True
+                        else:
+                            while len(dest) > 0 and strlen(dest) > max(0, _max_px): dest = dest[:-1]
+                    if not _drawn:
+                        renderstring(dest, 100+x, 0, 0, inv, mini=mini, sys_msg=(clock_color if is_clock_row else False), start_x=multiple_offset + added_space_w)
                     if _show_line:
                         renderstring(line, 100+x, 0, 0, inv, mini=mini, sys_msg=lin_color, start_x=_line_x)
                 if x > varinit.if_tall // 8 - 1: continue
@@ -1769,7 +1947,7 @@ def low_fetch():
         print("Low fetch state:", reason or "ended")
         if reason and not varinit.low_state: varinit.low_next = now + LOW_FETCH_INTERVAL
         if not reason and varinit.low_state != "sleep":   # leaving "sleep" happens inside a fetch already
-            varinit.shared["scroll_timer"] = now - varinit.updatedelay - 1   # fetch right away
+            varinit.shared["scroll_timer"] = 0   # fetch right away
         varinit.low_state = reason
         nightcheck(); refresh()   # the timer switching on or off shows at once, not at the next redraw
     if not reason: return False

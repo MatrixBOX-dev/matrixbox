@@ -20,8 +20,7 @@ if "apps" in os.listdir():
 # (red while the filesystem is read-only). Words are placed by their ink, so the
 # blank rows in the glyph cells don't push the logo out of its band.
 # _LOGO_STYLE 0: "Matrix" in font_small, "BOX" in font_large, left-aligned.
-# _LOGO_STYLE 1: "BOX" in the same font as "Matrix", and the whole word
-#                centred on the panel's width (XS 64, X/2X 128, XL 192).
+# _LOGO_STYLE 1: "BOX" in the same font as "Matrix", left-aligned as well.
 _LOGO_STYLE = 1
 _LOGO_GAP = 0                       # pixels between "Matrix" and "BOX" in style 0
 _LOGO_BAND_TOP = 1
@@ -54,8 +53,8 @@ def _logo_box_font():
 
 def _logo_layout():
     """Origins for 'Matrix' and 'BOX' (BOX right after Matrix), their ink
-    bottom-aligned and the pair centred vertically in the band. Style 0 starts
-    at x=0; style 1 centres the word on the panel's width."""
+    bottom-aligned and the pair centred vertically in the band. Both styles
+    start at x=0."""
     fs, fb = load_screen.font_small, _logo_box_font()
     mat_w = load_screen.strlen("Matrix", fs)
     mat_top, mat_bot = _logo_ink(fs, "Matrix")
@@ -64,7 +63,7 @@ def _logo_layout():
     box_y = _LOGO_BAND_TOP + (_LOGO_BAND_H - ink_h) // 2 - box_top - _LOGO_UP
     mat_y = box_y + box_bot - mat_bot
     if _LOGO_STYLE == 1:
-        x0 = max(0, (load_screen.display.width - mat_w - load_screen.strlen("BOX", fb)) // 2)
+        x0 = 0          # left-aligned on every board
         return (x0, mat_y), (x0 + mat_w, box_y)
     return (0, mat_y), (mat_w + _LOGO_GAP, box_y)
 
