@@ -62,7 +62,6 @@ while not varinit.exit:
     varinit.first_start = False
     if stop_wifi: wifi.radio.stop_ap()
     x = 1
-    _dest_step_at = 0
     while wifi.radio.connected == True and not varinit.exit:            # MAINLOOP ###########################
         x = 1 - x
         if x: 
@@ -76,7 +75,8 @@ while not varinit.exit:
             set_skin(_skin)          # (down)loads a plugin skin and calls its on_enter()
             _skin = get_skin()       # re-read: set_skin() falls back to "list" on failure
         if _skin == "list":
-            if time.monotonic() > varinit.shared["scroll_timer"] + updatedelay: varinit.shared["scroll_timer"] = list_mode()
+            # (waits for a moment when no text is moving; see list_update_due)
+            if functions.list_update_due(): varinit.shared["scroll_timer"] = list_mode()
         elif _skin == "scroll":
             if varinit.display.width > 64:
                 varinit.tg2.x -= 1
@@ -91,27 +91,5 @@ while not varinit.exit:
         if _skin == "list": ticker_tick()
         else: ticker_hide()
         # Dest TileGrid smooth scroll (runs every main-loop iteration in listmode)
-        if _skin == "list" and int(varinit.settings.get("dest_scroll", 1)):
-            try:
-                # One pixel per step, at most 25 steps a second. A name moves left until its end
-                # is visible, waits, moves back to its start, waits, and so on.
-                _nt = time.monotonic()
-                _scrolled = False
-                if _nt >= _dest_step_at:
-                    for _rx, _rs in varinit.dest_scroll_state.items():
-                        _ov = _rs["overflow"]
-                        if _ov <= 0: continue
-                        if _nt < _rs.get("pause_end", 0): continue
-                        _dir = _rs.get("dir", 1)
-                        _pos = _rs["pos"] + _dir
-                        _rs["pos"] = _pos
-                        varinit.dest_tgs[_rx].x = _rs["start_x"] - _pos
-                        if _pos >= _ov or _pos <= 0:
-                            _rs["dir"] = -_dir
-                            _rs["pause_end"] = _nt + 1.5
-                        _scrolled = True
-                    if _scrolled:
-                        _dest_step_at = _nt + 0.04
-                        refresh()
-            except: pass
+        if _skin == "list": functions.dest_scroll_tick()
         
