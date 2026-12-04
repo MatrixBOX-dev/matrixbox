@@ -39,8 +39,6 @@ TOOL_FOLLOWUP = ("\nContinue using JSON. If done, answer with no tools. "
 # Filenames containing "settings" are covered too (per-app settings hold WiFi
 # passwords and API keys), see _is_secret().
 _SECRET_PATHS = ("/settings.txt", "/ai_log.json", "/ai_notes.txt")
-# Firmware the AI may read but not change.
-_SYSTEM_PATHS = ("/boot.py", "/main.py", "/safemode.py")
 
 _TOOL_SPECS = (
     ("read_file", "Read UTF-8 text. Byte offsets and limits; a chunk finishes its last character.",
@@ -99,17 +97,11 @@ def _is_secret(p):
     return "settings" in name and (name.endswith(".txt") or name.endswith(".json"))
 
 
-def _is_system(p):
-    return p in _SYSTEM_PATHS or p == "/lib" or p.startswith("/lib/")
-
-
 def _guard(path, write):
     """Normalise a path the model supplied and refuse protected ones."""
     p = _norm(path)
     if _is_secret(p):
         raise ValueError("Protected file, not available to the AI: " + p)
-    if write and _is_system(p):
-        raise ValueError("System file, read-only for the AI: " + p)
     return p
 
 
