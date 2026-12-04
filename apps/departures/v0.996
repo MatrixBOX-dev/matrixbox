@@ -8,5 +8,6 @@
 "v0.993" : ["Cleaner display messages: no icons or symbols, grey status texts on an empty screen", "Save and WiFi errors are shown on the settings page", "XS: traffic disruption messages scroll on the last row, with a colour choice", "Clock is always the top row; colours White, Gray, Orange", "Station name shown centred on its own"],
 "v0.994" : ["List layout fixes on X, XL and 2X: clock row centring, line ID length 0, columns with several stations", "Long names scroll with the large font too", "Traffic disruption messages on the last row on every board", "Clock row no longer takes the place of a departure", "Timetable-only dot before the time", "Display texts in English only; own no-departures text removed"],
 "v0.995" : ["Moving text no longer stops while new departures are fetched: the list updates when a message has left the screen or the names stand still", "Long destination names scroll with several stations side by side"],
+"v0.996" : ["With several stations side by side the name ends three columns before the time", "Settings page: black buttons, \"Orange tone\", \"Rotate display 90\u00b0\""],
 "icon":0,
 "emoji":"🚉"}

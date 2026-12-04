@@ -78,7 +78,7 @@ small{font-size:.8rem;color:var(--muted)}
 .seg button{height:28px;padding:0 10px}
 .scr-btn{height:30px;padding:0 12px;background:var(--surface2);color:var(--muted);border:1px solid var(--border);border-radius:8px;font-size:.8rem;font-weight:700;cursor:pointer;transition:all .15s}
 .scr-btn.act{background:#000;color:#fff;border-color:transparent}
-.spin{display:inline-block;width:.8rem;height:.8rem;border:2px solid rgba(0,0,0,.25);border-top-color:#000;border-radius:50%;animation:sp .6s linear infinite}
+.spin{display:inline-block;width:.8rem;height:.8rem;border:2px solid rgba(255,255,255,.35);border-top-color:#fff;border-radius:50%;animation:sp .6s linear infinite}
 @keyframes sp{to{transform:rotate(360deg)}}
 @keyframes guide-pulse{0%,100%{box-shadow:0 0 0 0 rgba(255,138,31,0)}60%{box-shadow:0 0 0 5px rgba(255,138,31,.35)}}
 .page a{text-decoration:none}

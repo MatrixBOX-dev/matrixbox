@@ -160,7 +160,7 @@ PAGE_TPL = """<!DOCTYPE html>
 <div class="toggle-row"><span class="toggle-label">{T_POWER}</span><input type="text" id="power" class="form-control" style="width:80px" placeholder="{POWER_VAL}" data-p="power" data-e="blur"></div>
 <div class="toggle-row"><span class="toggle-label">{T_TONE}</span><div style="display:flex;gap:10px">{TONE_SWATCHES}</div></div>
 {FONT_SIZE_ROW}
-<div class="toggle-row"><span class="toggle-label">{T_ROTATION}</span><button type="button" class="btn btn-sm btn-dark" data-u="/?rotate=1">90&deg;</button></div>
+<div class="toggle-row"><span class="toggle-label">{T_ROTATION}</span><button type="button" class="btn btn-sm btn-dark" data-u="/?rotate=1">Rotate</button></div>
 <div class="toggle-row"><span class="toggle-label">{T_LINE_LENGTH}<br><small>{T_LINE_LENGTH_HELP}</small></span><input type="text" id="line_length" class="form-control" style="width:80px" placeholder="{LINE_LENGTH_VAL}" data-p="line_length" data-e="blur"></div>
 <div class="toggle-row"><span class="toggle-label">{T_SHOW_LINES}</span><input type="text" id="show_lines" class="form-control" style="width:160px" placeholder="{SHOW_LINES_VAL}" data-p="show_lines" data-e="blur"></div>
 <div class="toggle-row"><span class="toggle-label">Remove from destination names</span><input type="text" id="strip_dest" class="form-control" style="width:160px" placeholder="{STRIP_DEST_VAL}" data-p="strip_dest" data-e="blur" data-enc="1"></div>

@@ -68,10 +68,21 @@ def _logo_layout():
     return (0, mat_y), (mat_w + _LOGO_GAP, box_y)
 
 def _logo_box_color():
+    return _LOGO_BOX_COLOR          # always orange; an unlocked drive shows as a red dot (_logo_dot)
+
+def _logo_dot():
+    # Unlocked drive (the computer can write, the board cannot): one red pixel after "BOX" on
+    # the bottom row of the letters, like a full stop. The same dot as "timetable only" in Departures.
     try:
-        return _LOGO_RO_COLOR if storage.getmount("/").readonly else _LOGO_BOX_COLOR
+        if not storage.getmount("/").readonly: return
     except Exception:
-        return _LOGO_BOX_COLOR
+        return
+    fb = _logo_box_font()
+    (mx, my), (bx, by) = _logo_layout()
+    px = bx + load_screen.strlen("BOX", fb) + 1
+    py = by + _logo_ink(fb, "BOX")[1]
+    win = load_screen.window
+    if 0 <= px < win.width and 0 <= py < win.height: win[px, py] = _LOGO_RO_COLOR
 
 def _logo_glyph(ch, x, y, font, color):
     # Same bit convention as load_screen.pprint(); returns the glyph advance.
@@ -108,6 +119,7 @@ def logo_static():
     (mx, my), (bx, by) = _logo_layout()
     _logo_text("Matrix", mx, my, load_screen.font_small, _LOGO_MATRIX_COLOR)
     _logo_text("BOX", bx, by, _logo_box_font(), _logo_box_color())
+    _logo_dot()
 
 show_logo = logo_static  # web_interface redraws the logo through this name
 
