@@ -1,4 +1,4 @@
-#from fetch_data import fetch
+﻿#from fetch_data import fetch
 #from load_settings import savesettings
 from __main__ import *
 import __main__
@@ -806,6 +806,7 @@ _NAV_ICON_PATHS = {
     "x": '<path d="M18 6 6 18M6 6l12 12"/>',
     "terminal": '<polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/>',
     "download": '<path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M5 21h14"/>',
+    "sparkle": '<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 17v4M17 19h4"/>',
 }
 
 def _nav_icon(name):
@@ -919,6 +920,7 @@ def navbar(title=None, app=False):
 {led_item}
 <a class="nav-menu-item" href="/system/fm">{_nav_icon("folder")} File Manager</a>
 <a class="nav-menu-item" href="/system/cmd">{_nav_icon("terminal")} Terminal</a>
+<a class="nav-menu-item" href="/chat">{_nav_icon("sparkle")} Agent</a>
 {download_item}
 {action_item}
 </div>
@@ -932,6 +934,44 @@ function _pf(){{fetch('/system/perf').then(function(r){{return r.json()}}).then(
 document.addEventListener('click',function(){{document.querySelectorAll('.nav-menu-list.open').forEach(function(e){{e.classList.remove('open')}})}});
 if(location.pathname==='/'){{var _h=document.getElementById('nav-home-item');if(_h)_h.remove();}}</script>"""
 
+def _dark_enabled():
+    try:
+        open("/dark_mode.txt").close()
+        return True
+    except OSError:
+        return False
+
+def _dark_css():
+    if not _dark_enabled():
+        return ""
+    return """
+body, .page { background:#0b0b0f !important; color:#f5f5f5 !important; }
+.card { background:#18181f !important; color:#f5f5f5 !important; border-color:#333 !important; }
+.section-title, h1, h2, h3, label, p, span, td, th, summary { color:#f5f5f5 !important; }
+input, select, textarea { background:#22222b !important; color:#ffffff !important; border-color:#555 !important; }
+a { color:#7fd3ff !important; }
+"""
+
+def _darkmode_card():
+    label = "On" if _dark_enabled() else "Off"
+    return ('<div class="card"><div class="section-title">Display Theme</div>'
+            '<button type="button" class="btn btn-full" '
+            'onclick="fetch(\'/system/darkmode\').then(function(){location.reload()})">'
+            'Dark mode: ' + label + '</button></div>')
+
+@ampule.route("/system/darkmode", method="GET")
+def darkmode_toggle(request):
+    try:
+        if _dark_enabled():
+            import os
+            os.remove("/dark_mode.txt")
+        else:
+            with open("/dark_mode.txt", "w") as f:
+                f.write("1")
+    except OSError:
+        pass
+    return (302, {"Location": "/system/settings"}, "")
+
 def header(title="Settings", app=False):
     nav = navbar(title, app)
     return f"""<!DOCTYPE html>
@@ -941,7 +981,7 @@ def header(title="Settings", app=False):
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link rel="icon" type="image/svg+xml" href="/system/favicon.svg?v=2">
     <title>{title}</title>
-    <style>{css()}</style>
+    <style>{css()}{_dark_css()}</style>
 </head>
 <body>{nav}<div class="page">"""
 
@@ -957,7 +997,7 @@ def _shell(content, title="MatrixBox", frag="/f/apps", app=False):
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <link rel="icon" type="image/svg+xml" href="/system/favicon.svg?v=2">
 <title>{title}</title>
-<style>{css()}</style>
+<style>{css()}{_dark_css()}</style>
 </head>
 <body>{nav}<div class="page" id="content">{content}</div>
 <script>
@@ -1179,7 +1219,7 @@ def _settings_content():
     app_card = f'<div class="card"><div class="section-title">App Behavior</div><div class="app-behavior">{app_html}</div></div>' if app_html else ""
     adv_card = f'<div class="card"><details><summary>Advanced <span class="caret">&#9660;</span></summary>{adv_html}</details></div>' if adv_html else ""
     return """<div class="logo"><h1>Settings</h1><p>Configure your device</p></div>
-""" + _quick_actions_card() + wlan.config_card() + f"""
+""" + _quick_actions_card() + wlan.config_card() + _darkmode_card() + f"""
 <form id="settingsform" onsubmit="sav(event)">
 {main_card}
 {app_card}
@@ -1447,6 +1487,7 @@ def _system_perf(request):
 ####################################################
 
 import cmd
+import ai_chat
 import filemanager
 import wlan
 
@@ -1501,228 +1542,3 @@ def _repl(request):
         return (200, {}, '{"ok":false,"output":"' + out + '"}')
 
 
-####################################################
-# AI AGENT PAGE
-####################################################
-
-def _ai_content():
-    from load_settings import settings as _s
-    _sets = _s()
-    _aip = _sets.get("ai_provider") or "openai"
-    _aim = json.dumps(_sets.get("ai_model") or "").replace("<", "\\u003c")
-    _key_status = "A key is stored. Leave blank to keep it for this provider." if _sets.get("ai_key") else "No key stored."
-    def _sel(v): return ' selected' if _aip == v else ''
-    return f"""<div class="logo"><h1>&#x1F916; AI Agent</h1><p>Chat with AI to modify your MatrixBox</p></div>
-<div class="card" id="ai-chat">
-<div id="ai-log" style="max-height:50vh;overflow-y:auto;margin-bottom:12px;font-size:.88rem"></div>
-<textarea id="ai-input" rows="3" placeholder="Ask the AI to read, modify, or create files..."
-style="width:100%;background:var(--surface2);border:1.5px solid var(--border);border-radius:var(--r);padding:10px 13px;color:var(--text);font-size:.95rem;font-family:inherit;outline:none;resize:vertical"></textarea>
-<div style="display:flex;gap:8px;margin-top:8px">
-<button class="btn btn-full" id="ai-send" onclick="_aiSend()">&#x2728; Send</button>
-<button class="btn btn-sm btn-ghost" onclick="_aiClear()">Clear</button>
-<button class="btn btn-sm btn-ghost" onclick="_aiSync(this)" title="Download latest prompt from repo">&#x2B07; Pull prompt</button>
-<button class="btn btn-sm btn-ghost" id="ai-restart" style="display:none" onclick="if(confirm('Restart device?'))fetch('/reset',{{method:'POST'}})">Restart device</button>
-</div>
-<p>Tools can change files and execute code on this device. Use only on a trusted network.
-Requests may take a minute per step; the device loop waits during cloud calls. Never run an unbounded loop.</p>
-</div>
-<div class="card" style="margin-top:12px"><div class="section-title">AI Settings</div>
-<p>GitHub Models was retired July 30, 2026. Neither classic nor fine-grained PATs can restore its inference API.
-GitHub Copilot access is separate. Use a provider API key, not a GitHub PAT.</p>
-<p>For OpenAI: open <a href="https://platform.openai.com/api-keys" target="_blank" rel="noopener noreferrer">API keys</a>,
-create a project key, configure API billing and usage alerts, then enter it below.
-A ChatGPT subscription does not include API billing. Use a tool-capable Chat Completions model available to your account.</p>
-<label>Provider</label>
-<select id="ai_prov" onchange="_aip2()">
-<option value="github"{_sel('github')}>GitHub Models (retired)</option>
-<option value="anthropic"{_sel('anthropic')}>Anthropic (Claude)</option>
-<option value="openai"{_sel('openai')}>OpenAI</option>
-<option value="gemini"{_sel('gemini')}>Google Gemini</option>
-<option value="openrouter"{_sel('openrouter')}>OpenRouter</option>
-</select>
-<label>API Key</label>
-<input type="password" id="ai_key" autocomplete="new-password" placeholder="Enter provider API key...">
-<p>{_key_status}</p>
-<label>Model</label>
-<input type="text" id="ai_model" placeholder="Provider model ID">
-<p>OpenAI/OpenRouter use native tool calling. Anthropic/Gemini retain the legacy JSON tool protocol.
-Keys are stored in settings.txt on device flash, not encrypted. Do not share that file.</p>
-<button class="btn btn-full" style="margin-top:8px" onclick="_aisave(this)">Save AI Settings</button>
-<button class="btn btn-full" style="margin-top:8px" onclick="_aiTest(this)">Test saved connection (no device tools)</button>
-</div>
-<script>
-var _aiLog=document.getElementById('ai-log');
-var _aiIn=document.getElementById('ai-input');
-var _aiBusy=false;
-function _aiJSON(url,options){{
-return fetch(url,options).then(function(r){{return r.json().then(function(d){{
-if(!r.ok)throw new Error(d.error||'HTTP '+r.status);return d;
-}})}});
-}}
-function _aiMsg(role,text){{
-var d=document.createElement('div');
-d.style.cssText='padding:8px 10px;margin:4px 0;border-radius:8px;white-space:pre-wrap;word-break:break-word;';
-if(role==='user'){{d.style.background='var(--surface3)';d.style.borderLeft='3px solid var(--accent)';}}
-else if(role==='error'){{d.style.background='var(--surface2)';d.style.borderLeft='3px solid #ff4444';d.style.color='#ff7070';}}
-else if(role==='tool'){{d.style.background='var(--surface)';d.style.borderLeft='3px solid var(--accent2)';d.style.fontSize='.8rem';d.style.color='var(--muted)';}}
-else{{d.style.background='var(--surface2)';d.style.borderLeft='3px solid var(--accent2)';}}
-d.textContent=text;_aiLog.appendChild(d);_aiLog.scrollTop=_aiLog.scrollHeight;}}
-function _aiSend(){{
-var msg=_aiIn.value.trim();if(!msg)return;
-if(_aiBusy)return;
-if(msg.length>4000){{_aiMsg('error','Message exceeds 4000 characters.');return;}}
-_aiBusy=true;
-_aiMsg('user',msg);_aiIn.value='';
-var btn=document.getElementById('ai-send');btn.disabled=true;btn.textContent='Thinking...';
-_aiJSON('/ai/chat',{{method:'POST',body:msg}}).then(function(d){{
-if(d.reply)_aiMsg('assistant',d.reply);
-if(d.error)_aiMsg('error',d.error);
-if(d.complete===false&&!d.error)_aiMsg('error','Task incomplete.');
-document.getElementById('ai-restart').style.display=d.restart_required?'':'none';
-if(d.results&&d.results.length){{
-d.results.forEach(function(r){{
-var s=r.tool+(r.path?' '+r.path:'')+(r.ok?' OK':' FAILED');
-if(r.error)s+=' - '+r.error;
-if(r.entries){{s+='\\n';r.entries.forEach(function(e){{if(typeof e==='object')s+=e.name+(e.size!=null?' ('+e.size+'b)':'')+' ';else s+=e+' '}});}}
-if(r.total!=null)s+='\\nTotal: '+(r.total/1024).toFixed(1)+'KB, Used: '+(r.used/1024).toFixed(1)+'KB, Free: '+(r.free/1024).toFixed(1)+'KB';
-if(r.output)s+='\\n'+r.output;
-if(r.content)s+='\\n'+r.content.substring(0,500);
-_aiMsg('tool',s);
-}});}}
-}}).catch(function(e){{_aiMsg('error','Connection error: '+e.message);
-}}).finally(function(){{_aiBusy=false;btn.disabled=false;btn.innerHTML='&#x2728; Send';}});
-}}
-function _aiClear(){{
-if(!confirm('Clear conversation history?'))return;
-if(_aiBusy){{_aiMsg('error','Wait for the current request to finish.');return;}}
-_aiJSON('/ai/clear',{{method:'POST'}}).then(function(){{_aiLog.innerHTML='';_aiMsg('assistant','History cleared. How can I help?');}}).catch(function(e){{_aiMsg('error',e.message);}});
-}}
-function _aiSync(btn){{
-btn.disabled=true;var t=btn.textContent;btn.textContent='...';
-_aiJSON('/ai/refresh-prompt',{{method:'POST'}}).then(function(d){{
-_aiMsg(d.ok?'assistant':'error','Pull: '+d.result);
-}}).catch(function(e){{_aiMsg('error',e.message);}}).finally(function(){{btn.disabled=false;btn.textContent=t;}});
-}}
-function _aip2(){{document.getElementById('ai_model').value='';document.getElementById('ai_key').value='';}}
-document.getElementById('ai_model').value={_aim};
-function _aisave(btn){{
-btn.disabled=true;
-var b={{provider:document.getElementById('ai_prov').value,key:document.getElementById('ai_key').value.trim(),model:document.getElementById('ai_model').value.trim()}};
-_aiJSON('/ai/settings',{{method:'POST',headers:{{'Content-Type':'application/json'}},body:JSON.stringify(b)}}).then(function(){{
-document.getElementById('ai_key').value='';_aiMsg('assistant','AI settings saved. Test the connection next.');
-}}).catch(function(e){{_aiMsg('error',e.message);}}).finally(function(){{btn.disabled=false;}});
-}}
-function _aiTest(btn){{
-btn.disabled=true;
-_aiJSON('/ai/test',{{method:'POST'}}).then(function(d){{_aiMsg(d.ok?'assistant':'error',d.ok?'Connection OK: '+d.reply:d.error);
-}}).catch(function(e){{_aiMsg('error',e.message);}}).finally(function(){{btn.disabled=false;}});
-}}
-_aiIn.addEventListener('keydown',function(e){{if(e.key==='Enter'&&!e.shiftKey){{e.preventDefault();_aiSend();}}}});
-_aiJSON('/ai/history').then(function(h){{
-if(h.length===0){{_aiMsg('assistant','Hello! I can read, write, and modify any file on your MatrixBox. What would you like to do?');return;}}
-h.forEach(function(m){{_aiMsg(m.role,m.content);}});
-}}).catch(function(e){{_aiMsg('error','History: '+e.message);}});
-</script>"""
-
-@ampule.route('/ai')
-def _ai_route(request):
-    return (200, {}, _shell(_ai_content(), "AI Agent", "/f/ai"))
-
-@ampule.route('/f/ai')
-def _f_ai(request):
-    return (200, {}, _ai_content())
-
-@ampule.route('/ai/chat', method='POST')
-def _ai_chat(request):
-    import ai_agent
-    import gc
-    gc.collect()
-    try:
-        provider = settings.get("ai_provider", "")
-        key = settings.get("ai_key", "")
-        model = settings.get("ai_model", "")
-        result = ai_agent.chat(request.body, provider, key, model)
-        return (200, {}, json.dumps(result))
-    except Exception as e:
-        print("AI chat error:", type(e).__name__)
-        return (500, {}, json.dumps({"error": str(e)}))
-
-@ampule.route('/ai/settings', method='POST')
-def _ai_settings(request):
-    try:
-        data = json.loads(request.body)
-        if not isinstance(data, dict):
-            raise ValueError("Expected AI settings object")
-        provider, key, model = data.get("provider"), data.get("key", ""), data.get("model")
-        if provider == "github":
-            raise ValueError("GitHub Models is retired. Choose another provider; do not enter a PAT.")
-        if provider not in ("openai", "openrouter", "anthropic", "gemini"):
-            raise ValueError("Unknown AI provider")
-        if not isinstance(key, str) or not isinstance(model, str) or not model.strip():
-            raise ValueError("Enter a valid API key and model")
-        key, model = key.strip(), model.strip()
-        if not key and provider == settings.get("ai_provider"):
-            key = settings.get("ai_key", "")
-        if not key:
-            raise ValueError("Enter an API key for the selected provider")
-        if any(key.startswith(prefix) for prefix in ("github_pat_", "ghp_", "gho_")):
-            raise ValueError("A GitHub token cannot authenticate this provider")
-        if len(key) > 1024 or len(model) > 200:
-            raise ValueError("API key or model is too long")
-        updated = dict(settings)
-        updated.update({"ai_provider": provider, "ai_key": key, "ai_model": model})
-        if not savesettings(updated):
-            return (500, {}, json.dumps({"error": "Could not save settings. The device filesystem may be read-only."}))
-        settings.update(updated)
-        return (200, {}, '{"ok":true}')
-    except (ValueError, TypeError) as e:
-        return (400, {}, json.dumps({"error": str(e)}))
-
-@ampule.route('/ai/test', method='POST')
-def _ai_test(request):
-    try:
-        import ai_agent
-        result = ai_agent.test_connection(settings.get("ai_provider", ""),
-                                          settings.get("ai_key", ""), settings.get("ai_model", ""))
-        return (200, {}, json.dumps(result))
-    except Exception as e:
-        print("AI connection test error:", type(e).__name__)
-        return (500, {}, json.dumps({"error": str(e)}))
-
-@ampule.route('/ai/history')
-def _ai_history(request):
-    try:
-        import ai_agent
-        return (200, {}, json.dumps(ai_agent.get_history()))
-    except Exception as e:
-        print("AI history error:", type(e).__name__)
-        return (500, {}, json.dumps({"error": str(e)}))
-
-@ampule.route('/ai/clear', method='POST')
-def _ai_clear(request):
-    try:
-        import ai_agent
-        ai_agent.clear_history()
-        import gc; gc.collect()
-    except Exception as e:
-        print("AI history clear error:", type(e).__name__)
-        return (500, {}, json.dumps({"error": str(e)}))
-    return (200, {}, '{"ok":true}')
-
-@ampule.route('/ai/push-prompt', method='POST')
-def _ai_push(request):
-    try:
-        import ai_agent
-        r = ai_agent._push_prompt()
-        return (200, {}, json.dumps({"ok": r == "ok", "result": r}))
-    except Exception as e:
-        return (200, {}, json.dumps({"ok": False, "result": str(e)}))
-
-@ampule.route('/ai/refresh-prompt', method='POST')
-def _ai_refresh(request):
-    try:
-        import ai_agent
-        r = ai_agent._refresh_prompt()
-        return (200, {}, json.dumps({"ok": r == "ok", "result": r}))
-    except Exception as e:
-        return (200, {}, json.dumps({"ok": False, "result": str(e)}))
