@@ -90,6 +90,19 @@ def _free_space():
     s = os.statvfs("/")
     return s[0] * s[3]  # block size * free blocks
 
+def _space_needed(downloads):
+    # Bytes of free storage an install needs for these (name, data, mode) files, counted from the
+    # current folder. A file is written over the one it replaces, so only what it grows by counts
+    # (in whole storage blocks). Text gets a little extra for letters that take two bytes.
+    bs = os.statvfs("/")[0] or 512
+    need = 0
+    for fname, data, mode in downloads:
+        try: old = os.stat(str(fname))[6]
+        except OSError: old = 0
+        new = len(data) + (len(data) // 50 if mode == "w" else 0)
+        need += max(0, (new + bs - 1) // bs - (old + bs - 1) // bs) * bs
+    return need + 4 * bs      # the new version marker and the folder entries
+
 def _total_space():
     s = os.statvfs("/")
     return s[0] * s[2]  # block size * total blocks
@@ -321,6 +334,21 @@ def install_app(app, third_party=False, _retried=False):
         # Pass 2: all downloads OK, write to disk
         window.fill(0)
         display.refresh()
+        # Not enough storage: stop before the first write. A write that runs out of room leaves
+        # a cut-off file behind, and the app (or the system) would not start with it.
+        try: _need, _free = _space_needed(downloads), _free_space()
+        except Exception as e:
+            print("space check:", e); _need, _free = 0, 1
+        if _need > _free:
+            downloads = None
+            gc.collect()
+            pprint("Storage full", color="white", line=-1, _refresh=True)
+            _why = ("Install of " + ("system" if app == "/" else str(app)) + " stopped: not enough storage (" + _fmt_size(_need) + " needed, "
+                    + _fmt_size(_free) + " free). Nothing was changed. Delete an app or a downloaded skin and try again.")
+            load_settings.notify(_why, "error")
+            load_settings.log_error(_why)
+            time.sleep(2)
+            return
         for fname, data, mode in downloads:
             try:
                 with open(str(fname), mode) as f: f.write(data)
@@ -343,6 +371,10 @@ def install_app(app, third_party=False, _retried=False):
             # still offers the update, and no restart is asked for.
             _back_to_home_screen()
             return
+        # Readme and licence files that older versions downloaded: give the storage back
+        for _junk in _REPO_ONLY_FILES:
+            try: os.remove(("/" if app == "/" else "/" + app + "/") + _junk)
+            except OSError: pass
         # Update cached version: local now matches remote
         try:
             r_vers = getattr(load_settings, 'remote_versions', {})
@@ -399,6 +431,67 @@ _cached_apps = None
 _THIRD_PARTY_APPS_API = "https://api.github.com/repos/MatrixBOX-dev/3rd_party_apps/git/trees/main?recursive=1"
 _THIRD_PARTY_APPS_RAW = "https://raw.githubusercontent.com/MatrixBOX-dev/3rd_party_apps/refs/heads/main/"
 
+def _store_api_url():
+    """Address of the repository's file list at GitHub ("" when repository_url is not a GitHub one)."""
+    try:
+        owner, repo = _repo_api_base()
+        if "raw.githubusercontent.com" not in settings["repository_url"] or not owner or not repo: return ""
+        return f"https://api.github.com/repos/{owner}/{repo}/git/trees/main?recursive=1"
+    except Exception as e:
+        print("store api url:", e)
+        return ""
+
+_REPO_ONLY_FILES = ("README.md", "LICENSE.md", "LICENSE", ".gitignore")
+
+def _catalog_from_paths(paths):
+    """Builds the catalogue ({app: [files]}, "/" = the system) from the repository's file paths
+    and keeps it in RAM. The paths come from the board's own download (get_updates) or from the
+    browser, which fetches them from GitHub itself so the board does not stop answering."""
+    global _cached_apps
+    apps = {}
+    root_files = []
+    for path in paths:
+        if not isinstance(path, str) or not path or path[0] == "/" or "\\" in path or ".." in path.split("/"): continue
+        parts = path.split("/")
+        # Readme and licence files stay in the repository: a board has no use for them.
+        if parts[-1] in _REPO_ONLY_FILES: continue
+        if len(parts) == 1:
+            root_files.append(parts[0])
+            continue
+        if parts[0] == "apps" and len(parts) > 2:
+            dirname = parts[1]
+            filename = "/".join(parts[2:])
+        elif parts[0] == "lib":
+            dirname = parts[0]
+            filename = "/".join(parts[1:])
+        else:
+            continue
+        if dirname not in apps: apps[dirname] = []
+        apps[dirname].append(filename)
+    # System = root files + lib folder
+    system_files = root_files[:]
+    if "lib" in apps:
+        for f in apps["lib"]:
+            system_files.append("lib/" + f)
+    apps["/"] = system_files
+    # Keep only dirs with __init__.py, "lib", or root "/"
+    apps = {k: v for k, v in apps.items() if k in ("/", "lib") or "__init__.py" in v}
+    # Extract remote versions from version files
+    _remote_vers = {}
+    for k, files in apps.items():
+        for f in files:
+            fn = f.split("/")[-1]
+            if fn[0:1] == "v" and fn[1:2].isdigit():
+                _remote_vers[k] = fn[1:]
+                break
+    if not system_files and len(apps) < 2:
+        raise ValueError("the file list is empty")
+    load_settings.remote_versions = _remote_vers
+    # App metadata (description, icon, changelog) is loaded lazily per app by the page
+    load_settings.remote_ver_data = {}
+    _cached_apps = apps
+    return apps
+
 def get_updates(force=False):
     global _cached_apps
     if _cached_apps is not None and not force:
@@ -416,45 +509,7 @@ def get_updates(force=False):
             resp.close()
         if not isinstance(tree, list):
             raise ValueError("catalog response does not contain a file tree")
-        apps = {}
-        root_files = []
-        for item in tree:
-            if item["type"] != "blob": continue
-            path = item["path"]
-            parts = path.split("/")
-            if len(parts) == 1:
-                root_files.append(parts[0])
-                continue
-            if parts[0] == "apps" and len(parts) > 2:
-                dirname = parts[1]
-                filename = "/".join(parts[2:])
-            elif parts[0] == "lib":
-                dirname = parts[0]
-                filename = "/".join(parts[1:])
-            else:
-                continue
-            if dirname not in apps: apps[dirname] = []
-            apps[dirname].append(filename)
-        # System = root files + lib folder
-        system_files = root_files[:]
-        if "lib" in apps:
-            for f in apps["lib"]:
-                system_files.append("lib/" + f)
-        apps["/"] = system_files
-        # Keep only dirs with __init__.py, "lib", or root "/"
-        apps = {k: v for k, v in apps.items() if k in ("/", "lib") or "__init__.py" in v}
-        # Extract remote versions from version files
-        _remote_vers = {}
-        for k, files in apps.items():
-            for f in files:
-                fn = f.split("/")[-1]
-                if fn[0:1] == "v" and fn[1:2].isdigit():
-                    _remote_vers[k] = fn[1:]
-                    break
-        load_settings.remote_versions = _remote_vers
-        # App metadata (description, icon, changelog) is loaded lazily per app by the page
-        load_settings.remote_ver_data = {}
-        _cached_apps = apps
+        apps = _catalog_from_paths([item["path"] for item in tree if item["type"] == "blob"])
     except Exception as e:
         print("get_updates error:", e)
         apps = None
@@ -1331,18 +1386,72 @@ function _sdRun(base,apps){
         return get(base+'apps/'+x[0]+'/v'+x[1]).then(function(d){_sdApply(x[0],d)}).catch(function(){miss.push(x[0])});
     })).then(function(){slow(0)});
 }
+// GitHub is asked by the browser, not by the board: while the board downloads, it answers nothing
+// else (up to a minute on a weak WiFi signal). The board only downloads when the browser cannot.
+var _GH_STORE=""" + json.dumps(_store_api_url()) + """,_GH_TP_API=""" + json.dumps(_THIRD_PARTY_APPS_API) + """,_GH_TP_RAW=""" + json.dumps(_THIRD_PARTY_APPS_RAW) + """;
+function _gh(u,asText){
+    var c=window.AbortController?new AbortController():null,t=setTimeout(function(){if(c)c.abort()},8000);
+    return fetch(u,c?{signal:c.signal}:{}).then(function(r){
+        if(!r.ok)throw new Error('HTTP '+r.status);
+        return asText?r.text():r.json();
+    }).then(function(d){clearTimeout(t);return d},function(e){clearTimeout(t);throw e});
+}
+function _storeFromGitHub(){
+    if(!_GH_STORE)return Promise.reject(new Error('no GitHub address'));
+    return _gh(_GH_STORE).then(function(d){
+        var p=[],i,x;
+        if(!d||!d.tree||!d.tree.length)throw new Error('no file list');
+        for(i=0;i<d.tree.length;i++){x=d.tree[i];if(x.type==='blob'&&(x.path.indexOf('/')<0||/^(apps|lib)\\//.test(x.path)))p.push(x.path);}
+        if(!p.length)throw new Error('no files');
+        return fetch('/f/store',{method:'POST',body:JSON.stringify(p)});
+    }).then(function(r){if(!r.ok)throw new Error('board refused the list');return r;});
+}
 function _loadStore(force){
     var box=document.getElementById('store-list');
     if(!box)return;
     box.innerHTML='<div style="display:flex;justify-content:center;align-items:center;gap:10px;padding:24px 0;color:var(--muted);font-size:.85rem"><span style="display:inline-block;width:18px;height:18px;border:2px solid var(--surface3);border-top-color:var(--accent);border-radius:50%;animation:spin .6s linear infinite"></span>Loading apps...</div>';
-    fetch('/f/store'+(force?'?reload=1':'')).then(function(r){return r.text().then(function(h){if(!r.ok)throw new Error(h);return h;})})
+    _storeFromGitHub().catch(function(){return fetch('/f/store'+(force?'?reload=1':''));})
+    .then(function(r){return r.text().then(function(h){if(!r.ok)throw new Error(h);return h;})})
     .then(function(h){if(!document.body.contains(box))return;box.innerHTML=h;_run(box);_sdStart();})
     .catch(function(){if(!document.body.contains(box))return;box.innerHTML='<div style="text-align:center;padding:16px"><p style="color:#ff7777;margin-bottom:12px">Store loading failed. Check your connection and try again.</p><button class="btn btn-sm btn-warning" onclick="_loadStore(true)">Try again</button></div>';});
+}
+function _thirdPartyFromGitHub(){
+    var ok=/^[A-Za-z0-9_-]+$/;
+    return _gh(_GH_TP_API).then(function(d){
+        var names=[],i,p;
+        if(!d||!d.tree)throw new Error('no file list');
+        for(i=0;i<d.tree.length;i++){p=d.tree[i].path.split('/');if(d.tree[i].type==='blob'&&p.length===2&&p[1]==='__init__.py'&&ok.test(p[0])&&names.indexOf(p[0])<0)names.push(p[0]);}
+        names.sort();
+        return Promise.all(names.map(function(a){
+            return _gh(_GH_TP_RAW+a+'/__init__.py',true).then(function(src){
+                var m={},re=/^[ \\t]*(_RAW|_API|_PREFIX)[^"\\n]*"([^"]*)"/gm,q;
+                while((q=re.exec(src)))m[q[1]]=q[2];
+                if(!m._RAW||!m._API||!m._PREFIX)throw new Error('no source');
+                return _gh(m._API).then(function(t){
+                    var vf='',j,rel;
+                    for(j=0;j<t.tree.length;j++){
+                        if(t.tree[j].type!=='blob'||t.tree[j].path.indexOf(m._PREFIX)!==0)continue;
+                        rel=t.tree[j].path.slice(m._PREFIX.length);
+                        if(/^v[0-9]/.test(rel)&&rel>vf)vf=rel;
+                    }
+                    if(!vf)return [a,'',{}];
+                    return _gh(m._RAW+m._PREFIX+vf).then(function(v){
+                        var o={};
+                        if(v&&v.description)o.description=v.description;
+                        if(v&&v[vf])o[vf]=v[vf];
+                        return [a,vf.slice(1),o];
+                    });
+                });
+            }).catch(function(){return [a,'',{}];});
+        }));
+    }).then(function(rows){return fetch('/f/third-party',{method:'POST',body:JSON.stringify(rows)});})
+    .then(function(r){if(!r.ok)throw new Error('board refused the list');return r;});
 }
 function _loadThirdPartyApps(btn){
     var box=document.getElementById('third-party-content');
     btn.disabled=true;btn.textContent='Loading...';
-    fetch('/f/third-party').then(function(r){return r.text().then(function(h){if(!r.ok)throw new Error(h);return h;})})
+    _thirdPartyFromGitHub().catch(function(){return fetch('/f/third-party');})
+    .then(function(r){return r.text().then(function(h){if(!r.ok)throw new Error(h);return h;})})
     .then(function(h){box.innerHTML=h;_run(box);})
     .catch(function(){box.innerHTML='<p style="color:#ff7777;margin:8px 0">3rd party apps failed to load.</p><button class="btn btn-sm btn-warning" onclick="_loadThirdPartyApps(this)">Try again</button>';});
 }
@@ -1350,8 +1459,10 @@ function _loadThirdPartyReadme(){
     var notice=document.getElementById('third-party-readme');
     if(!notice)return;
     notice.textContent='Loading notice...';
-    fetch('/f/third-party-readme').then(function(r){
-        return r.text().then(function(text){if(!r.ok)throw new Error(text);return text;});
+    _gh(_GH_TP_RAW+'README.md',true).catch(function(){
+        return fetch('/f/third-party-readme').then(function(r){
+            return r.text().then(function(text){if(!r.ok)throw new Error(text);return text;});
+        });
     }).then(function(text){notice.textContent=text;})
     .catch(function(){
         notice.innerHTML='Notice could not be loaded. <button class="btn btn-sm btn-warning" onclick="_loadThirdPartyReadme()">Try again</button>';
@@ -1376,8 +1487,22 @@ def _f_download(request):
 
 @ampule.route("/f/store")
 def _f_store(request):
+    # Fallback: the board downloads the file list itself and answers nothing else meanwhile.
     force = request.params.get("reload") == "1"
     return (200, {}, list_available_apps(get_updates(force)))
+
+@ampule.route("/f/store", method="POST")
+def _f_store_from_browser(request):
+    # The Apps page fetched the repository's file list from GitHub in the browser and hands the
+    # paths over (a JSON list), so the board has nothing to download and keeps answering.
+    try:
+        paths = json.loads(request.body)
+        if not isinstance(paths, list): raise ValueError("not a list of paths")
+        apps = _catalog_from_paths(paths)
+    except Exception as e:
+        print("store file list from the browser:", e)
+        return (400, {"Content-Type": "text/plain; charset=utf-8"}, "File list not usable")
+    return (200, {}, list_available_apps(apps))
 
 @ampule.route("/f/store-detail")
 def _f_store_detail(request):
@@ -1401,22 +1526,60 @@ def _f_store_detail(request):
             return (503, {}, "{}")
     return (200, {}, json.dumps(cache[app]))
 
+_THIRD_PARTY_FAILED = '<p style="color:#ff7777;margin:8px 0">3rd party apps failed to load.</p><button class="btn btn-sm btn-warning" onclick="_loadThirdPartyApps(this)">Try again</button>'
+_APP_NAME_CHARS = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-"
+
 @ampule.route("/f/third-party")
 def _f_third_party(request):
+    # Fallback: the board downloads the list and each app's details itself (several downloads,
+    # nothing else is answered meanwhile).
     try:
         apps = _get_third_party_apps()
     except Exception as e:
         print("third-party app catalog error:", e)
-        return (503, {}, '<p style="color:#ff7777;margin:8px 0">3rd party apps failed to load.</p><button class="btn btn-sm btn-warning" onclick="_loadThirdPartyApps(this)">Try again</button>')
-    if not apps:
-        return (200, {}, '<p style="color:var(--muted);margin:8px 0">No 3rd party apps are available.</p>')
-    cards = ""
+        return (503, {}, _THIRD_PARTY_FAILED)
+    items = []
     for app in apps:
         try:
             _, _, _, remote_version, metadata = _third_party_app_metadata(app)
         except Exception as e:
             print("third-party app metadata error for " + app + ":", e)
             remote_version, metadata = "", {}
+        items.append((app, remote_version, metadata))
+    return (200, {}, _third_party_cards(items))
+
+@ampule.route("/f/third-party", method="POST")
+def _f_third_party_from_browser(request):
+    # The Apps page fetched the list and the details from GitHub in the browser and hands them
+    # over as JSON: [[app, version, {"description": ..., "v<version>": [...]}], ...].
+    items = []
+    try:
+        rows = json.loads(request.body)
+        if not isinstance(rows, list): raise ValueError("not a list of apps")
+        for row in rows:
+            if not isinstance(row, list) or len(row) != 3: continue
+            app, remote_version, metadata = row
+            if not isinstance(app, str) or not app or not all(c in _APP_NAME_CHARS for c in app): continue
+            if not isinstance(remote_version, str) or not all(c in "0123456789." for c in remote_version): remote_version = ""
+            if not isinstance(metadata, dict): metadata = {}
+            # Only the texts the list shows, as plain text.
+            _esc = lambda t: str(t).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+            clean = {}
+            if metadata.get("description"): clean["description"] = _esc(metadata["description"])[:300]
+            changes = metadata.get("v" + remote_version)
+            if remote_version and isinstance(changes, list): clean["v" + remote_version] = [_esc(c)[:200] for c in changes[:20]]
+            items.append((app, remote_version, clean))
+    except Exception as e:
+        print("third-party list from the browser:", e)
+        return (400, {}, _THIRD_PARTY_FAILED)
+    return (200, {}, _third_party_cards(items))
+
+def _third_party_cards(items):
+    """The 3rd party list as HTML. items: (app, version in the repository, its version info)."""
+    if not items:
+        return '<p style="color:var(--muted);margin:8px 0">No 3rd party apps are available.</p>'
+    cards = ""
+    for app, remote_version, metadata in items:
         installed = False
         try:
             installed = "__init__.py" in os.listdir("/" + app)
@@ -1455,7 +1618,7 @@ def _f_third_party(request):
             f'<div style="display:flex;gap:6px;flex-shrink:0;margin-left:8px">{actions}</div></div>'
             + details + '</div>'
         )
-    return (200, {}, cards)
+    return cards
 
 @ampule.route("/f/third-party-readme")
 def _f_third_party_readme(request):

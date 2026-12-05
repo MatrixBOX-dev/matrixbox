@@ -31,6 +31,8 @@ if not varinit.settings.get("dest_scroll_std"):
 disp_init()
 if varinit.display.width <= 64 or varinit.display.height > 32:
     varinit.settings["listmode"] = 1
+# (a 2X with the scroll view chosen: the list flag made the scroll view fail after a restart)
+if varinit.display.width > 64 and get_skin() == "scroll": varinit.settings["listmode"] = 0
 scroll_mode()
 #################################
 try:
@@ -80,6 +82,7 @@ while not varinit.exit:
         elif _skin == "scroll":
             if varinit.display.width > 64:
                 varinit.tg2.x -= 1
+                functions.scroll_second_tick()      # 2X with two stations: rows 3 and 4
                 refresh(int(delay + varinit.settings["scroll"]) + 1 * (delay*2))
                 if varinit.tg2.x < -varinit.scrollsum: scroll_mode()
                 elif time.monotonic() > varinit.shared["scroll_timer"] + updatedelay and shared["loop_counter"] >= 0: scroll_mode()

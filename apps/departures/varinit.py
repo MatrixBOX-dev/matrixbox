@@ -21,7 +21,6 @@ deviations_delay = 1
 button_delay = 15000
 delay = 0.05
 traindata = {}
-no_of_screens_flag = 2
 timer = ""
 temperature_timer = False
 temperature_threshold = 89
@@ -33,7 +32,6 @@ newstation = ""
 scrollsum = " "
 ap_name = ""
 results = ""
-city = "Stockholm"
 html_cache = ""
 datadict = {}
 netlist = []
@@ -45,8 +43,6 @@ active_message = 0
 socket_timeout = 50
 reset_timer = 0
 exit = False
-ping_list = []
-ping = 0
 port = 80
 dns = False
 currentfont = 0
@@ -65,7 +61,6 @@ new_version_available = 0
 server_msg = False   # True while the data server sends a message other than "Loading..."
 new_ver = 0
 starttime = time.monotonic()
-uptime = ""
 show_station_timer = time.monotonic()
 show_station_interval = 400
 cpver = 8
@@ -149,6 +144,14 @@ shared = {"loop_counter":-5,
           "startup":1}
 
 cached_departure_data = {}
+cached_departure_at = {}
+# Scroll view with two stations (2X): the layers of station 2 (rows 3 and 4), made on first use
+top2 = None; bottom2 = None; tg1b = None; tg2b = None
+scroll_target = None      # (top, bottom) bitmaps renderstring writes to instead of station 1's
+scrollsum2 = 0
+scroll2_on = False      # station number -> time.monotonic() when its data was loaded
+fetch_fails = {}              # station number -> calls to the server that failed in a row
+server_time = None            # (time.monotonic(), server time) at the last answer that carried a date
 use_cached_data = False
 
 traffic_dict = {"METRO":settings["METRO"],
