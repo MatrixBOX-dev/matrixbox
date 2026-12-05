@@ -1,5 +1,0 @@
-{"description":"Live airplane positions",
-"v0.985" : ["first version"],
-"v0.986" : ["Screen stays off after saving settings when it was switched off in the menu", "No data is fetched while the screen is off"],
-"icon":0,
-"emoji":"🛩️"}

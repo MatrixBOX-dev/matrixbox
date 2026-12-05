@@ -4,7 +4,7 @@ import displayio
 from __main__ import *
 import load_settings
 from check_button import check_if_button_pressed
-from web_interface import header as web_header, footer as web_footer
+from web_interface import navbar as web_navbar, css as web_css
 
 # `from __main__ import *` above only copies whatever window/display/palette
 # etc. objects existed in __main__'s namespace at this exact moment -- it's a
@@ -105,12 +105,23 @@ palette[6] = (10, 10, 10)
 # ── Settings ────────────────────────────────────────────────────────────────
 SETTINGS_FILE = "flights_settings.json"
 
+# Countries with an airport-board data source: code -> (name, API base URL).
+# Only Sweden for now. Add an entry here (and it appears in the page's country
+# list) when more are supported. The base URL is airport/mode/date-suffixed
+# by fetch_flights().
+COUNTRIES = {
+    "se": ("Sweden", "https://api.swedavia.se/flightinfo/v2"),
+}
+
+# Error text used when the board has no API key yet (shown on the board).
+NO_KEY_ERR = "no API key"
+
 DEFAULT_SETTINGS = {
+    "mode": "map",          # "map" (default), or the airport board: "departures", "arrivals", "both"
+    "country": "se",        # key into COUNTRIES; selects the airport-board data source
     "airport": "ARN",
-    "mode": "departures",   # "departures", "arrivals", "both", or "map"
     "refresh": 60,          # seconds between API calls
-    "api_endpoint": "https://api.swedavia.se/flightinfo/v2",  # base URL only; airport/mode/date are appended
-    "api_key": "25efc6c73b5b44428059e7dfc8348242",
+    "api_key": "",          # the user's own key for the airport-board API; none is built in
     "font": "small",        # "mini", "small", or "large"
     "show_title": 1,        # 0 = hide title row
     "tz_offset": 1,         # UTC offset in hours (1 = Stockholm CET, 2 = CEST)
@@ -126,6 +137,9 @@ DEFAULT_SETTINGS = {
     # anonymous.
     "opensky_client_id": "",
     "opensky_client_secret": "",
+    # Advanced: aircraft sprite size ("default" = 11 px, "small" = 7 px) and colour.
+    "plane_size": "default",
+    "plane_color": "#501400",   # the original dim orange
 }
 
 settings_pv = dict(DEFAULT_SETTINGS)
@@ -202,8 +216,10 @@ def load_pv_settings():
     else:
         settings_note = "Using defaults (" + why + ")"
     print("flights:", settings_note, "mode =", settings_pv["mode"])
+    # Map only (see the settings route): ignore a saved airport-board mode.
+    settings_pv["mode"] = "map"
     # Heal values that older versions saved still URL-encoded
-    for k in ("api_endpoint", "api_key", "airport"):
+    for k in ("api_key", "airport"):
         settings_pv[k] = ampule.url_decoder(str(settings_pv.get(k, "")))
 
 load_pv_settings()
@@ -490,13 +506,9 @@ def _utc_to_local_hhmm(t_val):
         return "??:??"
 
 def _base_endpoint():
-    """Return the API base URL, stripping any /{airport}/{mode}/{date} suffix
-    left over from older saved settings."""
-    base = settings_pv.get("api_endpoint", "").rstrip("/")
-    for m in ("/arrivals/", "/departures/"):
-        if m in base:
-            base = base.split(m)[0].rsplit("/", 1)[0]
-    return base
+    """API base URL for the chosen country (see COUNTRIES). Falls back to
+    Sweden if a saved country is no longer known."""
+    return COUNTRIES.get(settings_pv.get("country", "se"), COUNTRIES["se"])[1]
 
 # A fresh socketpool.SocketPool + TLS context + adafruit_requests.Session on
 # every single fetch call is a known memory-fragmentation trap on
@@ -1074,15 +1086,48 @@ _PLANE_NE = (
     "...........",
 )
 
+# "Small" planes: the same idea on a 7x7 grid, for the "Small" plane size.
+_PLANE_SMALL_SIZE = 7
+_PLANE_SMALL_N = (
+    "...#...",
+    "...#...",
+    "...#...",
+    "#######",
+    "...#...",
+    "..###..",
+    "...#...",
+)
+_PLANE_SMALL_NE = (
+    "......#",
+    "...#.#.",
+    "....#..",
+    ".#.#.#.",
+    "..#....",
+    "...#...",
+    ".......",
+)
+
+def _plane_icon_size():
+    """Sprite size in pixels: 11 (default) or 7 (small)."""
+    return _PLANE_SMALL_SIZE if settings_pv.get("plane_size") == "small" else _PLANE_ICON_SIZE
+
+def _plane_color():
+    """RGB colour for the plane sprites, from the saved '#rrggbb' setting."""
+    c = str(settings_pv.get("plane_color", "#501400"))
+    try:
+        return (int(c[1:3], 16), int(c[3:5], 16), int(c[5:7], 16))
+    except Exception:
+        return (80, 20, 0)
+
 def _rot90(rows):
     """Rotate a square pattern 90 degrees clockwise."""
     n = len(rows)
     return tuple("".join(rows[n - 1 - x][y] for x in range(n)) for y in range(n))
 
-def _plane_patterns():
+def _plane_patterns(small=False):
     """N, NE, E, SE, S, SW, W, NW, all derived from the two drawn above."""
     out = []
-    n, ne = _PLANE_N, _PLANE_NE
+    n, ne = (_PLANE_SMALL_N, _PLANE_SMALL_NE) if small else (_PLANE_N, _PLANE_NE)
     for _ in range(4):
         out.append(n)
         out.append(ne)
@@ -1091,6 +1136,8 @@ def _plane_patterns():
 
 _plane_bitmap = None
 _plane_tilegrids = []
+_plane_size = _PLANE_ICON_SIZE   # size the current sprites were built at
+_plane_style_dirty = False       # set when size/colour change; rebuilt on next update
 
 def _remove_plane_layer():
     """Remove every sprite from tile_groupgroup, keeping only the shared
@@ -1108,13 +1155,15 @@ def _init_plane_sprites():
     first). Appends the TileGrids to `tile_groupgroup` (the same Group that
     already holds the background `tile_group`, see lib/load_screen.py) so
     they render on top of whatever basemap is currently in `window`."""
-    global _plane_bitmap, _plane_tilegrids
+    global _plane_bitmap, _plane_tilegrids, _plane_size
     if _plane_bitmap is not None:
         return
     _remove_plane_layer()  # drop sprites left behind by an earlier run that crashed
-    _plane_bitmap = displayio.Bitmap(_PLANE_ICON_SIZE * _PLANE_ICON_DIRS, _PLANE_ICON_SIZE, 2)
-    for d, pattern in enumerate(_plane_patterns()):
-        x0 = d * _PLANE_ICON_SIZE
+    size = _plane_icon_size()
+    _plane_size = size
+    _plane_bitmap = displayio.Bitmap(size * _PLANE_ICON_DIRS, size, 2)
+    for d, pattern in enumerate(_plane_patterns(size == _PLANE_SMALL_SIZE)):
+        x0 = d * size
         for y, row in enumerate(pattern):
             for x, ch in enumerate(row):
                 if ch == "#":
@@ -1124,12 +1173,12 @@ def _init_plane_sprites():
     plane_palette.make_transparent(0)
     # Darker orange, like the plane drawn for this app, at this app's dimmed
     # brightness. This sprite has its OWN local Palette, not the shared one.
-    plane_palette[1] = (80,20,0)
+    plane_palette[1] = _plane_color()
     palette[5] = (10,10,10)
     for _ in range(_PLANE_SLOTS):
         tg = displayio.TileGrid(
             _plane_bitmap, pixel_shader=plane_palette,
-            tile_width=_PLANE_ICON_SIZE, tile_height=_PLANE_ICON_SIZE)
+            tile_width=size, tile_height=size)
         tg.hidden = True
         tile_groupgroup.append(tg)
         _plane_tilegrids.append(tg)
@@ -1151,6 +1200,11 @@ def _update_plane_sprites():
     center, scattering them to wrong or off-screen positions and making it
     look like aircraft had simply vanished or glitched rather than that a
     fresh fetch for the new view just hasn't completed yet."""
+    global _plane_style_dirty
+    if _plane_style_dirty:
+        # Size or colour was changed on the web page: rebuild the sprites.
+        _plane_style_dirty = False
+        _remove_plane_layer()
     _init_plane_sprites()
     stale = _planes_viewport_key is None or _planes_viewport_key != _viewport_key()
     n = 0 if stale else min(len(planes), _PLANE_SLOTS)
@@ -1161,8 +1215,8 @@ def _update_plane_sprites():
             p = planes[i]
             lat, lon = _extrapolate_position(p, elapsed)
             x, y = _project(lat, lon)
-            tg.x = x - _PLANE_ICON_SIZE // 2
-            tg.y = y - _PLANE_ICON_SIZE // 2
+            tg.x = x - _plane_size // 2
+            tg.y = y - _plane_size // 2
             bucket = int(round((p["track"] % 360) / 45.0)) % _PLANE_ICON_DIRS
             tg[0] = bucket
             tg.hidden = False
@@ -1197,22 +1251,14 @@ def render_map():
 
 def fetch_flights():
     global flights, last_fetch, fetch_error
-    api_endpoint = settings_pv.get("api_endpoint", "")
-    api_key      = settings_pv.get("api_key", "")
-    if not api_endpoint:
-        # No endpoint configured yet — demo data filtered by current local time
-        demo = [
-            {"flight": "SK 123", "dest": "OSL", "time": "18:40", "status": "On time"},
-            {"flight": "AY 666", "dest": "HEL", "time": "18:55", "status": "Boarding"},
-            {"flight": "LH 456", "dest": "FRA", "time": "19:10", "status": "Delayed"},
-            {"flight": "SK 001", "dest": "CPH", "time": "19:25", "status": "On time"},
-            {"flight": "BA 123", "dest": "LHR", "time": "19:40", "status": "On time"},
-            {"flight": "FR 789", "dest": "BCN", "time": "20:05", "status": "On time"},
-            {"flight": "TK 010", "dest": "IST", "time": "20:30", "status": "Cancelled"},
-        ]
-        flights = _filter_future(demo, _now_hhmm())
+    api_endpoint = _base_endpoint()
+    api_key      = settings_pv.get("api_key", "").strip()
+    if not api_key:
+        # No key yet: nothing to fetch. Show that on the board instead of
+        # invented flights, and send no network request.
+        flights = []
         last_fetch = time.monotonic()
-        fetch_error = ""
+        fetch_error = NO_KEY_ERR
         return
 
     try:
@@ -1376,7 +1422,9 @@ def render():
     shown = _upcoming_flights(max(1, min(BOARD_FLIGHTS, visible)))
 
     if not shown:
-        if fetch_error:
+        if fetch_error == NO_KEY_ERR:
+            msg = "Add API key"
+        elif fetch_error:
             msg = "No data"
         elif last_fetch:
             msg = "No flights"
@@ -1449,6 +1497,10 @@ def _flight_line(flight):
 with open("flights.html") as f:
     _html_tpl = f.read()
 
+def _attr(s):
+    """Escape text for use inside a double-quoted HTML attribute."""
+    return str(s).replace("&", "&amp;").replace('"', "&quot;").replace("<", "&lt;").replace(">", "&gt;")
+
 def make_html():
     mode = settings_pv["mode"]
     cur_fnt = settings_pv.get("font", "small")
@@ -1480,10 +1532,30 @@ def make_html():
             status_txt += " | OpenSky auth: " + (_opensky_auth_error or "OK")
     else:
         status_txt = "Last fetch: " + str(int(time.monotonic() - last_fetch)) + "s ago" if last_fetch else "Not fetched yet"
-        if fetch_error:
+        if fetch_error == NO_KEY_ERR:
+            status_txt = "No API key yet. Paste your key under Airport board."
+        elif fetch_error:
             status_txt = "Error: " + fetch_error
+    # Live map is the default view; the airport board is the optional one.
+    is_map = (mode == "map")
+    country_code = settings_pv.get("country", "se")
+    if country_code not in COUNTRIES:
+        country_code = "se"
+    country_list = "".join(
+        "<a href='#' data-c='" + c + "' onclick=\"pickCountry('" + c + "','" + COUNTRIES[c][0] + "');return false\">" + COUNTRIES[c][0] + "</a>"
+        for c in sorted(COUNTRIES, key=lambda c: COUNTRIES[c][0]))
     body = (_html_tpl
         .replace("{MODE}",      mode)
+        .replace("{COUNTRY}",   country_code)
+        .replace("{COUNTRY_NAME}", COUNTRIES[country_code][0])
+        .replace("{COUNTRY_LIST}", country_list)
+        .replace("{MAP_ON}",    "on" if is_map else "")
+        .replace("{BOARD_ON}",  "" if is_map else "on")
+        .replace("{MAP_HIDE}",  "" if is_map else "hidden")
+        .replace("{BOARD_HIDE}", "hidden" if is_map else "")
+        .replace("{DEP_ON}",    "on" if mode == "departures" else "")
+        .replace("{ARR_ON}",    "on" if mode == "arrivals" else "")
+        .replace("{BOTH_ON}",   "on" if mode == "both" else "")
         .replace("{AIRPORT}",   settings_pv["airport"])
         .replace("{REFRESH}",   str(settings_pv["refresh"]))
         .replace("{SEL_MINI}",  sel_mini)
@@ -1491,25 +1563,33 @@ def make_html():
         .replace("{SEL_LARGE}", sel_large)
         .replace("{CHK_TITLE}",  chk_title)
         .replace("{TZ_OFFSET}",  tz_off)
-        .replace("{ENDPOINT}",  settings_pv.get("api_endpoint", ""))
-        .replace("{APIKEY}",    settings_pv.get("api_key", ""))
+        .replace("{APIKEY}",    _attr(settings_pv.get("api_key", "")))
         .replace("{CHK_GRAYSCALE}", chk_gray)
         .replace("{MAP_LAT}",     str(settings_pv.get("map_lat", 0)))
         .replace("{MAP_LON}",     str(settings_pv.get("map_lon", 0)))
         .replace("{MAP_ZOOM}",    str(settings_pv.get("map_zoom", 8)))
         .replace("{MAP_RADIUS}",  str(settings_pv.get("map_radius_nm", 150)))
+        .replace("{SIZE_DEFAULT_SEL}", "selected" if settings_pv.get("plane_size") != "small" else "")
+        .replace("{SIZE_SMALL_SEL}",   "selected" if settings_pv.get("plane_size") == "small" else "")
+        .replace("{PLANE_COLOR}", _attr(settings_pv.get("plane_color", "#501400")))
         .replace("{OPENSKY_CLIENT_ID}",     settings_pv.get("opensky_client_id", ""))
         .replace("{OPENSKY_CLIENT_SECRET}", settings_pv.get("opensky_client_secret", ""))
         .replace("{NOTE}",      settings_note)
         .replace("{STATUS}",    status_txt))
-    return web_header("flights", app=True) + body + web_footer()
+    # Same page shell as Departures: the system stylesheet and navbar, then the
+    # app's own rules and content (flights.html).
+    return ("<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"UTF-8\">"
+            "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">"
+            "<link rel=\"icon\" type=\"image/svg+xml\" href=\"/system/favicon.svg?v=2\">"
+            "<title>Flights</title><style>" + web_css() + "</style></head><body>"
+            + web_navbar("Flights", app=True) + "<div class=\"page\">" + body + "</div></body></html>")
 
 _pending_planes = False   # set by index(): viewport changed, refetch aircraft
 _pending_redraw = False   # set by index(): settings changed, redraw + refetch
 
 @ampule.route("/", method="GET")
 def index(request):
-    global _pending_planes, _pending_redraw, _basemap_next_try
+    global _pending_planes, _pending_redraw, _basemap_next_try, _plane_style_dirty
     p = request.params
     changed = False
     # Snapshot viewport-affecting values before applying any changes, so we
@@ -1529,8 +1609,10 @@ def index(request):
     if "airport" in p:
         # ampule leaves request params URL-encoded — decode free-text values
         settings_pv["airport"] = ampule.url_decoder(p["airport"]).strip().upper()[:4]; changed = True
-    if "mode" in p and p["mode"] in ("departures", "arrivals", "both", "map"):
-        settings_pv["mode"] = p["mode"]; changed = True
+    # Map only: the airport board code stays in place but is not reachable from
+    # the page or from saved settings.
+    if "mode" in p and p["mode"] == "map":
+        settings_pv["mode"] = "map"; changed = True
     if "refresh" in p:
         try: settings_pv["refresh"] = max(10, min(300, int(p["refresh"]))); changed = True
         except: pass
@@ -1541,8 +1623,8 @@ def index(request):
     if "tz" in p:
         try: settings_pv["tz_offset"] = max(-12, min(14, int(p["tz"]))); changed = True
         except: pass
-    if "endpoint" in p:
-        settings_pv["api_endpoint"] = ampule.url_decoder(p["endpoint"]).strip(); changed = True
+    if "country" in p and p["country"] in COUNTRIES:
+        settings_pv["country"] = p["country"]; changed = True
     if "apikey" in p:
         settings_pv["api_key"] = ampule.url_decoder(p["apikey"]).strip(); changed = True
     if "map_lat" in p:
@@ -1563,6 +1645,17 @@ def index(request):
         settings_pv["opensky_client_id"] = ampule.url_decoder(p["opensky_client_id"]).strip(); changed = True
     if "opensky_client_secret" in p:
         settings_pv["opensky_client_secret"] = ampule.url_decoder(p["opensky_client_secret"]).strip(); changed = True
+    if "plane_size" in p and p["plane_size"] in ("default", "small"):
+        if settings_pv.get("plane_size") != p["plane_size"]:
+            _plane_style_dirty = True
+        settings_pv["plane_size"] = p["plane_size"]; changed = True
+    if "plane_color" in p:
+        c = ampule.url_decoder(p["plane_color"]).strip().lower()
+        # Only accept #rrggbb, so nothing else can reach the page or the palette.
+        if len(c) == 7 and c[0] == "#" and all(ch in "0123456789abcdef" for ch in c[1:]):
+            if settings_pv.get("plane_color") != c:
+                _plane_style_dirty = True
+            settings_pv["plane_color"] = c; changed = True
     if changed:
         save_ok, save_msg = save_settings()
         # Do NOT fetch anything from the network in here. This handler runs
