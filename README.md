@@ -32,8 +32,7 @@ device's hotspot, and the other by connecting it to a computer.
    [clock] or [paint]
 3. A new app is recognized on the device as a directory in the root folder
    (e.g. `/appname`) with a `__init__.py` file inside
-4. If you use a coding agent to write your apps, you can refer it to
-   `system_prompt.md` for general guidelines
+4. You can use the built-in agent with an Anthropic API key or point any coding agent to system_prompt.md
 
 ## Recover your device
 
