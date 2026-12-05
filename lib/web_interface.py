@@ -284,8 +284,11 @@ def install_app(app, third_party=False, _retried=False):
                 path = ""
                 for part in parts:
                     path = path + "/" + part if path else part
-                    try: os.mkdir(path)
-                    except: pass
+                    # os.stat is not guarded by the disk-write guard; only a real mkdir blanks the LEDs
+                    try: os.stat(path)
+                    except OSError:
+                        try: os.mkdir(path)
+                        except: pass
             print("File: ", file)
             _draw_progress(x, no_of_files, file)
             _url = (_ext_raw + _ext_prefix + file) if _ext_raw else (settings["repository_url"] + ("apps/" + app + "/" if app != "/" else "") + file)
