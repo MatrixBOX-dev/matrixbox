@@ -41,17 +41,6 @@ def temperature_check():
             import safemode
     else: varinit.temperature_timer = False
 
-def ping_screen():
-    while varinit.ping:
-        start_time = time.monotonic()
-        _data = fetch_data(*data_server(), args="/get_departures?country=se&operator=sl&station=9001", )
-        end_time = time.monotonic()
-        varinit.ping_list.append(int(end_time - start_time))
-        print("temp: ", str(round(microcontroller.cpu.temperature)))
-        if len(varinit.ping_list) > 5: varinit.ping_list.pop(0)
-        sysprint(str(varinit.ping_list), 0, color="red", shading=True, _refresh=True, ontop=True)
-    return True
-
 def ad_message():
     varinit.ad_timer = time.monotonic()
     data = fetch_data(host="data.t-skylt.se", port=89, args="/settings?ad")
@@ -223,11 +212,15 @@ def _list_rows():
     # (rows that fit on the screen, row height, font index) of the list as list_mode() draws it.
     s = varinit.settings
     mini = bool(s["mini"])
-    if varinit.rotated or varinit.display.width <= 64 or s["multiple"]: mini = True
+    if varinit.rotated or varinit.display.width <= 64 or side_by_side(): mini = True
     if s["long"] == -1 and not varinit.rotated: mini = True
     large = not mini and int(s.get("large_list", 0))
     step = 6 if mini else (13 if large else 8)
-    return max(1, varinit.display.height // step), step, (2 if mini else (0 if large else 1))
+    rows = varinit.display.height // step
+    # The large font is 12 pixels high in rows of 13: the last row does without the empty line
+    # under it, so 64 pixels hold five rows (and list_mode draws five), not four.
+    if large: rows = (varinit.display.height + 1) // step
+    return max(1, rows), step, (2 if mini else (0 if large else 1))
 
 def _wrap_text(text, width):
     # Words of a text over as many rows as needed for a width in pixels (current font).
@@ -416,8 +409,10 @@ def ticker_rows(trainlist):
     rows, step, _fi = _list_rows()
     if not _ticker["loaded"] or _ticker.get("font") != _fi: _ticker_load()
     ticker_color()
-    # last row of the list; with the large font the rows do not fill the height, so: the bottom
-    varinit.ticker_tg.y = (varinit.display.height - step) if step == 13 else (1 if step == 6 else 0) + (rows - 1) * step
+    # last row of the list; with the large font the rows may not fill the height, so: the bottom
+    # (unless the last row already ends at the bottom edge, as the five rows of a 64 pixel board do)
+    if step == 13: varinit.ticker_tg.y = (rows - 1) * step if rows * step > varinit.display.height else varinit.display.height - step
+    else: varinit.ticker_tg.y = (1 if step == 6 else 0) + (rows - 1) * step
     varinit.ticker_tg.hidden = False
     return True
 
@@ -514,14 +509,41 @@ def switch(_screen=True, _cls=False, force=False, wifi_screen=False):
         try: varinit.active_skin_ns["refresh_settings"]()
         except Exception as e: print("Skin refresh_settings error:", e)
 
+def merged_list():
+    # "Multiple stations" as one list: the departures of all chosen stations sorted by time and
+    # shown as if they came from one station, in every view and skin. On the XS it is the only way.
+    if not int(varinit.settings.get("multiple", 0)): return False
+    if varinit.display.width <= 64 and not varinit.rotated: return True
+    return bool(int(varinit.settings.get("merged_list", 0)))
+
+def side_by_side():
+    # "Multiple stations" with one column per station: list view, smallest font.
+    return bool(int(varinit.settings.get("multiple", 0))) and not merged_list()
+
+def merge_stations():
+    # The stations that go into the merged list: three on the XS and on an XL set to 3 stations.
+    if (varinit.display.width <= 64 and not varinit.rotated) or int(varinit.settings.get("long", 0)) == 1: return ("1", "2", "3")
+    return ("1", "2")
+
+def skins_allowed():
+    # The downloadable skins are drawn for boards at least 128 pixels wide: not for the XS (64x32).
+    return varinit.if_long > 64
+
 def get_skin():
-    return varinit.settings.get("skin", "list" if int(varinit.settings.get("listmode", 0)) else "scroll")
+    _skin = varinit.settings.get("skin", "list" if int(varinit.settings.get("listmode", 0)) else "scroll")
+    if _skin == "cyrillic": _skin = "list"       # was a "skin" that only added letters; they are built in now
+    if _skin not in ("scroll", "list") and not skins_allowed(): return "list"
+    return _skin
 
 def set_skin(skin_id):
     """Activate a display skin: built-in scroll/list, or a downloadable plugin."""
+    varinit.scroll2_on = False       # station 2 of the scroll view goes off the screen; the scroll view turns it on again
     if varinit.active_skin_ns and skin_id != varinit.active_skin_id and "on_exit" in varinit.active_skin_ns:
         try: varinit.active_skin_ns["on_exit"]()
         except Exception as e: print("Skin on_exit error:", e)
+    if skin_id not in ("scroll", "list") and not skins_allowed():
+        print("Skins are not available on this board size:", skin_id)
+        skin_id = "list"
     varinit.settings["skin"] = skin_id
     varinit.settings["listmode"] = 0 if skin_id == "scroll" else 1
     if skin_id in ("scroll", "list"):
@@ -529,11 +551,16 @@ def set_skin(skin_id):
         varinit.active_skin_ns = None
         return
     import skinloader
+    def _say(text):
+        # The settings page darkens the screen while a skin is switched (on_off_counter 0), and
+        # drawing a text checks that state: without this the message is drawn on a dark screen.
+        varinit.on_off_counter = 1
+        screen_message(text)
     try:
         if not skinloader.is_downloaded(skin_id):
-            screen_message("Downloading skin...")
+            _say("Downloading skin...")
         elif skin_id not in varinit.skin_update_checked and skinloader.check_for_update(skin_id):
-            screen_message("Updating skin...")
+            _say("Updating skin...")
             skinloader.update(skin_id)
         varinit.skin_update_checked.add(skin_id)
         ns = skinloader.load(skin_id)
@@ -762,6 +789,10 @@ def disp_init():
 
 
 def refresh(times = 2):
+    # Station 2 of the scroll view (2X) is only on screen while the scroll view itself is.
+    if varinit.tg2b is not None:
+        _h = not (varinit.scroll2_on and varinit.tg3.y == 32)
+        if varinit.tg2b.hidden != _h: varinit.tg1b.hidden = _h; varinit.tg2b.hidden = _h
     if "S2" in os.uname().machine:  # Träskylt:
         display.refresh(minimum_frames_per_second=0)
         return
@@ -960,6 +991,7 @@ def fetch_data(host, port=80, args="", headers = "", filetype="text"):
         date = x.split("Date:",1)[1]
         date = date.split("\r\n")[0]
         varinit.currenttime = convert_date(date)
+        varinit.server_time = (time.monotonic(), varinit.currenttime)
     except: pass
     print("--------------------------------------------------------- ")
     if varinit.if_long > 128 and not int(varinit.settings["listmode"]): version_delay(slowdown=2)
@@ -1041,10 +1073,15 @@ def traffic_parser(data, traffic_type, num="1"):
                 try: 
                     delay = all["deviations"][0] if rt_indicator else ""
                 except: delay = ""
-                dep = ["0", str(line["id"]), all["destination"], _minsleft, str(all["direction_code"]), all.get("color", ""), all.get("delay") or "", delay]
+                # A delay arrives as "+2" or, from some operators, as a number of minutes: skins get the text form.
+                _late = all.get("delay") or ""
+                if isinstance(_late, int): _late = ("+" if _late >= 0 else "") + str(_late)
+                dep = ["0", str(line["id"]), all["destination"], _minsleft, str(all["direction_code"]), all.get("color", ""), str(_late), delay,
+                       # for skins: the platform (operators that send one) and the departure as clock time
+                       str(all.get("platform") or ""), str(all["expected"].split("T")[1][:5])]
                 _strip_dest = varinit.settings.get("strip_dest", [])
                 if isinstance(_strip_dest, list):
-                    for _sd in _strip_dest:
+                    for _sd in sorted(_strip_dest, key=lambda p: -len(str(p))):
                         if _sd: dep[2] = dep[2].replace(_sd, "").strip()
                 if traffic_type != "METRO":
                     if line["transport_mode"] == traffic_type:
@@ -1061,8 +1098,29 @@ def traffic_parser(data, traffic_type, num="1"):
                             dataout.append(dep)
     return dataout
 
-def get_departure(num = "1", dataout = [["1", "Data error...","","",""]]):
+FETCH_FAILS_BEFORE_FAULT = 3      # calls to the server that have to fail in a row...
+FETCH_STALE_SECONDS = 300         # ...and how old the loaded departures have to be, before a fault text shows
+
+def _held_departures(num):
+    # A call to the server failed. The departures loaded last stay on the screen, counted down
+    # against the board's own clock, until several calls in a row have failed and that data is
+    # over five minutes old. Returns that data, or None when the fault text is due.
+    fails = varinit.fetch_fails.get(num, 0) + 1
+    varinit.fetch_fails[num] = fails
+    at = varinit.cached_departure_at.get(num)
+    if at is None or num not in varinit.cached_departure_data: return None
+    if fails >= FETCH_FAILS_BEFORE_FAULT and time.monotonic() - at > FETCH_STALE_SECONDS: return None
+    st = varinit.server_time
+    if st:
+        try: varinit.currenttime = st[1] + int(time.monotonic() - st[0])
+        except Exception as e: print("held clock:", e)
+    print("■ Fetch failed (" + str(fails) + "), keeping loaded departures for station", num)
+    return varinit.cached_departure_data[num]
+
+def get_departure(num = "1", dataout = [["1", "Data error...","","",""]], _single=False):
     varinit.server_msg = False
+    # Merged list: whoever asks for "the" departures (list, scroll view, any skin) gets all stations as one.
+    if num == "1" and not _single and merged_list(): return merge_departures(merge_stations())
     if varinit.settings["stations"][num]["siteid"] == "00" or not varinit.settings["stations"][num]["operator"]: return _prompt(dicts.language[varinit.settings["language"]]["settings"]["select_operator"])
     if varinit.settings["stations"][num]["siteid"] == "0": return _prompt(_D().get("search_station", "Search station"))
     if varinit.settings["stations"][num]["siteid"] == "000": return _prompt(_D()["select_station"])
@@ -1078,6 +1136,7 @@ def get_departure(num = "1", dataout = [["1", "Data error...","","",""]]):
         varinit.use_cached_data = False
         print("■ Using cached data for station", num)
     else:
+      _held = False
       try: 
         temperature_check()
         _stn = varinit.settings["stations"][num]
@@ -1089,29 +1148,37 @@ def get_departure(num = "1", dataout = [["1", "Data error...","","",""]]):
             _data = fetch_data(*data_server(), args='/get_departures?country=' + _stn["country"] + '&operator=' + _stn["operator"] + "&station=" + str(_stn["siteid"]))
             if _data: data = json.loads(_data)
             else:
-                varinit.active_message = True
-                if str(wifi.radio.ipv4_address) == "0.0.0.0":   ########
-                    pass#wifi.radio.enabled = False                  ######## TESTAR
-                return _status(_D().get("no_connection", "No connection"))
+                data = _held_departures(num)
+                if data is None:
+                    varinit.active_message = True
+                    return _status(_D().get("no_connection", "No connection"))
+                _held = True
       except Exception as e: 
-        cls(topbottom)
         print(e)
-        varinit.active_message = True
         errno = type(e).__name__
-        try:
-            if varinit.settings["debug"]: return [["1", str(errno) + " " + str(e),"","",""]] 
-        except: pass
-        err_msg = "*"
-        if errno == "TypeError": err_msg = "**"
-        if errno == "ValueError": err_msg = "***"#dicts.language[varinit.settings["language"]]["display"]["decoding_error"]
         print("Avkodningsfel: ", errno)
-        return _status(_D().get("data_error", "Data error"))
+        _debug = False
+        try: _debug = bool(varinit.settings["debug"])
+        except: pass
+        data = None if _debug else _held_departures(num)
+        if data is None:
+            cls(topbottom)
+            varinit.active_message = True
+            if _debug: return [["1", str(errno) + " " + str(e),"","",""]]
+            return _status(_D().get("data_error", "Data error"))
+        _held = True
       except: 
-        cls(topbottom)
-        varinit.active_message = True
         print("Avkodningsfel.")
-        return _status(_D().get("data_error", "Data error"))
-      varinit.cached_departure_data[num] = data
+        data = _held_departures(num)
+        if data is None:
+            cls(topbottom)
+            varinit.active_message = True
+            return _status(_D().get("data_error", "Data error"))
+        _held = True
+      if not _held:
+        varinit.cached_departure_data[num] = data
+        varinit.cached_departure_at[num] = time.monotonic()
+        varinit.fetch_fails[num] = 0
     try:
         dataout = []
         print("■", varinit.settings["stations"][num]["mystation"], varinit.settings["stations"][num]["siteid"])
@@ -1134,14 +1201,14 @@ def get_departure(num = "1", dataout = [["1", "Data error...","","",""]]):
 
 def merge_departures(nums):
     # Fetch each configured stop's departures and merge them into one list,
-    # sorted by departure time, for devices too narrow to show separate lists side by side.
+    # sorted by departure time ("Merged list": always on the XS, a choice on the wider boards).
     combined = []
     fallback_msg = None
     for num in nums:
         stn = varinit.settings["stations"].get(num)
         if not stn: continue
         if stn["siteid"] in ("00", "0", "000", "") or not stn["operator"]: continue
-        rows = get_departure(num=num)
+        rows = get_departure(num=num, _single=True)
         if rows and rows[0][0] == "1":
             fallback_msg = rows
             continue
@@ -1264,6 +1331,7 @@ def renderstring(_string, screen_partition = 0, min = 0, slow = 0, invertcolor =
     
     
     if varinit.currentfont or screen_partition > 2: screen_location = [topbottom, topbottom, topbottom, topbottom]
+    elif varinit.scroll_target: screen_location = [varinit.scroll_target[1], varinit.scroll_target[0], varinit.scroll_target[0], varinit.scroll_target[1]]
     else: screen_location = [bottom, top, top, bottom]
     
     if screen_partition > 2: 
@@ -1335,6 +1403,53 @@ def renderstring(_string, screen_partition = 0, min = 0, slow = 0, invertcolor =
     if _refresh: refresh()
     if sys_msg: varinit.currentfont = font_before
     return(pixwidth)
+
+def scroll_two():
+    # Two stations in the scroll view: 2X only (128x64, not rotated), with "Multiple stations" on
+    # and "Merged list" off. Rows 1-2 are station 1, rows 3-4 station 2; traffic messages take the last row.
+    return bool(side_by_side() and varinit.display.width == 128
+                and varinit.display.height == 64 and not varinit.rotated)
+
+def _scroll2_layers():
+    if varinit.tg2b is not None: return
+    varinit.top2 = displayio.Bitmap(top.width, 16, 10)
+    varinit.bottom2 = displayio.Bitmap(bottom.width, 16, 10)
+    varinit.tg1b = displayio.TileGrid(varinit.top2, pixel_shader=palette, x=0, y=32)
+    varinit.tg2b = displayio.TileGrid(varinit.bottom2, pixel_shader=palette, x=varinit.if_long, y=48)
+    varinit.tg1b.hidden = True; varinit.tg2b.hidden = True
+    _g = displayio.Group()
+    _g.append(varinit.tg1b); _g.append(varinit.tg2b)
+    # above the (empty) list layer, below everything drawn on top
+    _above = []
+    while len(varinit.group) > 3: _above.insert(0, varinit.group.pop())
+    varinit.group.append(_g)
+    for _layer in _above: varinit.group.append(_layer)
+
+def scroll_second(message=None):
+    # Draws rows 3 and 4: the departures of station 2, or a traffic message on the last row.
+    _scroll2_layers()
+    if message is None: cls(varinit.top2)       # a message leaves the next departure above it in place
+    cls(varinit.bottom2)
+    varinit.scroll_target = (varinit.top2, varinit.bottom2)
+    try:
+        if message is not None: _data = [["1", str(message), "***", "", ""]]
+        else: _data = get_departure(num="2")
+        _text = reformat_data(_data) if _data else varinit.text[6]
+        varinit.scrollsum2 = renderstring(_text, large=True)
+    except Exception as e:
+        print("Scroll, station 2:", e)
+        varinit.scrollsum2 = 0
+    varinit.scroll_target = None
+    varinit.tg2b.x = varinit.if_long
+    varinit.scroll2_on = True
+
+def scroll_second_tick():
+    # Every turn of the main loop in the scroll view: moves the last row one pixel.
+    if not scroll_two() or varinit.shared["loop_counter"] <= 0:
+        varinit.scroll2_on = False
+        return
+    if not varinit.scroll2_on or varinit.tg2b.x < -varinit.scrollsum2: scroll_second()
+    else: varinit.tg2b.x -= 1
 
 def scroll_mode():
     if varinit.matrix.height == 64: microcontroller.cpu.frequency = 180000000
@@ -1408,6 +1523,14 @@ def scroll_mode():
             
             elif time.monotonic() > varinit.deviations_timer + (varinit.deviations_delay * 60) \
                 and int(varinit.settings["show_msgs"]) and varinit.shared["nightcount"] < 2 \
+                and varinit.settings["stations"]["1"]["operator"] in ["sl","vt"] and scroll_two():
+                # two stations: the message goes on the last row, station 1 keeps its departures
+                try: scroll_second(message=get_deviations())
+                except Exception as e: print("Scroll, message:", e)
+                varinit.deviations_timer = time.monotonic()
+                varinit.scrollsum = renderstring(reformat_data(get_departure()), large=True)
+            elif time.monotonic() > varinit.deviations_timer + (varinit.deviations_delay * 60) \
+                and int(varinit.settings["show_msgs"]) and varinit.shared["nightcount"] < 2 \
                 and varinit.settings["stations"]["1"]["operator"] in ["sl","vt"]:
                 try: varinit.scrollsum = renderstring(reformat_data([["1", get_deviations(),"***","",""]]), large=True, _cls=bottom)
                 except: varinit.scrollsum = renderstring(reformat_data([["1", " ","***","",""]]), large=True, _cls=bottom)
@@ -1473,7 +1596,7 @@ def list_mode(mini=False, half=False):
     elif varinit.display.width <= 64:
         mini = True
         half = False
-    elif varinit.settings["multiple"]: 
+    elif side_by_side():
         half = True
         mini = True
     if varinit.settings["long"] == -1 and not varinit.rotated: 
@@ -1542,7 +1665,7 @@ def list_mode(mini=False, half=False):
     
     _r = 1
     try:
-        if varinit.settings["multiple"]:
+        if side_by_side():
             if varinit.settings["long"] == 0: _r = 2
             if varinit.settings["long"] == 1: _r = 3
         else: _r = 1
@@ -1557,13 +1680,13 @@ def list_mode(mini=False, half=False):
     col_w = varinit.if_long // _r
     COL_MARGIN = 2
 
-    merge_list_mode = int(varinit.settings["multiple"]) and varinit.display.width <= 64 and not varinit.rotated
+    merge_list_mode = merged_list()
     _smooth["idle"] = True         # the moving text goes on while the board waits for the server
     try:
         if ticker_wanted(): _ticker_fetch()
         if merge_list_mode:
             print("Fetching merged stops")
-            _data = reformat_data(merge_departures(("1", "2", "3")))
+            _data = reformat_data(merge_departures(merge_stations()))
             i = 0
         elif half:
             # Round-robin: fetch one station per call instead of all at once, cycling 1..N, N+1=1...
@@ -1609,7 +1732,7 @@ def list_mode(mini=False, half=False):
             # The line ID column is as wide as the widest line ID on the screen: rows further down
             # the list that do not fit on the display must not widen it.
             _lr = _list_rows()
-            _vis = trainlist[:_lr[0] + (1 if varinit.display.height % _lr[1] else 0)] if isinstance(trainlist, list) else trainlist
+            _vis = trainlist[:_lr[0] + (1 if varinit.display.height > _lr[0] * _lr[1] else 0)] if isinstance(trainlist, list) else trainlist
             if (large_list or multi_station_line_id) and isinstance(trainlist, list):
                 _max_lw = 0
                 for _a in _vis:
@@ -1661,7 +1784,7 @@ def list_mode(mini=False, half=False):
                 all[2] = all[2].split('(')[0].split(" via")[0]#.lower()
                 _strip_dest = varinit.settings.get("strip_dest", [])
                 if isinstance(_strip_dest, list):
-                    for _sd in _strip_dest:
+                    for _sd in sorted(_strip_dest, key=lambda p: -len(str(p))):
                         if _sd: all[2] = all[2].replace(_sd, "").strip()
                 # (No built-in shortening of names here: a long name scrolls, and the settings page
                 # has "Abbreviations" for the person's own short forms.)
@@ -1788,7 +1911,7 @@ def list_mode(mini=False, half=False):
                     line = ""
 
                 if is_clock_row:
-                    _clock_align = varinit.settings.get("clock_row_align", "left")
+                    _clock_align = varinit.settings.get("clock_row_align", "center")
                     _clock_avail = varinit.display.width if varinit.display.width <= 64 else varinit.if_long
                     _clock_pad = max(0, _clock_avail - strlen(dest))
                     if _clock_align == "center": _clock_pad = _clock_pad // 2

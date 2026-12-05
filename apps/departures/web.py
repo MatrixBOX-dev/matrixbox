@@ -163,10 +163,10 @@ PAGE_TPL = """<!DOCTYPE html>
 <div class="toggle-row"><span class="toggle-label">{T_ROTATION}</span><button type="button" class="btn btn-sm btn-dark" data-u="/?rotate=1">Rotate</button></div>
 <div class="toggle-row"><span class="toggle-label">{T_LINE_LENGTH}<br><small>{T_LINE_LENGTH_HELP}</small></span><input type="text" id="line_length" class="form-control" style="width:80px" placeholder="{LINE_LENGTH_VAL}" data-p="line_length" data-e="blur"></div>
 <div class="toggle-row"><span class="toggle-label">{T_SHOW_LINES}</span><input type="text" id="show_lines" class="form-control" style="width:160px" placeholder="{SHOW_LINES_VAL}" data-p="show_lines" data-e="blur"></div>
-<div class="toggle-row"><span class="toggle-label">Remove from destination names</span><input type="text" id="strip_dest" class="form-control" style="width:160px" placeholder="{STRIP_DEST_VAL}" data-p="strip_dest" data-e="blur" data-enc="1"></div>
-<div class="toggle-row"><span class="toggle-label">Destination abbreviations</span><input type="text" id="dest_abbrev" class="form-control" style="width:160px" placeholder="{DEST_ABBREV_VAL}" data-p="dest_abbrev" data-e="blur" data-enc="1"></div>
+<div class="toggle-row" style="align-items:flex-start"><span class="toggle-label">Remove from destination names<br><small>Text to cut from destination names. Separate several with commas, no quote marks. Upper and lower case must match. Typing here replaces the saved list. Example: Brandenburg an der Havel, Brandenburg</small></span><input type="text" id="strip_dest" class="form-control" style="width:160px;flex:none" placeholder="{STRIP_DEST_VAL}" data-p="strip_dest" data-e="blur" data-enc="1"></div>
+<div class="toggle-row" style="align-items:flex-start"><span class="toggle-label">Destination abbreviations<br><small>Short forms used only when a name is too long to fit. Write Long=Short, separated by commas. Upper and lower case must match. Typing here replaces the saved list. Example: Hauptbahnhof=Hbf, Flughafen=Flugh.</small></span><input type="text" id="dest_abbrev" class="form-control" style="width:160px;flex:none" placeholder="{DEST_ABBREV_VAL}" data-p="dest_abbrev" data-e="blur" data-enc="1"></div>
 <div class="toggle-row"><span class="toggle-label">{T_MINS}</span><input type="text" id="mins" class="form-control" style="width:160px" placeholder="{MINS_VAL}" data-p="mins" data-e="blur" data-enc="1"></div>
-<table>{SKIN_DELETE_SECTION}</table>
+<table style="width:100%">{SKIN_DELETE_SECTION}</table>
 {DNS_SECTION}
 </details></div>
 <div class="card"><details>
@@ -201,9 +201,9 @@ setSignupCollapsed(isValidSignupEmail());
 
 var currentSkin='{CURRENT_SKIN}';
 var mc=document.getElementById('multiple');
-function updateMultipleControls(){var isList=currentSkin==='list',enabled=isList&&mc&&mc.checked;var ms=document.getElementById('multiple_section');if(ms)ms.style.display=isList?'':'none';var sb=document.getElementById('screenbtns');if(sb)sb.style.visibility=enabled?'visible':'hidden';var sc=document.getElementById('stationcount');if(sc)sc.style.display=enabled?'':'none';}
+function updateMultipleControls(){var enabled=!!(mc&&mc.checked);var sb=document.getElementById('screenbtns');if(sb)sb.style.visibility=enabled?'visible':'hidden';var sc=document.getElementById('stationcount');if(sc)sc.style.display=enabled?'':'none';var mr=document.getElementById('merged_row');if(mr)mr.style.display=enabled?'':'none';var ck=document.getElementById('clock_rows');if(ck)ck.style.display=(currentSkin==='tfl_dlr'||currentSkin==='ubahn')?'none':'';}
 if(mc)mc.addEventListener('change',updateMultipleControls);
-var sk=document.getElementById('skin_select');if(sk)sk.addEventListener('change',function(){currentSkin=sk.value;updateMultipleControls();var d=document.getElementById('dlr_settings_rows');if(d)d.style.display=sk.value==='tfl_dlr'?'':'none';var vb=document.getElementById('vbz_settings_rows');if(vb)vb.style.display=sk.value==='vbz'?'':'none';var ub=document.getElementById('ubahn_settings_rows');if(ub)ub.style.display=sk.value==='ubahn'?'':'none';var op=document.getElementById('operator_picker');if(op)op.style.display=sk.value==='dsa'?'none':'';var dp=document.getElementById('dsa_provider_picker');if(dp)dp.style.display=sk.value==='dsa'?'':'none';});
+var sk=document.getElementById('skin_select');if(sk)sk.addEventListener('change',function(){currentSkin=sk.value;updateMultipleControls();var d=document.getElementById('dlr_settings_rows');if(d)d.style.display=sk.value==='tfl_dlr'?'':'none';var vb=document.getElementById('vbz_settings_rows');if(vb)vb.style.display=sk.value==='vbz'?'':'none';var ub=document.getElementById('ubahn_settings_rows');if(ub)ub.style.display=sk.value==='ubahn'?'':'none';var dp=document.getElementById('dsa_provider_picker');if(dp)dp.style.display=sk.value==='dsa'?'':'none';});
 function setFont(v,el){fetch('/?font_size='+v);var bs=el.parentNode.querySelectorAll('button');bs.forEach(function(b){b.classList.remove('on');});el.classList.add('on');}
 function setColor(v,el){fetch('/?color='+v);el.parentNode.querySelectorAll('.color-swatch-btn').forEach(function(b){b.classList.remove('active');});el.classList.add('active');}
 document.querySelectorAll('[data-u],[data-p]').forEach(function(el){
@@ -212,8 +212,20 @@ var u=el.dataset.u;
 if(el.id==='METRO'){var mf=document.getElementById('metrofilter');if(mf)mf.style.display=el.checked?'':'none';}
 if(el.id==='DEST_SCROLL')u='/?dest_scroll='+(el.checked?'1':'0');
 if(!u){var v=ev.target.value.replace(/#/g,'%23');if(el.dataset.enc)v=encodeURIComponent(v);u='/?'+el.dataset.p+'='+v;}
-fetch(u,{method:'GET'});
+var p=fetch(u,{method:'GET'});
+if(el.id==='skin_select')_skinBusy(p,el);
 });});
+function _skinBusy(p,sel){
+var id=sel.value,dl=(sel.getAttribute('data-dl')||'').split(','),o=sel.options[sel.selectedIndex];
+if(id==='scroll'||id==='list'||dl.indexOf(id)>=0)return;
+var b=document.getElementById('toasts');if(!b){b=document.createElement('div');b.id='toasts';document.body.appendChild(b);}
+var d=document.createElement('div');d.className='toast';d.textContent='Downloading '+(o?o.text:'skin')+'... The board is busy until it is done.';b.appendChild(d);
+function done(t,err){d.textContent=t;if(err)d.className='toast toast-error';d.onclick=function(){d.remove()};setTimeout(function(){d.remove()},err?12000:4000);}
+p.then(function(r){return r.text()}).then(function(t){
+if(t.indexOf('failed')>=0)done('The skin could not be downloaded. Check the internet connection of the board and select it again.',true);
+else{dl.push(id);sel.setAttribute('data-dl',dl.join(','));done('Skin downloaded.');}
+}).catch(function(){done('No answer from the board while the skin was downloading.',true);});
+}
 </script>
 </form></div></body></html>"""
 
@@ -326,7 +338,10 @@ def html():
     # screen buttons (used both for wide side-by-side lists and XS merged list stop selection)
     screen_btns = ""
     screen_btn_disp = ""
-    if cur_skin != "list" or not int(s["multiple"]):
+    # (2X: the scroll view can show two stations as well, see functions.scroll_two)
+    _scroll2 = if_long == 128 and varinit.display.height == 64 and not varinit.rotated
+    _multi_ok = True       # every view: side by side is for the list, "Merged list" works everywhere
+    if not int(s["multiple"]):
         screen_btn_disp = "visibility:hidden;"
     ns = 2 if if_long == 128 else 3
     _p = []
@@ -422,8 +437,19 @@ def html():
     if if_long == 128:
         scroll_html = ''.join(['<div class="col"><label for="scroll">', T["scroll"], '</label><select id="scroll" name="scroll" class="form-control" data-p="scroll" data-e="change">', _opt(0, s["scroll"], "Normal"), _opt(1, s["scroll"], T["low"]), '</select></div>'])
 
-    # Multiple stations only applies to the built-in list layout.
+    # Multiple stations: side by side (list view, smallest font) or, with "Merged list", all
+    # departures as one list sorted by time, which every view and skin can show. The XS is too
+    # narrow for columns, so there the stations are always merged and the switch is left out.
     mult_html = _chk("multiple", s["multiple"], "/?multiple=1", T["multiple"])
+    _small = '<small style="display:block;color:#888;margin-top:2px">'
+    if if_long <= 64 and not varinit.rotated:
+        mult_html += _small + 'The departures of all stations are shown as one list, sorted by time.</small>'
+    else:
+        mult_html += ('<div id="merged_row" style="' + ("" if int(s["multiple"]) else "display:none;") + '">'
+                      + _chk("merged_list", s.get("merged_list", 0), "/?merged_list=1", "Merged list")
+                      + _small + 'On: one list with the departures of all stations, sorted by time. Works in every mode. '
+                      'Off: the stations side by side in the list mode (smallest font)'
+                      + ('; in scroll mode station 2 is on rows 3-4.' if _scroll2 else '.') + '</small></div>')
 
     # station count (XL only: with 3 panels available, side-by-side lists
     # can show either 2 or 3 stations; other devices always fill every
@@ -433,27 +459,27 @@ def html():
         _cur_width = "xl" if int(s.get("long", 0)) == 1 else "x"
         mult_html += (
             '<div class="toggle-row" id="stationcount" style="' + ("" if int(s["multiple"]) else "display:none;") + '">'
-            '<label for="station_count" class="toggle-label">Columns</label>'
+            '<label for="station_count" class="toggle-label">Number of stations</label>'
             '<select id="station_count" class="form-control" style="width:130px;display:inline" data-p="width" data-e="change">'
             + _opt("x", _cur_width, "2 stations")
             + _opt("xl", _cur_width, "3 stations")
             + '</select></div>'
         )
-    mult_html = '<div class="col" id="multiple_section" style="' + ("" if cur_skin == "list" else "display:none;") + '">' + mult_html + '</div>'
+    mult_html = '<div class="col" id="multiple_section" data-scroll="' + ("1" if _scroll2 else "0") + '" style="' + ("" if _multi_ok else "display:none;") + '">' + mult_html + '</div>'
 
     # skin selector: built-in scroll/list, plus any downloadable skins.
     # A dropdown (rather than segmented buttons) scales to an arbitrary
     # number of plugin skins, and reuses the generic data-p/data-e wiring
     # below so picking one is a plain background fetch, not a page reload.
     skin_html = ""
-    if if_long > 64 and varinit.display.height <= 64:
+    if functions.skins_allowed() and varinit.display.height <= 64:
         import skinloader
         skin_opts = [("list", T["list_mode"]), ("scroll", T["scroll_mode"])]
         for _sid, _sinfo in skinloader.PLUGIN_SKINS.items():
             skin_opts.append((_sid, _sinfo["label"]))
         skin_select_opts = "".join(_opt(_sid, cur_skin, _label) for _sid, _label in skin_opts)
         skin_html = ('<div class="toggle-row"><label for="skin_select" class="toggle-label">' + T["mode_label"] + '</label>'
-                     '<select id="skin_select" class="form-control" style="width:160px;display:inline" data-p="skin" data-e="change">'
+                     '<select id="skin_select" class="form-control" style="width:160px;display:inline" data-p="skin" data-e="change" data-dl="' + ",".join(_s for _s in skinloader.PLUGIN_SKINS if skinloader.is_downloaded(_s)) + '">'
                      + skin_select_opts + '</select></div>')
 
     # TfL DLR skin's own settings. Always rendered (in their own <tbody>) so
@@ -494,17 +520,11 @@ def html():
         + '</div>'
     )
 
-    # DSA skin's own settings (API provider), shown in place of the ordinary
-    # flag/operator picker above - DSA doesn't use data.t-skylt.se stations/
-    # operators at all, so that picker is meaningless while it's active.
+    # DSA skin's own setting (layout). The skin draws the operator chosen above, like every
+    # other skin: Bahn.de and VVO Dresden, which it used to fetch itself, are operators under
+    # Germany ("DB-trains (Deutsche Bahn)", "VVO (Dresden)").
     _dsa_active = functions.get_skin() == "dsa"
-    operator_picker_disp = "display:none;" if _dsa_active else ""
-    _dsa_provider_opts = (
-        _opt(1, s.get("dsa_api_provider", 1), "Bahn.de: ICE/IC/Regional/SBahn")
-        + _opt(2, s.get("dsa_api_provider", 1), "Bahn.de: all services")
-        + _opt(3, s.get("dsa_api_provider", 1), "VVO Dresden (EFA)")
-        + _opt(4, s.get("dsa_api_provider", 1), "Germany (gtfs.de)")
-    )
+    operator_picker_disp = ""
     _dsa_layout_opts = (
         _opt(1, s.get("dsa_layout", 1), "Layout 1")
         + _opt(2, s.get("dsa_layout", 1), "Layout 2")
@@ -516,16 +536,11 @@ def html():
         # to fit two more .col dropdowns inside that already-narrow slice.
         '<div id="dsa_provider_picker" style="flex:1 1 100%;' + ("" if _dsa_active else "display:none;") + '">'
         '<div class="form-row">'
-        '<div class="col"><label for="dsa_api_provider" class="control-label">API provider</label>'
-        '<select id="dsa_api_provider" class="form-control" data-p="dsa_api_provider" data-e="change">'
-        + _dsa_provider_opts + '</select></div>'
-        '<div class="col"><label for="dsa_layout" class="control-label">Layout</label>'
+        '<div class="col"><label for="dsa_layout" class="control-label">DSA layout</label>'
         '<select id="dsa_layout" class="form-control" data-p="dsa_layout" data-e="change">'
         + _dsa_layout_opts + '</select></div>'
         '</div>'
-        + _chk("dsa_summer_time", s.get("dsa_summer_time", 0), "/?dsa_summer_time=switch",
-               "Summer time (DST, +1h)")
-        + '</div>'
+        '</div>'
     )
 
     # Own Rejseplanen API key (Denmark real-time only). Shown only for dk/dk_rt;
@@ -553,12 +568,13 @@ def html():
     for _sid, _sinfo in skinloader.PLUGIN_SKINS.items():
         if skinloader.is_downloaded(_sid):
             _skin_rows += (
-                '<tr><td><b>' + _sinfo["label"] + '</b></td><td>'
-                '<button type="button" class="btn btn-sm btn-danger" '
-                'onclick="if(confirm(\'Delete downloaded files for ' + _sinfo["label"]
-                + '? It will re-download next time it is selected.\'))fetch(\'/?skin_delete=' + _sid
+                '<tr><td><b>' + _sinfo["label"] + '</b></td><td style="text-align:right">'
+                '<button type="button" class="btn btn-sm" title="Delete" aria-label="Delete ' + _sinfo["label"] + '" '
+                'style="background:#000;color:#fff;padding:7px 9px;box-shadow:none" '
+                'onclick="if(confirm(\'Are you sure you want to delete the skin ' + _sinfo["label"]
+                + '? It will be downloaded again the next time it is selected.\'))fetch(\'/?skin_delete=' + _sid
                 + '\').then(function(){location.reload()})">'
-                'Delete</button></td></tr>'
+                '&#x2715;</button></td></tr>'
             )
     skin_delete_html = ('<tr><td colspan="2"><b>Downloaded skins</b></td></tr>' + _skin_rows) if _skin_rows else ""
 
@@ -577,7 +593,8 @@ def html():
         button_mode_html = _toggle2("button_mode", s.get("button_mode", 0), "/?button_mode=switch", T["turn_off_short"], T["switch_mode"], T["button_behavior_label"])
 
     # show station
-    show_stn_html = _chk("show_my_station", s["show_my_station"], "/?show_station=1", T["show_station"])
+    _stn_min = max(1, round(varinit.show_station_interval / 60))
+    show_stn_html = _chk("show_my_station", s["show_my_station"], "/?show_station=1", T["show_station"] + "<br><small>Shown for a few seconds about every " + str(_stn_min) + " minutes.</small>")
 
     # LED tone swatches (128-wide boards also get a white option)
     _color_cur = s.get("color", 1)
@@ -607,11 +624,14 @@ def html():
         return ('<div class="toggle-row' + (" nb" if nb else "") + '"><label for="' + sid + '" class="toggle-label">' + label + '</label>'
                 '<select id="' + sid + '" class="form-control" style="width:130px" data-p="' + sid + '" data-e="change"'
                 + (" disabled" if disabled else "") + '>' + opts + '</select></div>')
-    _ca = s.get("clock_row_align", "left")
+    _ca = s.get("clock_row_align", "center")
     clock_row_html = (
-        _chk("SHOW_CLOCK_ROW", s.get("show_clock_row", 0), "/?show_clock_row=switch", "Show clock", nb=True)
+        # not for the TfL skin (no clock) or the U-Bahn skin (always has one)
+        '<div id="clock_rows" style="' + ("display:none" if cur_skin in ("tfl_dlr", "ubahn") else "") + '">'
+        + _chk("SHOW_CLOCK_ROW", s.get("show_clock_row", 0), "/?show_clock_row=switch", "Show clock", nb=True)
         + _selrow("Clock align", "clock_row_align", _opt("left", _ca, "Left") + _opt("center", _ca, "Center") + _opt("right", _ca, "Right"), nb=True)
         + _selrow("Clock color", "clock_row_color", _opt("white", _cc, "White") + _opt("gray", _cc, "Gray") + _opt("orange", _cc, "Orange"))
+        + '</div>'
     )
     # dest_scroll
     dest_scroll_html = _chk("DEST_SCROLL", s.get("dest_scroll", 1), "/?dest_scroll=switch", "Scroll long destination names")

@@ -28,7 +28,6 @@ PLUGIN_SKINS = {
     "dsa": {"label": "DSA (Westfrankenbahn)"},
     "vbz": {"label": "VBZ (Zürich)"},
     "ubahn": {"label": "U-Bahn (Berlin)"},
-    "cyrillic": {"label": "Bulgarian cyrillic (font)"},
     #"departuresplus": {"label": "Departuresplus (coming soon)"},
 }
 
@@ -115,3 +114,9 @@ def load(skin_id):
     exec(compile(src, path, "exec"), ns)
     _cache[skin_id] = ns
     return ns
+
+# The "Bulgarian cyrillic (font)" skin is gone (its letters are built into the fonts since 0.997):
+# a board that downloaded it gets the storage back.
+try:
+    if "cyrillic" in os.listdir("skins"): delete("cyrillic")
+except Exception: pass
