@@ -3,6 +3,7 @@ import time
 import ampule
 import web_components
 import web_interface
+import load_screen
 import load_settings
 
 from __main__ import (
@@ -56,6 +57,24 @@ from __main__ import (
 
 
 STATUS = ""
+
+def keep_setup_network():
+    return bool(int(settings.get("keep_setup_network", 1)))
+
+
+def ap_clients():
+    # True while a phone or other device is joined to the device's own network.
+    try:
+        return bool(wifi.radio.ap_active and len(wifi.radio.stations_ap) > 0)
+    except Exception:
+        return False
+
+
+def ap_button():
+    label = "On" if keep_setup_network() else "Off"
+    return ('<button type="button" class="btn btn-sm" '
+            'onclick="fetch(&quot;/system/wifi/ap_toggle&quot;).then(function(){location.reload()})">'
+            'Setup network: ' + label + '</button>')
 
 
 def connect_to_network(timeout=False, silent=False, save=False):
@@ -278,6 +297,7 @@ def setup_content():
     <p>Connect to a wireless network</p>
 </div>
 <div class="card">
+    <p><strong>Before you press Connect:</strong> the device will leave its own network ({macid}) and join yours. Your phone will disconnect from it. Reconnect your phone to your home Wi-Fi, then open the address shown on the device's screen.</p>
     {credentials_fields(settings.get("ssid", ""))}
     <button class="btn btn-full" onclick="fetch('/system/wifi/connect').then(function(){{location.reload()}})">Connect</button>
     {error_html}
@@ -328,6 +348,19 @@ def _set_password(request):
     if request.params and "v" in request.params:
         settings["password"] = ampule.url_decoder(request.params["v"])
     return (200, {}, "")
+
+
+@ampule.route("/system/wifi/ap_toggle", method="GET")
+def _ap_toggle(request):
+    settings["keep_setup_network"] = 0 if keep_setup_network() else 1
+    savesettings(settings)
+    if wifi.radio.connected:
+        if keep_setup_network() and not wifi.radio.ap_active:
+            start_hotspot()
+        elif not keep_setup_network() and wifi.radio.ap_active:
+            try: wifi.radio.stop_ap()
+            except Exception as e: print("stop_ap:", e)
+    return (302, {"Location": "/system/settings"}, "")
 
 
 @ampule.route("/system/wifi/connect", method="GET")
