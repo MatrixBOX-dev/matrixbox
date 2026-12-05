@@ -108,7 +108,7 @@ def textbox(settings):
         "width": {"min": 64, "max": 640, "step": 64},
         "height": {"min": 32, "max": 320, "step": 32},
     }
-    hidden_keys = {"ai_provider", "ai_key", "ai_model", "repository_file"}
+    hidden_keys = {"ai_provider", "ai_key", "ai_model", "repository_file", "dark_mode", "keep_setup_network"}
     # ssid/password/wifi_power/channel live in their own WiFi card
     # (wlan.config_card()) and rotation in the Quick Actions card
     # (_quick_actions_card()) -- none of them belong in this generic form.
@@ -935,6 +935,10 @@ document.addEventListener('click',function(){{document.querySelectorAll('.nav-me
 if(location.pathname==='/'){{var _h=document.getElementById('nav-home-item');if(_h)_h.remove();}}</script>"""
 
 def _dark_enabled():
+    # Stored in settings.txt. -1 (not chosen yet) falls back to /dark_mode.txt from before.
+    v = int(settings.get("dark_mode", -1))
+    if v != -1:
+        return bool(v)
     try:
         open("/dark_mode.txt").close()
         return True
@@ -962,13 +966,11 @@ def _darkmode_card():
 
 @ampule.route("/system/darkmode", method="GET")
 def darkmode_toggle(request):
+    settings["dark_mode"] = 0 if _dark_enabled() else 1
+    savesettings(settings)
     try:
-        if _dark_enabled():
-            import os
-            os.remove("/dark_mode.txt")
-        else:
-            with open("/dark_mode.txt", "w") as f:
-                f.write("1")
+        import os
+        os.remove("/dark_mode.txt")   # the old flag file is no longer used
     except OSError:
         pass
     return (302, {"Location": "/system/settings"}, "")
@@ -1020,13 +1022,21 @@ def _preset_buttons():
         _pbtn('2X','2x',128,64,'<svg width="24" height="18" viewBox="0 0 24 18"><rect x="2" y="1" width="20" height="16" rx="1" fill="black" stroke="currentColor" stroke-width="1.5"/></svg>'),
     ])
 
+def _dark_button():
+    label = "On" if _dark_enabled() else "Off"
+    return ('<button type="button" class="btn btn-sm" '
+            'onclick="fetch(&quot;/system/darkmode&quot;).then(function(){location.reload()})">'
+            'Dark mode: ' + label + '</button>')
+
 def _quick_actions_card():
     # Rotate + screen-size presets, shared between the home page's
     # disconnected-state card and /system/settings' own -- previously
     # duplicated with different headings ("Screen Size" vs "Quick
     # Actions") and home missing the rotate button entirely.
     rotate_btn = '<button class="btn btn-sm" onclick="fetch(\'/system/rotate\',{method:\'POST\'}).then(()=>{{var v=document.getElementById(\'v_rotation\');if(v){{var c=parseInt(v.textContent)||0;c=(c+90)%360;v.textContent=c;var s=document.getElementById(\'rotation\');if(s)s.value=c;}}}});">90&deg;</button>'
-    return '<div class="card"><div class="section-title">Quick Actions</div><div class="action-row action-row-fill">' + rotate_btn + _preset_buttons() + '</div></div>'
+    return ('<div class="card"><div class="section-title">Quick Actions</div>'
+            '<div class="action-row action-row-fill">' + _preset_buttons() + '</div>'
+            '<div class="action-row action-row-fill" style="margin-top:8px">' + rotate_btn + _dark_button() + wlan.ap_button() + '</div></div>')
 
 def _apps_content():
     # Same Quick Actions + WiFi cards as /system/settings (not the separate
@@ -1220,7 +1230,7 @@ def _settings_content():
     app_card = f'<div class="card"><div class="section-title">App Behavior</div><div class="app-behavior">{app_html}</div></div>' if app_html else ""
     adv_card = f'<div class="card"><details><summary>Advanced <span class="caret">&#9660;</span></summary>{adv_html}</details></div>' if adv_html else ""
     return """<div class="logo"><h1>Settings</h1><p>Configure your device</p></div>
-""" + _quick_actions_card() + wlan.config_card() + _darkmode_card() + f"""
+""" + _quick_actions_card() + wlan.config_card() + f"""
 <form id="settingsform" onsubmit="sav(event)">
 {main_card}
 {app_card}

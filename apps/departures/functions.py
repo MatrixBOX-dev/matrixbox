@@ -105,7 +105,6 @@ def version_delay(slowdown=False):
                 if varinit.cpver == 9 and varinit.if_long > 128: microcontroller.cpu.frequency = 180000000
             return
     except: pass
-    wifi.radio.stop_ap()
     wifi.radio.tx_power = 17.0
     #wifi.radio.tx_power = 13.0
     

@@ -174,6 +174,7 @@ macid = "matrixbox-" + "".join([hex(i) for i in wifi.radio.mac_address]).replace
 ssl_context = adafruit_connection_manager.get_radio_ssl_context(wifi.radio)
 requests = adafruit_requests.Session(pool, ssl_context)
 screensaver = time.monotonic()
+_ap_seen = False   # a device is joined to the device's own network (shown as its address)
 
 @ampule.route("/exit", method="GET")
 def webinterface(request):
@@ -286,7 +287,8 @@ def render_home_screen():
     clearscreen(lines=True)
     logo_static()  # clearscreen(lines=True) above also wiped the logo -- redraw it
     if wifi.radio.connected:
-        _wifi_address = f"IP: {wifi.radio.ipv4_address}" if wifi.radio.ipv4_address else "OFFLINE"
+        _ip = wifi.radio.ipv4_address_ap if wlan.ap_clients() else wifi.radio.ipv4_address
+        _wifi_address = f"IP: {_ip}" if _ip else "OFFLINE"
         pprint(_wifi_address, line=2)
         # A failed save (wlan.STATUS) is shown on the web page, not here.
         pprint("Select app:", line=3)
@@ -342,10 +344,11 @@ while 1:
             if wifi.radio.tx_power == 21: wifi.radio.tx_power = 18
             check_network_again_timer = wlan.connect_to_network(timeout=3, silent=True)
             wlan.show_status_on_led()  # show this attempt's error (or clear it) on line 5
-        if wifi.radio.connected: wifi.radio.stop_ap()
+        if wifi.radio.connected and not settings.get("keep_setup_network", 1): wifi.radio.stop_ap()
         
     while wifi.radio.connected or wifi.radio.ap_active:
         settings["wifi_power"] = wifi.radio.tx_power
+        if settings.get("keep_setup_network", 1) and not wifi.radio.ap_active: wlan.start_hotspot()
         render_home_screen()
         while wifi.radio.connected:# or wifi.radio.ap_active:
             if autostart:
@@ -355,6 +358,10 @@ while 1:
             check_for_button_next_program()
             
 
+            _ap_now = wlan.ap_clients()
+            if _ap_now != _ap_seen:
+                _ap_seen = _ap_now
+                render_home_screen()
             if load_settings.led_off: screensaver = time.monotonic()  # screen switched off: no screensaver
             if screensaver_app and time.monotonic() > screensaver + 60:
                 try: load_settings.app_running = screensaver_app

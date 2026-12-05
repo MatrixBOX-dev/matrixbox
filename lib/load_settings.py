@@ -17,7 +17,9 @@ def settings():
                 "ai_key":"",
                 "ai_model":"",
                 "color_correct":False,
-                "enable_button":1}
+                "enable_button":1,
+                "dark_mode":-1,              # -1: not chosen yet (uses /dark_mode.txt from before)
+                "keep_setup_network":1}      # the device's own network stays on after WiFi connect
 
      try: #iteration
             defaults = set(settings)

@@ -60,7 +60,7 @@ while not varinit.exit:
             ampule.listen(socket)
     if varinit.settings["listmode"] and not varinit.tg3.y == 0: functions.switch(force=False, _cls=bottom)
     varinit.first_start = False
-    if stop_wifi: wifi.radio.stop_ap()
+    if stop_wifi and not __import__("__main__").settings.get("keep_setup_network", 1): wifi.radio.stop_ap()
     x = 1
     while wifi.radio.connected == True and not varinit.exit:            # MAINLOOP ###########################
         x = 1 - x
