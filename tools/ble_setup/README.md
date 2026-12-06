@@ -1,14 +1,13 @@
-# Bluetooth setup (draft, for testing)
+# Bluetooth setup
 
-This branch (`ble-setup-draft`) is system 1.004 / Departures 0.998 plus the Bluetooth
-draft. It is not a release: the version files are unchanged and `main` does not have it.
+Released with system 1.005 and Departures 0.999.
 
 ## What is new
 
 A board without WiFi can get its WiFi network over Bluetooth from a web page, as a second
 way next to the board's own setup network.
 
-## Files that differ from main
+## Files
 
 | File | | What it does |
 |---|---|---|
@@ -17,9 +16,6 @@ way next to the board's own setup network.
 | `lib/wlan.py` | changed | Setup screen shows both ways (WiFi and Bluetooth) |
 | `lib/load_settings.py` | changed | New system setting `ble_setup` (default 0) |
 | `tools/ble_setup/index.html` | new | Stand-alone copy of the setup page; not needed on the board |
-
-To put it on a board that runs 1.004, copy the first four files to the same paths on the
-board (file manager in the web interface, or the USB drive) and restart.
 
 ## How to test
 
