@@ -112,21 +112,33 @@ async function scan(){
   sel.disabled=false;$('rescan').disabled=false;$('ssid').hidden=sel.value!==OTHER;
 }
 $('nets').onchange=pick;
-// A new Bluetooth link often drops once before it is usable ("GATT Server is disconnected"):
-// try up to four times before giving up.
+// A new Bluetooth link often drops once before it is usable ("GATT Server is disconnected"),
+// and now and then the browser's connect never finishes at all. Each try gets 12 seconds,
+// and there are up to four tries before giving up.
+var TRIES=4,attempt=0;
+async function open1(mine){
+  var g=await dev.gatt.connect(),s=await g.getPrimaryService(NUS);
+  var tx=await s.getCharacteristic(TXU),r=await s.getCharacteristic(RXU);
+  if(mine!==attempt)return;                       // this try was given up meanwhile
+  tx.addEventListener('characteristicvaluechanged',onData);await tx.startNotifications();
+  if(mine===attempt)rx=r;
+}
 async function link(){
   linking=true;
   try{
-    for(var n=0;;n++){
+    for(var n=1;;n++){
+      var mine=++attempt,timer;
+      msg('msg1','Connecting to '+(dev.name||'the board')+'\u2026'+(n>1?' (try '+n+' of '+TRIES+')':''),'wait');
       try{
-        buf='';waiters=[];
-        var g=await dev.gatt.connect(),s=await g.getPrimaryService(NUS);
-        var tx=await s.getCharacteristic(TXU);rx=await s.getCharacteristic(RXU);
-        tx.addEventListener('characteristicvaluechanged',onData);await tx.startNotifications();
+        buf='';waiters=[];rx=null;
+        await Promise.race([open1(mine),new Promise(function(_,rej){timer=setTimeout(function(){rej(new Error('Bluetooth did not answer'))},12000)})]);
+        clearTimeout(timer);
+        if(!rx)throw new Error('Bluetooth did not answer');
         return;
       }catch(e){
-        rx=null;if(n>=3)throw e;
+        clearTimeout(timer);attempt++;rx=null;
         try{dev.gatt.disconnect()}catch(x){}
+        if(n>=TRIES)throw e;
         await new Promise(function(r){setTimeout(r,1000)});
       }
     }
@@ -136,7 +148,6 @@ $('find').onclick=async function(){
   msg('msg1','','');finished=false;$('step3').hidden=true;
   try{
     dev=await navigator.bluetooth.requestDevice({filters:[{services:[NUS]},{namePrefix:'MatrixBOX'}],optionalServices:[NUS]});
-    msg('msg1','Connecting to '+(dev.name||'the board')+'…','wait');
     dev.addEventListener('gattserverdisconnected',function(){if(linking)return;rx=null;$('step2').hidden=true;if(finished)msg('msg1','Setup is finished. Bluetooth is disconnected.','ok');else msg('msg1','Bluetooth disconnected. Press the button to connect again.','wait')});
     await link();
     showInfo(await ask({cmd:'info'}));

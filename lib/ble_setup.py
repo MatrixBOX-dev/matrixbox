@@ -34,6 +34,9 @@ _line = b""
 _checked = 0
 _shown = False       # True while the display shows the "Bluetooth pairing" text
 _heard = 0           # when the connected side last sent something
+_FIRST = 20          # seconds a new connection gets to say something at all (the page asks
+                     # for the board info at once; a link that came up half stays silent)
+_talked = False      # the connected side has sent something
 _IDLE = 180          # seconds of silence after which the board hangs up, so that a
                      # connection that died without notice does not block the next one
 failed = ""          # why Bluetooth setup is not available, for the log
@@ -233,7 +236,7 @@ def _handle(raw):
 
 
 def poll():
-    global _line, _checked, _heard
+    global _line, _checked, _heard, _talked
     if _bleio is None or failed: return
     a = _bleio.adapter
     try:
@@ -241,7 +244,7 @@ def poll():
             now = time.monotonic()
             if now < _checked + 1 and not _shown: return          # idle: one cheap look a second
             _checked = now
-            _line = b""; _heard = 0
+            _line = b""; _heard = 0; _talked = False
             _screen(False)
             if _s is not None: _s["rx"].reset_input_buffer()
             want = wanted()
@@ -256,7 +259,7 @@ def poll():
         now = time.monotonic()
         if not _heard: _heard = now
         if not rx.in_waiting:
-            if now > _heard + _IDLE:
+            if now > _heard + (_IDLE if _talked else _FIRST):
                 for c in a.connections: c.disconnect()
             return
         while rx.in_waiting:
@@ -267,6 +270,6 @@ def poll():
                 if raw.strip():
                     answer = _handle(raw)
                     if answer is not None: _send(answer)      # None: already answered
-        _heard = time.monotonic()
+        _heard = time.monotonic(); _talked = True
     except Exception as e:
         print("ble_setup poll:", e)
