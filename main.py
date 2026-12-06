@@ -174,7 +174,6 @@ macid = "matrixbox-" + "".join([hex(i) for i in wifi.radio.mac_address]).replace
 ssl_context = adafruit_connection_manager.get_radio_ssl_context(wifi.radio)
 requests = adafruit_requests.Session(pool, ssl_context)
 screensaver = time.monotonic()
-_ap_seen = False   # a device is joined to the device's own network (shown as its address)
 
 # WiFi setup works like an app. The start page (logo, address or "No WiFi", "Select app:")
 # is always the main page; "WiFi setup" is an entry in its app list. Opening it shows the
@@ -334,7 +333,9 @@ def render_home_screen():
         return
     logo_static()  # clearscreen(lines=True) above also wiped the logo -- redraw it
     if wifi.radio.connected:
-        _ip = wifi.radio.ipv4_address_ap if wlan.ap_clients() else wifi.radio.ipv4_address
+        # Always the address the network gave the board: that is the one to open from now on,
+        # also while a phone is still joined to the board's own network (192.168.4.1).
+        _ip = wifi.radio.ipv4_address
         _wifi_address = f"IP: {_ip}" if _ip else "OFFLINE"
     else:
         _wifi_address = "No WiFi"
@@ -413,10 +414,6 @@ while 1:
             check_for_button_next_program()
             if ble_setup: ble_setup.poll()
 
-            _ap_now = wlan.ap_clients()
-            if _ap_now != _ap_seen:
-                _ap_seen = _ap_now
-                render_home_screen()
             if load_settings.led_off: screensaver = time.monotonic()  # screen switched off: no screensaver
             if screensaver_app and time.monotonic() > screensaver + 60:
                 try: load_settings.app_running = screensaver_app
