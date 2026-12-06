@@ -6,6 +6,7 @@
     "lib/web_interface.py",
     "lib/web_components.py",
     "lib/wlan.py",
+    "lib/ble_setup.py",
     "lib/ampule.py",
     "lib/load_screen.py",
     "lib/load_settings.py",
