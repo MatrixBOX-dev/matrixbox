@@ -55,11 +55,15 @@ while not varinit.exit:
         if varinit.tg3.y == 32: functions.switch(force=True, wifi_screen=True)
         varinit.reset_timer = time.monotonic()
         while wifi.radio.connected == False and not varinit.exit:
-            if time.monotonic() > varinit.reset_timer + varinit.network_delay:
+            # (no attempt while the button is down: it blocks for seconds and the hold would be missed)
+            if time.monotonic() > varinit.reset_timer + varinit.network_delay and not time_button():
                 varinit.reset_timer = time.monotonic()
                 wifiattempt(errmsg=False, _timeout=10, skipversion=True)
                 update_screen()
             ampule.listen(socket)
+            # No WiFi: holding the button leaves the app for the board's start page, where
+            # "WiFi setup" is. (A short press does nothing here.)
+            if check_if_button_pressed() == 2: varinit.exit = True
     if varinit.settings["listmode"] and not varinit.tg3.y == 0: functions.switch(force=False, _cls=bottom)
     varinit.first_start = False
     if stop_wifi and not __import__("__main__").settings.get("keep_setup_network", 1): wifi.radio.stop_ap()

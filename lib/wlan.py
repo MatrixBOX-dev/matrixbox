@@ -135,7 +135,43 @@ def is_connected():
     return wifi.radio.connected
 
 
+def _bluetooth_on():
+    # True when the board offers Bluetooth setup right now (lib/ble_setup.py).
+    try:
+        import sys
+        b = sys.modules.get("ble_setup")
+        return bool(b and b._bleio is not None and not b.failed and b.wanted())
+    except Exception as e:
+        print("bluetooth on:", e)
+        return False
+
+
+def _row(label, value, line):
+    # One row in two tones: the label in the normal, dim white and the value after it in
+    # bright white. The value is drawn over the row without clearing it; in the small font
+    # a space is one pixel wide, so that many spaces put it right behind the label.
+    pprint(label, line=line, _refresh=False)
+    pprint(" " * load_screen.strlen(label) + value, line=line, color="brightwhite", clear=False, _clearscreen=False)
+
+
+def _label(label, value):
+    # The label with a space after it, or without when the row is too long for the display.
+    wide = load_screen.strlen(label + " " + value) <= load_screen.display.width
+    return label + " " if wide else label
+
+
 def show_setup_on_led():
+    # Setup instructions. With Bluetooth setup on, five rows show both ways: the board's own
+    # WiFi network with the address to open there, and the short address of the Bluetooth
+    # setup page (matrixbox.app/bt leads to it). What the customer has to type is bright.
+    # The bottom row doubles as the status row during Bluetooth setup (see ble_setup._status).
+    if _bluetooth_on():
+        ip = str(wifi.radio.ipv4_address_ap)
+        pprint("Setup", line=0, color="orange", _refresh=False)
+        _row(_label("WiFi:", str(macid)), str(macid), 1)
+        _row(_label("IP:", ip), ip, 2)
+        pprint("Or Bluetooth:", line=3)
+        return
     # Show wifi name and device IP for setup instructions.
     # One space per pixel so name and IP align.
     pprint("1. Connect to WiFi", line=0)
@@ -145,9 +181,14 @@ def show_setup_on_led():
 
 
 def show_status_on_led():
-    # The last connection error (STATUS) is not printed here any more: it pops up
-    # on the web page (see connect_to_network). Only clears the rows below the setup text.
-    pprint("", line=4)
+    # The bottom row. The last connection error (STATUS) is not printed here any more: it
+    # pops up on the web page (see connect_to_network). With Bluetooth setup on, the row
+    # holds the address of the setup page, unless Bluetooth setup is showing a status there.
+    try:
+        import sys
+        if sys.modules["ble_setup"]._shown: return
+    except Exception: pass
+    pprint("matrixbox.app/bt" if _bluetooth_on() else "", line=4, color="brightwhite")
 
 
 def _current_options(current_ssid=""):

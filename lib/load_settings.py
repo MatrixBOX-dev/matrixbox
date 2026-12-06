@@ -19,7 +19,8 @@ def settings():
                 "color_correct":False,
                 "enable_button":1,
                 "dark_mode":-1,              # -1: not chosen yet (uses /dark_mode.txt from before)
-                "keep_setup_network":1}      # the device's own network stays on after WiFi connect
+                "keep_setup_network":1,      # the device's own network stays on after WiFi connect
+                "ble_setup":0}               # Bluetooth setup (draft): 1 = also while WiFi is connected
 
      try: #iteration
             defaults = set(settings)
