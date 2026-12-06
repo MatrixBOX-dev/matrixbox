@@ -224,6 +224,8 @@ def listen(socket):
     try:
         client, _ = socket.accept()
     except OSError as e:
+        if isinstance(e, BlockingIOError) or getattr(e, "winerror", None) == 10035:
+            return
         if e.errno == EAGAIN: 
             #time.sleep(0.1)
             return
