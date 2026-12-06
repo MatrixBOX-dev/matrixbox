@@ -155,13 +155,15 @@ settingstxt = {"password": "none",
             "user": "", 
             "data_host": "", 
             "data_port": 90, 
-            "power": 20, 
+            "power": 20,        # no longer used: it was never applied at start, see tx_power
+            "tx_power": 17,     # WiFi TX power (7-20), applied when the app starts
             "show_lines": [],
             "strip_dest": [],
             "dest_abbrev": [],
             "rt_indicator": 0, 
             "line_length": 3, 
-            "mins":" min",
+            "mins":" min",      # "" on the XS board, see varinit
+            "msgs_color":"white",
 
             "sleep": 0,
             "button_mode": 0,
@@ -184,7 +186,7 @@ settingstxt = {"password": "none",
             "listcolor_time":1,
             "language":"en",
             "version":"2.99",
-            "color":1,
+            "color":0,
             "long":0,
             "invert":0,
             "multiple":0,
@@ -310,7 +312,7 @@ language = {
                               "time_label":"Time",
                               "rt_indicator":"Real-time indicator",
                               "power":"WiFi TX power (7-20)",
-                              "show_lines":"Show only these lines (comma separated)",
+                              "show_lines":"Show only these lines",
                               "line_length":"Line ID length (0-8)",
                               "mins_label":"Minutes abbreviation",
 
@@ -323,7 +325,7 @@ language = {
                               "sunday":"Sunday",
 
                               "user":"E-mail",
-                              "timer_title":"Timer - Select when the display operates",
+                              "timer_title":"Display on/off schedule",
 
                               },
                               

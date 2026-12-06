@@ -94,8 +94,13 @@ def version_delay(slowdown=False):
                 if varinit.cpver == 9 and varinit.if_long > 128: microcontroller.cpu.frequency = 180000000
             return
     except: pass
-    wifi.radio.tx_power = 17.0
-    #wifi.radio.tx_power = 13.0
+    # The value from the settings page (saved with Save); 17 until somebody chooses another.
+    try:
+        _p = float(varinit.settings.get("tx_power", 17))
+        wifi.radio.tx_power = _p if 7 <= _p <= 20 else 17.0
+    except Exception as e:
+        print("tx_power:", e)
+        wifi.radio.tx_power = 17.0
     
     varinit.button_delay = 20000 #varinit.debounce_delay = 0.5  
     try: microcontroller.cpu.frequency = 180000000
@@ -360,7 +365,7 @@ def ticker_reset():
 
 def ticker_color():
     try:
-        c = varinit.settings.get("msgs_color", "orange")
+        c = varinit.settings.get("msgs_color", "white")
         varinit.ticker_palette[1] = varinit.palette[8] if c == "white" else (varinit.palette[2] if c == "gray" else varinit.palette[1])
     except: pass
 

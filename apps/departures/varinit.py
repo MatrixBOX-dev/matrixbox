@@ -62,7 +62,7 @@ server_msg = False   # True while the data server sends a message other than "Lo
 new_ver = 0
 starttime = time.monotonic()
 show_station_timer = time.monotonic()
-show_station_interval = 400
+show_station_interval = 120      # seconds between two showings of the station name
 cpver = 8
 settings = {}
 
@@ -86,6 +86,11 @@ print("                                            █▄▄▄▄▄▄▄▄�
 print("                                            Version: " + str(version))
 print()
 print("--------------------------------------------------------- ")
+# The XS board has no room for " min" after the minutes: there the standard is the bare
+# number. A value somebody typed and saved is kept.
+try:
+    if display.width <= 64 and display.height <= 64: settingstxt["mins"] = ""
+except Exception as e: print("mins default:", e)
 print("Checking SETTINGS.TXT:")
 try:
     with open("settings.txt") as f:
