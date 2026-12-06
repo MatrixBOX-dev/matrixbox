@@ -13,7 +13,7 @@ way next to the board's own setup network.
 | File | | What it does |
 |---|---|---|
 | `lib/ble_setup.py` | new | The Bluetooth service (commands: info, scan, wifi) |
-| `main.py` | changed | Runs it on the home screen; no autostart without WiFi; no more flashing, stuck screen after WiFi is lost |
+| `main.py` | changed | "WiFi setup" is an entry on the start page; runs Bluetooth setup there; no more flashing, stuck screen after WiFi is lost |
 | `lib/wlan.py` | changed | Setup screen shows both ways (WiFi and Bluetooth) |
 | `lib/load_settings.py` | changed | New system setting `ble_setup` (default 0) |
 | `tools/ble_setup/index.html` | new | Stand-alone copy of the setup page; not needed on the board |
@@ -23,7 +23,8 @@ board (file manager in the web interface, or the USB drive) and restart.
 
 ## How to test
 
-1. Start the board without a WiFi network it knows. The display shows:
+1. Start the board without a WiFi network it knows (and without an autostart app).
+   "WiFi setup" opens by itself and the display shows:
 
    ```
    Setup
@@ -38,14 +39,20 @@ board (file manager in the web interface, or the USB drive) and restart.
 3. Press "Find board", pick "MatrixBOX-xxx", choose the network, type the password and
    press "Connect". The display shows "Bluetooth paired", "Connecting WiFi..." and then
    "WiFi connected" or "WiFi failed", each on a cleared screen with "Setup" on top.
-4. After a successful connection Bluetooth switches off by itself.
+4. After a successful connection the board goes to the start page (logo, address,
+   "Select app:") and Bluetooth switches off by itself.
 
 ## Good to know
 
-- Bluetooth setup only runs on the home screen, and only while the board has no WiFi.
-  Setting `"ble_setup": 1` in `/settings.txt` keeps it on with WiFi too (for testing).
-- A board with an autostart app and no WiFi now stays on the home screen until WiFi
-  connects, then starts the app.
+- "WiFi setup" works like an app. The start page is always the main page; without WiFi it
+  says "No WiFi" where the address is otherwise. "WiFi setup" is an entry in its app list:
+  a short press steps through the entries, a hold opens the one shown. Inside "WiFi setup"
+  a hold goes back to the start page.
+- Bluetooth setup runs while the board has no WiFi, or while "WiFi setup" is open (also
+  with WiFi, to change network). It never runs while an app runs. Setting
+  `"ble_setup": 1` in `/settings.txt` keeps it on with WiFi too (for testing).
+- An autostart app starts without WiFi as before. Holding the button leaves the app for
+  the start page, where "WiFi setup" is the entry shown.
 - There is no pairing or encryption yet: anyone in range can set the WiFi while it is on.
 - A wrong password and a weak signal cannot be told apart; the page says both.
 - Tested on one XS only. The Bluetooth link sometimes drops on the first try when the

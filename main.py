@@ -176,6 +176,42 @@ requests = adafruit_requests.Session(pool, ssl_context)
 screensaver = time.monotonic()
 _ap_seen = False   # a device is joined to the device's own network (shown as its address)
 
+# WiFi setup works like an app. The start page (logo, address or "No WiFi", "Select app:")
+# is always the main page; "WiFi setup" is an entry in its app list. Opening it shows the
+# setup instructions (the board's own network, and Bluetooth), holding the button leaves it.
+# It opens by itself at power-on without WiFi, and closes when WiFi connects.
+SETUP_ENTRY = "WiFi setup"
+setup_open = False
+
+def open_setup():
+    global setup_open
+    setup_open = True
+    if not wifi.radio.ap_active: wlan.start_hotspot()      # draws the screen too
+    else: render_home_screen()
+
+def close_setup():
+    global setup_open
+    setup_open = False
+    if wifi.radio.connected and not settings.get("keep_setup_network", 1):
+        try: wifi.radio.stop_ap()
+        except Exception as e: print(e)
+    render_home_screen()
+
+def _menu(setup_first=False):
+    # The entries of the start page: the installed apps and "WiFi setup". The list is made
+    # on first use (and again after an app was installed or removed, which empties it).
+    # setup_first turns it so that "WiFi setup" is the entry shown.
+    m = getattr(load_settings, "installed_apps_list", None)     # not there before first use
+    if m is None: m = []
+    if SETUP_ENTRY not in m:
+        m = [a for a in installed_apps() if a != "No apps found"] + [SETUP_ENTRY]
+        load_settings.installed_apps_list = m
+        setup_first = setup_first or not wifi.radio.connected
+    if setup_first:
+        i = m.index(SETUP_ENTRY)
+        m[:] = m[i:] + m[:i]
+    return m
+
 @ampule.route("/exit", method="GET")
 def webinterface(request):
     load_settings.app_running = False
@@ -191,7 +227,8 @@ def webinterface(request):
     return (200, {}, select_app())
 
 def initialize_app():
-    global autostart
+    global autostart, setup_open
+    setup_open = False
     ampule_routes_backup = ampule.routes.copy()
     palette_backup = [load_screen.palette[i] for i in range(12)]  # restored on exit
 
@@ -250,6 +287,7 @@ def initialize_app():
         gc.collect()  # reclaim the exited app's bitmaps so the next launch is clean
         load_screen.display.root_group = load_screen.rf_group
         os.chdir("/")
+        if not wifi.radio.connected: _menu(setup_first=True)   # no WiFi: "WiFi setup" is at hand
         render_home_screen()
         return False
 
@@ -281,43 +319,47 @@ def installed_apps():
     return installed_apps if len(installed_apps) else ["No apps found"]
 
 def show_first_app():
-    try: load_settings.installed_apps_list[1]
-    except: load_settings.installed_apps_list = installed_apps()
-    pprint(load_settings.installed_apps_list[0], line=-1, color="orange", clear=True, _refresh=True)
+    pprint(_menu()[0], line=-1, color="orange", clear=True, _refresh=True)
 
 def render_home_screen():
     # Single place that draws the persistent LED screen -- other functions
     # call this instead of drawing their own version. Rows 1-2 are the logo,
     # rows 3-5 the home screen (row 5 is the app name, see show_first_app).
     clearscreen(lines=True)
+    if setup_open and wifi.radio.ap_active:
+        # "WiFi setup" is open: the instructions take the whole display
+        load_screen.window.fill(0)
+        wlan.show_setup_on_led()
+        wlan.show_status_on_led()
+        return
     logo_static()  # clearscreen(lines=True) above also wiped the logo -- redraw it
     if wifi.radio.connected:
         _ip = wifi.radio.ipv4_address_ap if wlan.ap_clients() else wifi.radio.ipv4_address
         _wifi_address = f"IP: {_ip}" if _ip else "OFFLINE"
-        pprint(_wifi_address, line=2)
-        # A failed save (wlan.STATUS) is shown on the web page, not here.
-        pprint("Select app:", line=3)
-        show_first_app()
-    elif wifi.radio.ap_active:
-        load_screen.window.fill(0)
-        wlan.show_setup_on_led()
-        wlan.show_status_on_led()
+    else:
+        _wifi_address = "No WiFi"
+    pprint(_wifi_address, line=2)
+    # A failed save (wlan.STATUS) is shown on the web page, not here.
+    pprint("Select app:", line=3)
+    show_first_app()
 def next_program_in_list(run=False):
-    try: load_settings.installed_apps_list[1]
-    except: load_settings.installed_apps_list = installed_apps()
+    m = _menu()
     if run:
-        load_settings.app_running = load_settings.installed_apps_list[0]
+        if m[0] == SETUP_ENTRY: open_setup()
+        else: load_settings.app_running = m[0]
         return
-    print(load_settings.installed_apps_list)
-    load_settings.installed_apps_list.append(load_settings.installed_apps_list[0])
-    load_settings.installed_apps_list.pop(0)
-    scroll_line(load_settings.installed_apps_list[0], color="orange")
+    print(m)
+    m.append(m.pop(0))
+    scroll_line(m[0], color="orange")
 
 def check_for_button_next_program():
     global screensaver
     b = check_if_button_pressed()
-    if b == 0: pass
-    if b == 1: next_program_in_list()
+    if setup_open:
+        # "WiFi setup" is open: a hold leaves it, a short press does nothing
+        if b == 2: close_setup()
+        screensaver = time.monotonic()
+    elif b == 1: next_program_in_list()
     elif b == 2: next_program_in_list(run=True)
     if load_settings.app_running: 
         load_settings.app_running = initialize_app()
@@ -334,6 +376,8 @@ except Exception as e:
     print("ble_setup:", e)
     ble_setup = None
 wlan.connect_to_network()
+# A board that starts without WiFi and without an app of its own opens "WiFi setup" by itself.
+if not wifi.radio.connected and not autostart: setup_open = True
 
 while 1:
     print("Entered main loop")
@@ -344,19 +388,20 @@ while 1:
     while wifi.radio.ap_active and not wifi.radio.connected: 
         ampule.listen(socket)
         if ble_setup: ble_setup.poll()
-        # No autostart without WiFi: the board stays on the home screen, where its setup
-        # network and Bluetooth setup are answered. The autostart app starts in the loop
-        # below as soon as WiFi connects. An app can still be started with the button.
+        if autostart:
+            print(ampule.listen(socket))
+            load_settings.app_running = autostart
         check_for_button_next_program()
         if time.monotonic() > check_network_again_timer + 10 and not (ble_setup and ble_setup.connected()):
             print("Attempting... " + str(wifi.radio.tx_power))
             wifi.radio.tx_power += 1
             if wifi.radio.tx_power == 21: wifi.radio.tx_power = 18
             check_network_again_timer = wlan.connect_to_network(timeout=3, silent=True)
-            wlan.show_status_on_led()  # show this attempt's error (or clear it) on line 5
+            if setup_open: wlan.show_status_on_led()  # the bottom row of the setup instructions
         if wifi.radio.connected and not settings.get("keep_setup_network", 1): wifi.radio.stop_ap()
         
     while wifi.radio.connected or wifi.radio.ap_active:
+        if wifi.radio.connected: setup_open = False        # WiFi is there: back to the start page
         settings["wifi_power"] = wifi.radio.tx_power
         if settings.get("keep_setup_network", 1) and not wifi.radio.ap_active: wlan.start_hotspot()
         render_home_screen()
@@ -381,6 +426,7 @@ while 1:
         # Bluetooth and tries the network again. (Staying here redrew the screen without
         # pause, which showed as flashing, and nothing was answered.)
         if not wifi.radio.connected:
+            _menu(setup_first=True)                # "WiFi setup" is the entry at hand
             render_home_screen()
             check_network_again_timer = time.monotonic()
             break

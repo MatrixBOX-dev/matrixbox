@@ -48,6 +48,12 @@ def _settings():
 
 
 def wanted():
+    # On while the board has no WiFi, while "WiFi setup" is open on the display, or always
+    # with the system setting ble_setup = 1.
+    try:
+        import __main__
+        if __main__.setup_open: return True
+    except Exception: pass
     try:
         if int(_settings().get("ble_setup", 0)): return True
     except Exception: pass
