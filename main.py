@@ -199,6 +199,9 @@ def initialize_app():
         clearscreen(lines=True)
         pprint(f"> {load_settings.app_running}...", line=0, color="brightwhite")
         os.chdir(load_settings.app_running)
+        # Bluetooth setup is only answered from the home screen
+        try: sys.modules["ble_setup"].stop()
+        except Exception: pass
         time.sleep(0.5)
 
         # apps start with a clean route table except for system routes
@@ -326,6 +329,10 @@ wifi.radio.tx_power = float(settings["wifi_power"])
 
 from web_interface import *
 import wlan
+try: import ble_setup          # Bluetooth setup (draft), see lib/ble_setup.py
+except Exception as e:
+    print("ble_setup:", e)
+    ble_setup = None
 wlan.connect_to_network()
 
 while 1:
@@ -336,11 +343,12 @@ while 1:
     
     while wifi.radio.ap_active and not wifi.radio.connected: 
         ampule.listen(socket)
-        if autostart:
-            print(ampule.listen(socket))
-            load_settings.app_running = autostart
+        if ble_setup: ble_setup.poll()
+        # No autostart without WiFi: the board stays on the home screen, where its setup
+        # network and Bluetooth setup are answered. The autostart app starts in the loop
+        # below as soon as WiFi connects. An app can still be started with the button.
         check_for_button_next_program()
-        if time.monotonic() > check_network_again_timer + 10:
+        if time.monotonic() > check_network_again_timer + 10 and not (ble_setup and ble_setup.connected()):
             print("Attempting... " + str(wifi.radio.tx_power))
             wifi.radio.tx_power += 1
             if wifi.radio.tx_power == 21: wifi.radio.tx_power = 18
@@ -358,7 +366,7 @@ while 1:
                 load_settings.app_running = autostart
             elif not load_settings.app_running: ampule.listen(socket)
             check_for_button_next_program()
-            
+            if ble_setup: ble_setup.poll()
 
             _ap_now = wlan.ap_clients()
             if _ap_now != _ap_seen:
@@ -369,3 +377,10 @@ while 1:
                 try: load_settings.app_running = screensaver_app
                 except Exception as e: pprint(e)
                 screensaver = time.monotonic()
+        # WiFi was lost. Back to the top, to the loop that answers the setup network and
+        # Bluetooth and tries the network again. (Staying here redrew the screen without
+        # pause, which showed as flashing, and nothing was answered.)
+        if not wifi.radio.connected:
+            render_home_screen()
+            check_network_again_timer = time.monotonic()
+            break

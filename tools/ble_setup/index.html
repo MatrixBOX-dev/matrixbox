@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MatrixBOX Bluetooth setup</title>
+<link rel="icon" type="image/png" href="https://matrixbox.app/cdn/shop/files/matrixbox-favicon-orange-led.png?crop=center&amp;height=32&amp;width=32">
+<style>
+:root{--bg:#e9e9e9;--surface:#fff;--surface2:#f6f6f6;--accent:#ff8a1f;--text:#121212;--muted:#6b6b6b;--border:#d8d8d8}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font-family:'Segoe UI',system-ui,-apple-system,sans-serif;min-height:100vh;padding-bottom:40px;font-size:15px;line-height:1.45}
+nav{background:#000;color:#fff;height:52px;display:flex;align-items:center;padding:0 16px;font-weight:800}
+nav b{color:var(--accent);font-weight:900}nav span{color:#a8a8a8;font-weight:600;margin-left:10px}
+main{max-width:480px;margin:0 auto;padding:16px 14px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:16px;margin-bottom:10px;box-shadow:0 2px 10px rgba(0,0,0,.06)}
+h2{font-size:.7rem;text-transform:uppercase;letter-spacing:1px;color:var(--muted);margin-bottom:10px}
+p{margin-bottom:10px}small{color:var(--muted);display:block}
+button{height:44px;padding:0 18px;border:0;border-radius:10px;background:#000;color:#fff;font-weight:700;font-size:.95rem;cursor:pointer;width:100%}
+button:disabled{opacity:.35;cursor:not-allowed}
+a.go{display:flex;align-items:center;justify-content:center;gap:8px;height:44px;margin-top:10px;border-radius:10px;background:#000;color:#fff;font-weight:700;font-size:.95rem;text-decoration:none}
+a.go:hover{opacity:.85}
+button.plain{background:var(--surface2);color:var(--text);border:1px solid var(--border);height:38px;font-size:.85rem}
+input,select{width:100%;height:44px;padding:0 12px;border:1.5px solid var(--border);border-radius:10px;background:var(--surface2);color:var(--text);font-size:1rem;margin-bottom:10px}
+.row{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--border)}.row:last-child{border:0}.row span{color:var(--muted)}
+.msg{margin-top:10px;font-weight:600}
+.ok{color:#12802f}.err{color:#b3261e}.wait{color:#9a5a00}
+[hidden]{display:none!important}
+/* The footer: the same as on the demo page (data.t-skylt.se/demo). */
+body{display:flex;flex-direction:column;padding-bottom:0}
+main{width:100%;flex:1 0 auto}
+.foot{background:#000;color:#bdbdbd;font-size:.85rem;line-height:1.5;margin-top:24px}
+.foot-in{max-width:920px;margin:0 auto;padding:24px 20px 0}
+.foot-head{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.foot-logo{display:block;flex-shrink:0}
+.foot-logo img{display:block;width:22px;height:22px}
+.foot-cap{font-weight:700;color:#fff}
+.foot-brand{display:flex;flex-direction:column;align-items:flex-start;text-align:left}
+.foot-brand address{font-style:normal}
+.foot-bottom{margin-top:18px;padding:14px 0 18px;border-top:1px solid #2a2a2a;font-size:.78rem;color:#8d8d8d;text-align:left}
+.foot a{color:#bdbdbd;text-decoration:none}.foot a:hover{color:#fff;text-decoration:underline}
+</style></head><body>
+<nav>Matrix<b>BOX</b><span>Bluetooth setup</span></nav>
+<main>
+<div class="card" id="unsupported" hidden>
+<h2>Not supported in this browser</h2>
+<p>This page needs Web Bluetooth. It works in Chrome or Edge on Android, Windows and Mac. It does not work on iPhone or iPad, or in Firefox or Safari: there, join the board's own WiFi network (shown on the display) and open 192.168.4.1.</p>
+</div>
+<div class="card" id="step1">
+<h2>1. Find the board</h2>
+<p>Power the board and stay close to it. Press the button and pick the one named <b>MatrixBOX-…</b> in the list.</p>
+<button id="find">Find board</button>
+<div id="msg1"></div>
+</div>
+<div class="card" id="boardcard" hidden>
+<h2>Board</h2>
+<div class="row"><span>Name</span><b id="b_name"></b></div>
+<div class="row"><span>WiFi</span><b id="b_wifi"></b></div>
+</div>
+<div class="card" id="step2" hidden>
+<h2>2. Choose the WiFi network</h2>
+<select id="nets" disabled><option value="">Searching for networks…</option></select>
+<input id="ssid" placeholder="Network name" autocomplete="off" hidden>
+<button class="plain" id="rescan" style="margin:0 0 12px">Rescan</button>
+<input id="pass" type="password" placeholder="Password" autocomplete="off">
+<button id="connect">Connect</button>
+<div id="msg2"></div>
+</div>
+<div class="card" id="step3" hidden>
+<h2>3. Done</h2>
+<div class="msg ok" style="margin-top:0">Connected. The board is on <b id="d_ssid"></b> with address <a id="d_ip" target="_blank"></a>. Open that address in a browser on the same network to set up the display.</div>
+<a class="go" id="d_go" target="_blank">Set up <span aria-hidden="true">&rarr;</span></a>
+</div>
+</main>
+<footer class="foot"><div class="foot-in">
+<div class="foot-brand">
+<div class="foot-head"><a class="foot-logo" href="https://matrixbox.app" target="_top"><img src="data:image/png;base64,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" alt="MatrixBOX" width="22" height="22"></a>
+<div class="foot-cap">MatrixBOX Bluetooth setup</div></div>
+<address>T-Skylt Sweden AB<br>&Ouml;stg&ouml;tagatan 37<br>116 25 Stockholm, Sweden<br>Org. nr: 559499-3759<br>VAT nr: SE559499375901</address>
+</div>
+<div class="foot-bottom">&copy; <span id="year"></span> T-Skylt Sweden AB</div>
+</div></footer>
+<script>
+var NUS='6e400001-b5a3-f393-e0a9-e50e24dcca9e',RXU='6e400002-b5a3-f393-e0a9-e50e24dcca9e',TXU='6e400003-b5a3-f393-e0a9-e50e24dcca9e';
+var rx=null,dev=null,finished=false,linking=false,buf='',waiters=[],dec=new TextDecoder(),enc=new TextEncoder();
+function $(i){return document.getElementById(i)}
+$('year').textContent=new Date().getFullYear();
+function msg(el,text,kind){$(el).innerHTML=text?'<div class="msg '+kind+'"></div>':'';if(text)$(el).firstChild.textContent=text}
+if(!navigator.bluetooth){$('unsupported').hidden=false;$('step1').hidden=true}
+function onData(e){buf+=dec.decode(e.target.value,{stream:true});var i;while((i=buf.indexOf('\n'))>=0){var line=buf.slice(0,i);buf=buf.slice(i+1);try{var o=JSON.parse(line);if(waiters.length)waiters[0](o)}catch(x){console.log('bad line',line)}}}
+// One command at a time. onStatus gets the in-between lines ({"status":..}); the promise gives the final answer.
+async function ask(cmd,onStatus,timeout){
+  var bytes=enc.encode(JSON.stringify(cmd)+'\n');
+  var done=new Promise(function(res,rej){var t=setTimeout(function(){waiters.shift();rej(new Error('The board did not answer'))},timeout||30000);
+    waiters.push(function(o){if('ok' in o){clearTimeout(t);waiters.shift();res(o)}else if(onStatus)onStatus(o)})});
+  for(var i=0;i<bytes.length;i+=100)await rx.writeValueWithResponse(bytes.slice(i,i+100));
+  return done;
+}
+function showInfo(o){$('boardcard').hidden=false;$('b_name').textContent=o.name;$('b_wifi').textContent=o.connected?(o.ssid+' ('+o.ip+')'):'Not connected'}
+// The list holds the networks the board can see, strongest first, and "Other network…" last,
+// which shows a field to type a name (for a hidden network).
+var OTHER='\u0000other';
+function opt(text,value){var o=document.createElement('option');o.textContent=text;o.value=value;return o}
+function pick(){var other=$('nets').value===OTHER;$('ssid').hidden=!other;if(other)$('ssid').focus();else if($('nets').value)$('pass').focus()}
+async function scan(){
+  var sel=$('nets'),before=sel.value;
+  sel.innerHTML='';sel.appendChild(opt('Searching for networks…',''));sel.disabled=true;$('rescan').disabled=true;$('ssid').hidden=true;
+  var nets=[],note='';
+  try{nets=(await ask({cmd:'scan'})).networks||[]}catch(e){note=e.message}
+  sel.innerHTML='';
+  sel.appendChild(opt(note||(nets.length?'Choose a network…':'No networks found'),''));
+  nets.forEach(function(n){var bars=n.rssi>-60?'strong':n.rssi>-75?'good':'weak';sel.appendChild(opt(n.ssid+'  ('+bars+(n.open?', open':'')+')',n.ssid))});
+  sel.appendChild(opt('Other network…',OTHER));
+  if(before&&[].some.call(sel.options,function(o){return o.value===before}))sel.value=before;
+  sel.disabled=false;$('rescan').disabled=false;$('ssid').hidden=sel.value!==OTHER;
+}
+$('nets').onchange=pick;
+// A new Bluetooth link often drops once before it is usable ("GATT Server is disconnected"):
+// try up to four times before giving up.
+async function link(){
+  linking=true;
+  try{
+    for(var n=0;;n++){
+      try{
+        buf='';waiters=[];
+        var g=await dev.gatt.connect(),s=await g.getPrimaryService(NUS);
+        var tx=await s.getCharacteristic(TXU);rx=await s.getCharacteristic(RXU);
+        tx.addEventListener('characteristicvaluechanged',onData);await tx.startNotifications();
+        return;
+      }catch(e){
+        rx=null;if(n>=3)throw e;
+        try{dev.gatt.disconnect()}catch(x){}
+        await new Promise(function(r){setTimeout(r,1000)});
+      }
+    }
+  }finally{linking=false}
+}
+$('find').onclick=async function(){
+  msg('msg1','','');finished=false;$('step3').hidden=true;
+  try{
+    dev=await navigator.bluetooth.requestDevice({filters:[{services:[NUS]},{namePrefix:'MatrixBOX'}],optionalServices:[NUS]});
+    msg('msg1','Connecting to '+(dev.name||'the board')+'…','wait');
+    dev.addEventListener('gattserverdisconnected',function(){if(linking)return;rx=null;$('step2').hidden=true;if(finished)msg('msg1','Setup is finished. Bluetooth is disconnected.','ok');else msg('msg1','Bluetooth disconnected. Press the button to connect again.','wait')});
+    await link();
+    showInfo(await ask({cmd:'info'}));
+    msg('msg1','Connected over Bluetooth.','ok');$('step2').hidden=false;scan();
+  }catch(e){if(e.name!=='NotFoundError')msg('msg1','Could not connect over Bluetooth. Move closer to the board and press the button again. ('+e.message+')','err')}
+};
+$('rescan').onclick=scan;
+$('connect').onclick=async function(){
+  var ssid=$('nets').value===OTHER?$('ssid').value.trim():$('nets').value;if(!ssid){msg('msg2','Choose a network first.','err');return}
+  $('connect').disabled=true;msg('msg2','The board is connecting to '+ssid+'… this takes up to half a minute.','wait');
+  try{
+    var o=await ask({cmd:'wifi',ssid:ssid,password:$('pass').value},null,60000);
+    if(o.ok){finished=true;msg('msg2','','');$('d_ssid').textContent=o.ssid;$('d_ip').textContent=o.ip;$('d_ip').href=$('d_go').href='http://'+o.ip+'/';
+      $('step3').hidden=false;$('b_wifi').textContent=o.ssid+' ('+o.ip+')';}
+    else msg('msg2','Could not connect: '+o.error+'.'+(o.restored?' The board went back to its previous network.':''),'err');
+  }catch(e){msg('msg2',e.message,'err')}
+  $('connect').disabled=false;
+};
+</script>
+</body></html>
