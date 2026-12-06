@@ -156,7 +156,7 @@ settingstxt = {"password": "none",
             "data_host": "", 
             "data_port": 90, 
             "power": 20,        # no longer used: it was never applied at start, see tx_power
-            "tx_power": 17,     # WiFi TX power (7-20), applied when the app starts
+            "tx_power": 20,     # WiFi TX power (7-20), applied when the app starts
             "show_lines": [],
             "strip_dest": [],
             "dest_abbrev": [],
