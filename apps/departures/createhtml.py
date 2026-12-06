@@ -170,6 +170,10 @@ def huvudsidan(request):
         start = _split[0].replace("%3A", ":")
         end = _split[1].replace("%3A", ":")
         #if functions.check_correct_time(start, end): varinit.settings["timer"][request.params["set_timer"]] = [start, end]
+        # A day cannot run past midnight: the off time is later than the on time, 00:00 as
+        # off time is midnight, and the same time twice means on all day. (The page checks too.)
+        if end != "00:00" and end < start and len(start) == 5 and len(end) == 5:
+            return (200, {}, "invalid")
         varinit.settings["timer"][request.params["set_timer"]] = [start, end]
         
         return (200, {}, "")
@@ -482,7 +486,7 @@ def huvudsidan(request):
         return (200, {}, "")
     elif "msgs_color" in request.params:
         v = request.params["msgs_color"]
-        varinit.settings["msgs_color"] = v if v in ("white", "gray", "orange") else "orange"
+        varinit.settings["msgs_color"] = v if v in ("white", "gray", "orange") else "white"
         functions.ticker_color()
         functions.switch(_screen=False)
         return (200, {}, "")
@@ -548,7 +552,9 @@ def huvudsidan(request):
             show_lines = []
             lines = request.params["show_lines"].replace("%20", "")
             for line in lines.split(","):
-                show_lines.append(line)
+                # the filter compares in lower case, so "U2" has to be stored as "u2"
+                line = line.replace("+", "").strip().lower()
+                if line: show_lines.append(line)
             varinit.settings["show_lines"] = show_lines
             functions.switch(_screen=False)
         except Exception as e: 
@@ -567,8 +573,8 @@ def huvudsidan(request):
         return (200, {}, "")
     elif "power" in request.params:
         if int(request.params["power"]) > 6 and int(request.params["power"]) < 21:
-            varinit.settings["power"] = int(request.params["power"])
-            wifi.radio.tx_power = varinit.settings["power"]
+            varinit.settings["tx_power"] = int(request.params["power"])
+            wifi.radio.tx_power = varinit.settings["tx_power"]
         return (200, {}, "")
     elif "rotate" in request.params:
         current = varinit.display.rotation

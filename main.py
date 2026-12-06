@@ -255,7 +255,9 @@ def savesettings(settings):
     clearscreen(True)
     saved = True
     try:
-        with open("settings.txt","w") as f:
+        # Full path: while an app runs the working folder is the app's own, and a bare
+        # name would write the system settings over the app's settings.txt.
+        with open("/settings.txt","w") as f:
             f.write(json.dumps(settings))
     except Exception as e:
         # USB-connected boards are often read-only to their own code (see boot.py)

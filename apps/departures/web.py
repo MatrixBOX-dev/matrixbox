@@ -64,6 +64,12 @@ def _rssi(functions):
         return -100
 
 
+def _tx_power(functions, s):
+    # What the radio is set to right now.
+    try: return str(int(functions.wifi.radio.tx_power))
+    except Exception: return str(s.get("tx_power", 17))
+
+
 def _sig_bars(rssi):
     n = 5 if rssi > -45 else 4 if rssi > -55 else 3 if rssi > -65 else 2 if rssi > -75 else 1 if rssi > -85 else 0
     bars = "".join('<i class="' + ("on" if i < n else "") + '"></i>' for i in range(5))
@@ -134,10 +140,11 @@ PAGE_TPL = """<!DOCTYPE html>
 <select id="maxdest" name="maxdest" class="form-control" data-p="maxdest" data-e="change">{MAXDEST_OPTIONS}</select>
 </div></div></div>
 <div class="grp">
-<div class="form-row"><div class="col">
+<div class="form-row" style="align-items:flex-start"><div class="col">
 <label for="offset">{T_HIDE_DEPARTURES}</label>
 <select id="offset" name="offset" class="form-control" data-p="offset" data-e="change">{OFFSET_OPTIONS}</select>
-</div><div class="col">{DIRECTION_SECTION}</div></div></div>
+</div><div class="col">{DIRECTION_SECTION}</div></div>
+<small style="display:block;margin-top:6px">Direction works with SL (Stockholm), Vienna and, in Germany, VRR, KVV, VVO, GVH, BSVG, HVV and RMV. With most other operators every direction is shown, whatever is chosen here.</small></div>
 <div class="sep" style="margin-top:14px"></div>
 {CLOCKTIME_CHK}
 {DISRUPTIONS}
@@ -147,7 +154,7 @@ PAGE_TPL = """<!DOCTYPE html>
 {SHOW_STATION_CHK}
 {CLOCK_ROW_HTML}
 <table>{DLR_SETTINGS_SECTION}</table>
-<div class="toggle-row"><span class="toggle-label">Timer</span><button type="button" class="btn btn-sm btn-dark" onclick="location.href='/?timer=set'">Configure</button></div>
+<div class="toggle-row"><span class="toggle-label">Display on/off schedule<br><small>Choose the hours the display is on, for each day of the week.</small></span><button type="button" class="btn btn-sm btn-dark" onclick="location.href='/?timer=set'">Configure</button></div>
 {RT_INDICATOR_CHK}
 {XS_LINE_ID_CHK}
 {MULTI_STATION_LINE_ID_CHK}
@@ -157,12 +164,12 @@ PAGE_TPL = """<!DOCTYPE html>
 </div>
 <div class="card"><details>
 <summary>{T_ADVANCED}</summary>
-<div class="toggle-row"><span class="toggle-label">{T_POWER}</span><input type="text" id="power" class="form-control" style="width:80px" placeholder="{POWER_VAL}" data-p="power" data-e="blur"></div>
+<div class="toggle-row"><span class="toggle-label">{T_POWER}<br><small>How strongly the board sends to the router. High reaches further, but uses more power and gives more heat, which can make the display flicker or the board restart on a weak power supply. Low is enough when the router is close. Raise it if the connection drops. Standard is 17. Press Save to keep the value after a restart.</small></span><input type="text" id="power" class="form-control" style="width:80px" placeholder="{POWER_VAL}" data-p="power" data-e="blur"></div>
 <div class="toggle-row"><span class="toggle-label">{T_TONE}</span><div style="display:flex;gap:10px">{TONE_SWATCHES}</div></div>
 {FONT_SIZE_ROW}
 <div class="toggle-row"><span class="toggle-label">{T_ROTATION}</span><button type="button" class="btn btn-sm btn-dark" data-u="/?rotate=1">Rotate</button></div>
 <div class="toggle-row"><span class="toggle-label">{T_LINE_LENGTH}<br><small>{T_LINE_LENGTH_HELP}</small></span><input type="text" id="line_length" class="form-control" style="width:80px" placeholder="{LINE_LENGTH_VAL}" data-p="line_length" data-e="blur"></div>
-<div class="toggle-row"><span class="toggle-label">{T_SHOW_LINES}</span><input type="text" id="show_lines" class="form-control" style="width:160px" placeholder="{SHOW_LINES_VAL}" data-p="show_lines" data-e="blur"></div>
+<div class="toggle-row" style="align-items:flex-start"><span class="toggle-label">{T_SHOW_LINES}<br><small>Line numbers separated by commas. All other lines are hidden. Typing here replaces the saved list; leave it empty to show every line again. Example: 4, 17, 55</small></span><input type="text" id="show_lines" class="form-control" style="width:160px;flex:none" placeholder="{SHOW_LINES_VAL}" data-p="show_lines" data-e="blur"></div>
 <div class="toggle-row" style="align-items:flex-start"><span class="toggle-label">Remove from destination names<br><small>Text to cut from destination names. Separate several with commas, no quote marks. Upper and lower case must match. Typing here replaces the saved list. Example: Brandenburg an der Havel, Brandenburg</small></span><input type="text" id="strip_dest" class="form-control" style="width:160px;flex:none" placeholder="{STRIP_DEST_VAL}" data-p="strip_dest" data-e="blur" data-enc="1"></div>
 <div class="toggle-row" style="align-items:flex-start"><span class="toggle-label">Destination abbreviations<br><small>Short forms used only when a name is too long to fit. Write Long=Short, separated by commas. Upper and lower case must match. Typing here replaces the saved list. Example: Hauptbahnhof=Hbf, Flughafen=Flugh.</small></span><input type="text" id="dest_abbrev" class="form-control" style="width:160px;flex:none" placeholder="{DEST_ABBREV_VAL}" data-p="dest_abbrev" data-e="blur" data-enc="1"></div>
 <div class="toggle-row"><span class="toggle-label">{T_MINS}</span><input type="text" id="mins" class="form-control" style="width:160px" placeholder="{MINS_VAL}" data-p="mins" data-e="blur" data-enc="1"></div>
@@ -379,8 +386,8 @@ def html():
     gc = " checked" if int(stn["green"]) else ""
     bc = " checked" if int(stn["blue"]) else ""
     sl_disp = "" if op_code == "SL" else "display:none;"
-    _mc = s.get("msgs_color", "orange")
-    devs_html = (_chk("show_msgs", s["show_msgs"], "/?show_msgs=1", T["t_info"], nb=True)
+    _mc = s.get("msgs_color", "white")
+    devs_html = (_chk("show_msgs", s["show_msgs"], "/?show_msgs=1", T["t_info"] + "<br><small>Only some traffic operators send these messages: at the moment SL (Stockholm) and VT (V&auml;sttrafik).</small>", nb=True)
                  + '<div class="toggle-row"><label for="msgs_color" class="toggle-label">Message color</label>'
                  '<select id="msgs_color" class="form-control" style="width:130px" data-p="msgs_color" data-e="change">'
                  + _opt("white", _mc, "White") + _opt("gray", _mc, "Gray") + _opt("orange", _mc, "Orange") + '</select></div>')
@@ -585,7 +592,7 @@ def html():
     # (the option itself is built once, with the SL section above)
 
     # sleep
-    sleep_html = _chk("sleep", s["sleep"], "/?sleep=1", T["turn_off"])
+    sleep_html = _chk("sleep", s["sleep"], "/?sleep=1", T["turn_off"] + "<br><small>The display switches on again by itself when there are departures to show. The board checks every 5 minutes.</small>")
 
     # button mode
     button_mode_html = ""
@@ -637,7 +644,7 @@ def html():
     dest_scroll_html = _chk("DEST_SCROLL", s.get("dest_scroll", 1), "/?dest_scroll=switch", "Scroll long destination names")
 
     # rt_indicator
-    rt_indicator_html = _chk("RT_INDICATOR", s["rt_indicator"], "/?rt_indicator=switch", T["rt_indicator"])
+    rt_indicator_html = _chk("RT_INDICATOR", s["rt_indicator"], "/?rt_indicator=switch", T["rt_indicator"] + "<br><small>Adds a red dot before the departure time when the time comes from the timetable only, with no live data. Only some traffic operators send this.</small>")
     def _color_opts(cur):
         return _opt("white", cur, "White") + _opt("gray", cur, "Gray") + _opt("orange", cur, "Orange")
     _lc = s.get("line_color") or ("gray" if int(s["listcolor"]) else "orange")
@@ -665,7 +672,7 @@ def html():
         "T_CONNECT": T["connect"],
         "T_ROTATION": T["rotation"],
         "T_POWER": T["power"],
-        "POWER_VAL": str(s["power"]),
+        "POWER_VAL": _tx_power(functions, s),
         "DNS_SECTION": dns_html,
         "T_STATION_DISPLAY": T["station_display"],
         "CURRENT_SKIN": cur_skin,
@@ -749,10 +756,14 @@ def timer(_language, timer):
                  '<div class="col"><input type="time" id="' + did + 'S" class="form-control" value="' + timer[day][0] + '"></div>'
                  '<div class="col"><input type="time" id="' + did + 'E" class="form-control" value="' + timer[day][1] + '"></div>'
                  '</div>'
-                 '<script>(function(){var s=document.getElementById("' + did + 'S"),e=document.getElementById("' + did + 'E");'
-                 'function send(){if(s.value&&e.value)fetch("/?set_timer=' + day + '&start="+encodeURIComponent(s.value+"to="+e.value),{method:"GET"})}'
+                 '<small id="' + did + 'X" style="display:none;color:#e03c3c;margin:-4px 0 8px">The off time has to be later than the on time. Not saved.</small>'
+                 '<script>(function(){var s=document.getElementById("' + did + 'S"),e=document.getElementById("' + did + 'E"),x=document.getElementById("' + did + 'X");'
+                 'function send(){if(!s.value||!e.value)return;var bad=e.value!=="00:00"&&e.value<s.value;x.style.display=bad?"block":"none";e.style.borderColor=bad?"#e03c3c":"";if(bad)return;fetch("/?set_timer=' + day + '&start="+encodeURIComponent(s.value+"to="+e.value),{method:"GET"})}'
                  's.addEventListener("change",send);e.addEventListener("change",send);})()</script>')
-    body = ('<div class="card"><div class="section-title">' + T["timer_title"] + '</div>' + rows
+    body = ('<div class="card"><div class="section-title">' + T["timer_title"] + '</div>'
+            '<small style="display:block;margin-bottom:12px">For each day: the time the display switches on and the time it switches off. '
+            'A day cannot run past midnight: the off time has to be later than the on time, and 00:00 as off time means midnight. '
+            'A day with the same time twice (00:00 and 00:00) is on all day.</small>' + rows
             + '<button type="button" class="btn btn-full" style="margin-top:14px" onclick="location.href=\'/\'">' + T["return"] + '</button>'
             + '<button type="button" class="btn btn-full btn-dark" style="margin-top:8px" onclick="location.href=\'/?cleartimer=true\'">' + T["clear"] + '</button></div>')
     return ('<!DOCTYPE html><html><head><meta name="viewport" content="width=device-width,initial-scale=1" charset="UTF-8">'

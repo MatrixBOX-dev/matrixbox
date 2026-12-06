@@ -714,6 +714,7 @@ NAV_CSS = """
 .sig i.on{background:#00c853}
 .nav-x{color:var(--muted);font-size:1rem;font-weight:700;text-decoration:none;width:32px;height:32px;display:flex;align-items:center;justify-content:center;border-radius:8px;border:1px solid var(--border);background:none;cursor:pointer;transition:color .15s,border-color .15s,background .15s;margin-left:4px;flex-shrink:0}
 .nav-x:hover{color:#ff6060;border-color:rgba(255,96,96,.4);background:rgba(255,96,96,.08)}
+.nav-theme:hover{color:#fff;border-color:rgba(255,255,255,.5);background:rgba(255,255,255,.08)}
 .nav-menu{position:relative;flex-shrink:0}
 .nav-menu-list{display:none;position:absolute;top:46px;right:0;background:var(--surface2);border:1px solid var(--border);border-radius:var(--r);box-shadow:var(--shadow);min-width:170px;padding:6px;flex-direction:column;gap:2px;z-index:101}
 .nav-menu-list.open{display:flex}
@@ -861,6 +862,8 @@ _NAV_ICON_PATHS = {
     "x": '<path d="M18 6 6 18M6 6l12 12"/>',
     "terminal": '<polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/>',
     "download": '<path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M5 21h14"/>',
+    "sun": '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+    "moon": '<path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z"/>',
     "sparkle": '<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 17v4M17 19h4"/>',
 }
 
@@ -953,6 +956,12 @@ def navbar(title=None, app=False):
         download_item = f'<a class="nav-menu-item" href="/download" title="Closes this app and opens Apps" onclick="event.preventDefault();var a=this,n=0;a.style.opacity=.5;function go(){{fetch(\'/download\',{{cache:\'no-store\'}}).then(function(r){{if(r.ok&&!r.redirected)location.href=\'/download\';else if(++n<40)setTimeout(go,500);else location.href=\'/\'}}).catch(function(){{if(++n<40)setTimeout(go,500);else location.href=\'/\'}})}}fetch(\'/exit\').then(go,go)">{_nav_icon("download")} Apps</a>'
     else:
         download_item = f'<a class="nav-menu-item" href="/download">{_nav_icon("download")} Apps</a>'
+    # Light/dark skin of the web pages, on every page and app. The icon shows the skin a
+    # click switches to. (The route answers with a redirect to the settings page, which
+    # the board should not have to build here: "manual" leaves it unfollowed.)
+    _dark = _dark_enabled()
+    theme_btn = (f'<button class="nav-x nav-theme" id="themebtn" title="Switch to the {"light" if _dark else "dark"} skin" aria-label="Switch to the {"light" if _dark else "dark"} skin" '
+                 f'onclick="var b=this;b.disabled=true;function r(){{location.reload()}}fetch(\'/system/darkmode\',{{redirect:\'manual\'}}).then(r,r)">{_nav_icon("sun" if _dark else "moon")}</button>')
     # Plain link, not SPA nav() -- that only swaps #content, leaving this navbar stale.
     logo = '<a class="nav-brand" href="/">Matrix<span style="color:#ff8a1f;font-weight:900">BOX</span></a>' + _size_box()
     left = f'{logo}<span class="nav-sep">/</span><span class="nav-title">{title}</span>' if has_page_title else logo
@@ -966,6 +975,7 @@ def navbar(title=None, app=False):
 <div class="nav-perf-row"><span class="nav-perf-label">LOOP</span><span id="perf-loop">{perf['loop_ms']}ms</span></div>
 <div class="nav-perf-row"><span class="nav-perf-label">MEM</span><span id="perf-mem">{perf['mem_pct']}% ({perf['mem_free']} free)</span></div>
 </div>
+{theme_btn}
 <div class="nav-menu">
 <button class="nav-x{burger_cls}" onclick="var m=this.nextElementSibling;var willOpen=!m.classList.contains('open');document.querySelectorAll('.nav-menu-list.open').forEach(function(e){{e.classList.remove('open')}});if(willOpen)m.classList.add('open');event.stopPropagation();" title="Menu">{_nav_icon("menu")}</button>
 <div class="nav-menu-list">
@@ -1004,12 +1014,16 @@ def _dark_css():
     if not _dark_enabled():
         return ""
     return """
-:root{--bg:#0b0b0f;--surface:#18181f;--surface2:#22222b;--surface3:#2c2c2c;--text:#f5f5f5;--muted:#a8a8b3;--border:#333}
+:root{--bg:#0f0f14;--surface:#18181f;--surface2:#22222b;--surface3:#2c2c2c;--text:#f5f5f5;--muted:#a8a8b3;--border:#333}
 .wifi-nav-panel{--text:#f5f5f5;--muted:#a8a8b3;--surface:#18181f;--surface2:#22222b;--surface3:#2c2c2c;--border:#333}
-body, .page { background:#0b0b0f !important; color:#f5f5f5 !important; }
+body, .page { background:#0f0f14 !important; color:#f5f5f5 !important; }
 .card { background:#18181f !important; color:#f5f5f5 !important; border-color:#333 !important; }
 .section-title, h1, h2, h3, label, p, span:not([style]), td, th, summary { color:#f5f5f5 !important; }
 input, select, textarea { background:#22222b !important; color:#ffffff !important; border-color:#555 !important; }
+.switch .slider{background:#3a3a44}
+.switch input:checked+.slider{background:#000;border-color:#9a9aa5}
+.btn:not(.btn-ghost):not(.btn-danger):not(.btn-outline-secondary){background:#ff8a1f !important;color:#000 !important;box-shadow:none}
+.btn:not(.btn-ghost):not(.btn-danger):not(.btn-outline-secondary) span,.btn:not(.btn-ghost):not(.btn-danger):not(.btn-outline-secondary) svg{color:#000 !important}
 """
 
 def _darkmode_card():
