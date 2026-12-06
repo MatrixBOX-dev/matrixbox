@@ -120,7 +120,7 @@ def _screen(on):
     if on == _shown: return
     _shown = on
     if on:
-        _status("Bluetooth pairing", "blue")
+        _status("Bluetooth paired", "blue")
         return
     try:
         import __main__
