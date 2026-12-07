@@ -8,59 +8,44 @@ try:
     font_large.update(font_cyrillic.large); font_small.update(font_cyrillic.small); font_mini.update(font_cyrillic.mini)
     del font_cyrillic.large, font_cyrillic.small, font_cyrillic.mini
 except Exception as e: print("Cyrillic letters not loaded:", e)
-# Vehicle icons for the list in the small font (setting "list_icons"). Each is a glyph of
-# font_small, 11 wide: an empty column, 9 columns of picture and an empty column (the line ID
-# that follows starts with one of its own). Keys are private-use characters, by transport mode.
+# Vehicle icons for the list (setting "list_icons"), one set per list font. Each picture is as
+# high as a capital letter of its font ('#' lit). It becomes a glyph of that font, keyed by a
+# private-use character (LIST_ICONS): an empty column, the picture centred in w columns, and an
+# empty column (the line ID that follows starts with one of its own).
 LIST_ICONS = {"TRAIN": "\ue000", "METRO": "\ue001", "TRAM": "\ue002", "BUS": "\ue003", "SHIP": "\ue004"}
-_list_icon_glyphs = {
-    "\ue000": [11,   # train
-        0b00111110000,
-        0b01000001000,
-        0b01000001000,
-        0b01111111000,
-        0b01011101000,
-        0b00111110000,
-        0b10101010100,
-        0b00000000000],
-    "\ue001": [11,   # metro
-        0b00111110000,
-        0b01000001000,
-        0b10011100100,
-        0b10100010100,
-        0b10111110100,
-        0b10101010100,
-        0b10111110100,
-        0b00000000000],
-    "\ue002": [11,   # tram
-        0b00011100000,
-        0b00001000000,
-        0b00111110000,
-        0b01000001000,
-        0b01000001000,
-        0b01011101000,
-        0b00111110000,
-        0b00000000000],
-    "\ue003": [11,   # bus
-        0b01111111000,
-        0b01000001000,
-        0b01000001000,
-        0b01111111000,
-        0b01011101000,
-        0b01111111000,
-        0b01100011000,
-        0b00000000000],
-    "\ue004": [11,   # ship
-        0b00001000000,
-        0b00011100000,
-        0b01111111000,
-        0b01010101000,
-        0b11111111100,
-        0b01111111000,
-        0b00111110000,
-        0b00000000000],
-}
-font_small.update(_list_icon_glyphs)
-del _list_icon_glyphs
+_LIST_ICON_ART = (
+    (font_mini, 6, 7, {      # mini: 5 px high
+        "TRAIN": [".###.", "#...#", "#####", ".###.", "#.#.#"],
+        "METRO": ["..###..", ".#...#.", "#.###.#", "#.#.#.#", "#.###.#"],
+        "TRAM":  ["..#..", ".###.", "#...#", "#####", ".#.#."],
+        "BUS":   ["#####", "#...#", "#####", "#.#.#", "#...#"],
+        "SHIP":  ["...#...", "..###..", "#######", ".#####.", "..###.."]}),
+    (font_small, 8, 9, {     # small: 7 px high
+        "TRAIN": ["..#####..", ".#.....#.", ".#.....#.", ".#######.", ".#.###.#.", "..#####..", "#.#.#.#.#"],
+        "METRO": ["..#####..", ".#.....#.", "#..###..#", "#.#...#.#", "#.#####.#", "#.#.#.#.#", "#.#####.#"],
+        "TRAM":  ["...###...", "....#....", "..#####..", ".#.....#.", ".#.....#.", ".#.###.#.", "..#####.."],
+        "BUS":   [".#######.", ".#.....#.", ".#.....#.", ".#######.", ".#.###.#.", ".#######.", ".##...##."],
+        "SHIP":  ["....#....", "...###...", ".#######.", ".#.#.#.#.", "#########", ".#######.", "..#####.."]}),
+    (font_large, 14, 13, {   # large: 10 px high, 2 px strokes
+        "TRAIN": ["..#######..", ".#########.", "##.......##", "##.......##", "###########", "###########", "##.#####.##", ".#########.", "...........", "#.#.#.#.#.#"],
+        "METRO": ["...#######...", ".###.....###.", "##..#####..##", "##.##...##.##", "##.##...##.##", "##.#######.##", "##.##.#.##.##", "##.#######.##", "##..#...#..##", "##.........##"],
+        "TRAM":  ["###########", "....#.#....", ".....#.....", ".#########.", "##.......##", "##.......##", "###########", "##.#####.##", "###########", ".##.....##."],
+        "BUS":   ["###########", "###########", "##.......##", "##.......##", "##.......##", "###########", "##.#####.##", "###########", "###.....###", "###.....###"],
+        "SHIP":  ["......#......", ".....###.....", ".....###.....", "..#########..", "..#.#.#.#.#..", "..#########..", "#############", ".###########.", "..#########..", "...#######..."]}),
+)
+def _make_list_icons():
+    for font, rows, w, art in _LIST_ICON_ART:
+        for mode, pic in art.items():
+            pad = (w - len(pic[0])) // 2
+            g = [w + 2]
+            for r in range(rows):
+                line = "." * pad + (pic[r] if r < len(pic) else "")
+                line = line + "." * (w - len(line))
+                g.append(int(line.replace(".", "0").replace("#", "1") + "00", 2))
+            font[LIST_ICONS[mode]] = g
+try: _make_list_icons()
+except Exception as e: print("List icons not made:", e)
+del _LIST_ICON_ART, _make_list_icons
 station_names_dict = {
           'Hässelby strand': 'Hässelby str.', 
           'Skärmarbrink': 'Skärmarbr.',
@@ -188,6 +173,7 @@ settingstxt = {"password": "none",
             "clock_row_align":"center",
             "clock_row_color":"white",
             "dest_scroll":1,
+            "dest_color": "orange",   # destination names in the list: white, gray or orange
 
             "dlr_scroll_delay": 15,
             "custom_scroll_show": 0,
@@ -388,12 +374,12 @@ language = {
                       "display":{"your_settings":"Your settings:        ",
                                  "no_more_departures":"No departures",
                                  "check_connection":"Check your connection",
-                                 "north_south":"North and southbound",
-                                 "north":"Northbound",
-                                 "south":"Southbound",
-                                 "_north_south":"North and south",
-                                 "_north":"North",
-                                 "_south":"South",
+                                 "north_south":"Both directions",
+                                 "north":"Direction 1",
+                                 "south":"Direction 2",
+                                 "_north_south":"Both directions",
+                                 "_north":"Direction 1",
+                                 "_south":"Direction 2",
                                  "new_version_available":"New version available: ",
                                  "sign":"Departures",
                                  "departures":" departures ",
