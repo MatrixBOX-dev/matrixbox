@@ -119,6 +119,8 @@ reach us at
   preview web content
 - [gif-resizer] - A tool to resize GIF's so they can render properly on the
   device
+- <a href="https://github.com/matrixbox/matrixbox-tools">tools</a> - A collection of tools and helper files
+
 
 [@matrixbox.app]: https://www.instagram.com/matrixbox.app
 [CircuitPython]: https://circuitpython.org/
