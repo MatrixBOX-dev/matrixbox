@@ -207,7 +207,7 @@ def _list_rows():
     # (rows that fit on the screen, row height, font index) of the list as list_mode() draws it.
     s = varinit.settings
     mini = bool(s["mini"])
-    if varinit.rotated or varinit.display.width <= 64 or side_by_side(): mini = True
+    if (varinit.rotated and varinit.display.width < 64) or (varinit.display.width <= 64 and not varinit.rotated) or side_by_side(): mini = True
     if s["long"] == -1 and not varinit.rotated: mini = True
     large = not mini and int(s.get("large_list", 0))
     step = 6 if mini else (13 if large else 8)
@@ -521,7 +521,7 @@ def merged_list():
     # "Multiple stations" as one list: the departures of all chosen stations sorted by time and
     # shown as if they came from one station, in every view and skin. On the XS it is the only way.
     if not int(varinit.settings.get("multiple", 0)): return False
-    if varinit.display.width <= 64 and not varinit.rotated: return True
+    if varinit.display.width <= 64 or varinit.rotated: return True     # too narrow for columns
     return bool(int(varinit.settings.get("merged_list", 0)))
 
 def side_by_side():
@@ -1259,7 +1259,7 @@ def abbreviate_dest(text, max_px):
 
 def _scroll_icon(row):
     # Vehicle icon in front of the line ID in the scroll view (same colour as the text).
-    if not int(varinit.settings.get("list_icons", 1)) or varinit.rotated or len(row) <= 10: return ""
+    if not int(varinit.settings.get("list_icons", 1)) or len(row) <= 10: return ""
     _i = dicts.LIST_ICONS.get(row[10], "")
     return _i + BLANK if _i else ""
 
@@ -1334,9 +1334,12 @@ def renderstring(_string, screen_partition = 0, min = 0, slow = 0, invertcolor =
     
     if varinit.settings["long"] == -1: 
         mini = True
-    if varinit.rotated:
+    # Rotated or 64 pixels wide: the mini font, except for the rows of a list drawn in the Small
+    # font on a rotated screen (list_mode sets varinit.list_small_rot while it draws them).
+    _keep = varinit.rotated and getattr(varinit, "list_small_rot", False)
+    if varinit.rotated and not _keep:
         mini = True
-    if varinit.display.width <= 64:
+    if varinit.display.width <= 64 and not _keep:
         mini = True
     
     if sys_msg: font_before = varinit.currentfont
@@ -1619,13 +1622,20 @@ def _mask_overlay(x0, x1, y0, y1):
             if not _bmp[_xx, _yy]: _bmp[_xx, _yy] = 10
 
 def list_mode(mini=False, half=False):
+    # The rows of a rotated list may use the Small font (see renderstring); nothing else may.
+    try: return _list_mode(mini, half)
+    finally: varinit.list_small_rot = False
+
+def _list_mode(mini=False, half=False):
     mini = varinit.settings["mini"]
 
     #### debug
     #mini = True
     if varinit.rotated:
-        mini = True
+        # Rotated: one column; the chosen list font (Large is too wide: Small), and the mini font
+        # when the screen is narrower than 64 pixels.
         half = False
+        if varinit.display.width < 64: mini = True
     elif varinit.display.width <= 64:
         mini = True
         half = False
@@ -1640,17 +1650,18 @@ def list_mode(mini=False, half=False):
 
     if varinit.if_long > 128: version_delay(slowdown=1)
     large_list = not mini and not half and not varinit.rotated and int(varinit.settings.get("large_list", 0))
-    # "Show line ID" (with a line ID length above 0) shows it in every list mode; never when rotated.
-    _show_line = not varinit.rotated and line_len() > 0
+    # "Show line ID" (with a line ID length above 0) shows it in every list mode, rotated too.
+    _show_line = line_len() > 0
     xs_line_id = varinit.display.width <= 64 and _show_line
     multi_station_line_id = half and varinit.display.width > 64 and _show_line
     # Vehicle icons: in the list in every font (the XS and stations side by side too), not
-    # rotated; they take a column of LIST_ICON_W pixels before the line ID.
+    # rotated too; they take a column of LIST_ICON_W pixels before the line ID.
     _icon_w = LIST_ICON_W[2 if mini else (0 if large_list else 1)] if (int(varinit.settings.get("list_icons", 1))
-                                                   and not varinit.rotated) else 0
+                                                   ) else 0
     varinit.currentfont = 1
     if mini: varinit.currentfont = 2
     elif large_list: varinit.currentfont = 0
+    varinit.list_small_rot = bool(varinit.rotated and not mini)
     extrarow = 1 if mini else 0
     varinit.tg1.y, varinit.tg2.y, varinit.tg3.y = extrarow + 0-32, extrarow + 16-32, extrarow + 0
 
@@ -1856,11 +1867,11 @@ def list_mode(mini=False, half=False):
                 if varinit.rotated or varinit.display.width <= 64:
                     _w = varinit.if_long if varinit.rotated else varinit.display.width
                     _max_px = _w - strlen(all[3])
-                    if not varinit.rotated and xs_line_id and not (is_clock_row or is_msg_row):
+                    if xs_line_id and not (is_clock_row or is_msg_row):
                         _max_px -= _xs_max_lw + 2
                     _max_px -= _iw
                     all[2] = abbreviate_dest(all[2], _max_px)
-                    if (_dest_scroll and not varinit.rotated and not (is_clock_row or is_msg_row)
+                    if (_dest_scroll and not (is_clock_row or is_msg_row)
                             and strlen(all[2]) > max(0, _max_px)):
                         _full_dest_w = strlen(all[2])     # too long: the row scrolls it (below)
                     else:
@@ -1928,7 +1939,6 @@ def list_mode(mini=False, half=False):
                 # have the old on/off switches get grey for "on" and orange for "off".
                 _cmap = {"white": "brightwhite", "gray": "white", "orange": "yellow"}
                 min_color = _cmap.get(varinit.settings.get("mins_color"), "white" if varinit.settings.get("listcolor_time", 0) else "yellow")
-                if varinit.rotated: min_color = "white"
                 lin_color = _cmap.get(varinit.settings.get("line_color"), "white" if varinit.settings["listcolor"] else "yellow")
                 # White, grey or orange (the text colour). Older saved values: yellow = orange.
                 icon_color = _cmap.get(varinit.settings.get("icon_color"), "yellow")
@@ -1938,7 +1948,7 @@ def list_mode(mini=False, half=False):
                 if varinit.rotated or varinit.display.width <= 64:
                     added_space_w = 0
                     line = ""
-                    if not varinit.rotated and xs_line_id:
+                    if xs_line_id:
                         line = all[1][:line_len()]
                         added_space_w = _xs_max_lw + 2
                 elif mini:
@@ -1969,7 +1979,7 @@ def list_mode(mini=False, half=False):
                     added_space_w += _iw
                     _line_x += _iw
 
-                _use_tg = (_dest_scroll and not half and not varinit.rotated
+                _use_tg = (_dest_scroll and not half
                            and x < len(varinit.dest_tgs)
                            and _full_dest_w > max(0, _max_px))
                 if _use_tg:

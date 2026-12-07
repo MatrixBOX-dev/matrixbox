@@ -453,7 +453,7 @@ def html():
     # narrow for columns, so there the stations are always merged and the switch is left out.
     mult_html = _chk("multiple", s["multiple"], "/?multiple=1", T["multiple"], nb=True)
     _small = '<small style="display:block;color:#888;margin-top:2px">'
-    if if_long <= 64 and not varinit.rotated:
+    if if_long <= 64 or varinit.rotated:
         mult_html += _small + 'The departures of all stations are shown as one list, sorted by time.</small>'
     else:
         mult_html += ('<div id="merged_row" style="' + ("" if int(s["multiple"]) else "display:none;") + '">'
