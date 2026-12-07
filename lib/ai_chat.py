@@ -202,7 +202,7 @@ _CSS = """<style>
 #chat-setup .setup-row input,#chat-setup .setup-row select{width:100%;height:34px;margin:0;padding:0 10px;font-size:.85rem;background:var(--surface2);border:1.5px solid var(--border);border-radius:var(--r);color:var(--text);box-sizing:border-box;min-width:0}
 #key-in{-webkit-text-security:disc;text-security:disc}
 #key-in:placeholder-shown{-webkit-text-security:none;text-security:none}
-@media (max-width:520px){#chat-setup .setup-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}#key-save{grid-column:1/-1;justify-self:end}#chat-setup .setup-acts{justify-content:center}}
+@media (max-width:520px){#chat-setup .setup-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}#key-save{grid-column:1/-1;justify-self:end}#chat-setup .setup-acts{flex-wrap:nowrap}#chat-setup .setup-acts .btn{flex:1 1 0;min-width:0;padding-left:4px;padding-right:4px}}
 #chat-output{flex:1;overflow-y:auto;padding:14px 16px;white-space:pre-wrap;word-break:break-word;min-height:0}
 #chat-output .you{color:var(--accent);margin-top:8px}
 #chat-output .ai{margin:2px 0}

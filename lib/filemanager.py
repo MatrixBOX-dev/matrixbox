@@ -213,8 +213,10 @@ html.dark .abtn.del:hover{background:#ffe1e1;border-color:#ff6060}
 <div id="toolbar">
 <span>&#x1F4C1; File Manager</span>
 <div style="flex:1"></div>
-<button class="btn btn-sm" onclick="newFile()">+ File</button>
-<button class="btn btn-sm" onclick="newDir()">+ Dir</button>
+<button class="btn btn-sm" id="newFileBtn" onclick="newFile()">+ File</button>
+<button class="btn btn-sm" id="newDirBtn" onclick="newDir()">+ Dir</button>
+<button class="btn btn-sm" id="saveBtn" onclick="saveFile()" style="display:none">Save</button>
+<button class="btn btn-sm" id="closeBtn" onclick="closeEditor()" title="Close file" aria-label="Close file" style="display:none;padding-left:8px;padding-right:8px"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
 </div>
 <div id="path-bar"></div>
 <div id="upload-bar"><span id="upload-label">Uploading...</span><div class="ubar-track"><div class="ubar-fill" id="upload-fill"></div></div></div>
@@ -275,9 +277,14 @@ function renderPath(){
  if(editingFile){
   var fname=editingFile.split("/").pop();
   html+=(parts.length?' / ':' ')+'<span class="path-file" onclick="renamePathSegment(\\''+editingFile+'\\')" title="Click to rename this file">'+fname+'</span>';
-  html+='<i style="flex:1"></i><button class="btn btn-sm btn-success" onclick="saveFile()" id="saveBtn">Save</button><button class="btn btn-sm btn-warning" onclick="closeEditor()">Close</button>';
  }
  el.innerHTML=html;
+ // While a file is open the toolbar offers Save and close (X) instead of + File and + Dir.
+ var open=!!editingFile;
+ document.getElementById("newFileBtn").style.display=open?"none":"";
+ document.getElementById("newDirBtn").style.display=open?"none":"";
+ document.getElementById("saveBtn").style.display=open?"":"none";
+ document.getElementById("closeBtn").style.display=open?"":"none";
 }
 function enc(p){return p.split("/").map(encodeURIComponent).join("/");}
 function go(path){location.hash=enc(path||"/");}
