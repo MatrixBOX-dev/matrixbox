@@ -361,7 +361,7 @@ def ticker_reset():
 def ticker_color():
     try:
         c = varinit.settings.get("msgs_color", "white")
-        varinit.ticker_palette[1] = varinit.palette[8] if c == "white" else (varinit.palette[2] if c == "gray" else varinit.palette[1])
+        varinit.ticker_palette[1] = {"white": varinit.palette[8], "gray": varinit.palette[2], "amber": varinit.palette[9]}.get(c, varinit.palette[1])
     except: pass
 
 def _ticker_fetch():
@@ -626,13 +626,17 @@ def colors():
     # saved yellow or white get orange. Destination, line ID and minutes have colours of their own.)
     _color = (factor*50,factor*20,0)
     varinit.palette[1] = _color
+    # Amber: the colour of the old "Text tone" yellow, a choice in every colour setting
+    _amber = (factor*40,factor*20,0)
+    varinit.palette[9] = _amber
     ticker_color()
     # destination names that scroll are drawn in a layer of their own, with this one colour
-    try: varinit.dest_palette[1] = {"white": (100,100,100), "gray": (32,32,32)}.get(varinit.settings.get("dest_color"), _color)
+    try: varinit.dest_palette[1] = {"white": (100,100,100), "gray": (32,32,32), "amber": _amber}.get(varinit.settings.get("dest_color"), _color)
     except: pass
     try:
         varinit.overlay_palette[1] = _color
         varinit.overlay_palette[2] = varinit.palette[2]
+        varinit.overlay_palette[9] = _amber
     except: pass
 
 def get_deviations():
@@ -1267,7 +1271,7 @@ def abbreviate_dest(text, max_px):
 
 def _scroll_icon(row):
     # Vehicle icon in front of the line ID in the scroll view (same colour as the text).
-    if not int(varinit.settings.get("list_icons", 1)) or len(row) <= 10: return ""
+    if not int(varinit.settings.get("list_icons", 0)) or len(row) <= 10: return ""
     _i = dicts.LIST_ICONS.get(row[10], "")
     return _i + BLANK if _i else ""
 
@@ -1390,6 +1394,7 @@ def renderstring(_string, screen_partition = 0, min = 0, slow = 0, invertcolor =
     elif sys_msg == "white": _color = (0,2)
     elif sys_msg == "brightwhite": _color = (0,8)
     elif sys_msg == "yellow": _color = (0,1)
+    elif sys_msg == "amber": _color = (0,9)
     
     font = fonts[varinit.currentfont]
     if smallfont == True: font = fonts[1]
@@ -1664,7 +1669,7 @@ def _list_mode(mini=False, half=False):
     multi_station_line_id = half and varinit.display.width > 64 and _show_line
     # Vehicle icons: in the list in every font (the XS and stations side by side too), not
     # rotated too; they take a column of LIST_ICON_W pixels before the line ID.
-    _icon_w = LIST_ICON_W[2 if mini else (0 if large_list else 1)] if (int(varinit.settings.get("list_icons", 1))
+    _icon_w = LIST_ICON_W[2 if mini else (0 if large_list else 1)] if (int(varinit.settings.get("list_icons", 0))
                                                    ) else 0
     varinit.currentfont = 1
     if mini: varinit.currentfont = 2
@@ -1945,14 +1950,14 @@ def _list_mode(mini=False, half=False):
         
                 # Line id and minutes: white, grey or orange (the text colour). Boards that only
                 # have the old on/off switches get grey for "on" and orange for "off".
-                _cmap = {"white": "brightwhite", "gray": "white", "orange": "yellow"}
+                _cmap = {"white": "brightwhite", "gray": "white", "orange": "yellow", "amber": "amber"}
                 min_color = _cmap.get(varinit.settings.get("mins_color"), "white" if varinit.settings.get("listcolor_time", 0) else "yellow")
                 lin_color = _cmap.get(varinit.settings.get("line_color"), "white" if varinit.settings["listcolor"] else "yellow")
-                # White, grey or orange (the text colour). Older saved values: yellow = orange.
-                icon_color = _cmap.get(varinit.settings.get("icon_color"), "yellow")
+                # White, grey or orange (the text colour). Not set yet: grey, the standard.
+                icon_color = _cmap.get(varinit.settings.get("icon_color"), "white")
                 # Destination name: white, grey or orange (the text colour); not for status texts.
-                dest_color = False if is_msg_row else {"white": "brightwhite", "gray": "white"}.get(varinit.settings.get("dest_color"), False)
-                clock_color = {"gray": "white", "orange": "yellow", "yellow": "yellow"}.get(varinit.settings.get("clock_row_color", "white"), "brightwhite")
+                dest_color = False if is_msg_row else {"white": "brightwhite", "gray": "white", "amber": "amber"}.get(varinit.settings.get("dest_color"), False)
+                clock_color = {"gray": "white", "orange": "yellow", "yellow": "yellow", "amber": "amber"}.get(varinit.settings.get("clock_row_color", "white"), "brightwhite")
                 if varinit.rotated or varinit.display.width <= 64:
                     added_space_w = 0
                     line = ""

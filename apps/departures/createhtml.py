@@ -239,7 +239,14 @@ def huvudsidan(request):
             station_decoded = str(request.params["newstation"])
             for a in varinit.html_decode:
                 station_decoded = station_decoded.replace(a, varinit.html_decode[a])
-            varinit.settings["stations"][num]["mystation"] = str(varinit.datadict[station_decoded]).split(",")[0].split("(")[0]
+            if station_decoded in varinit.datadict:
+                name = str(varinit.datadict[station_decoded])
+            else:
+                # The page searched straight from the browser, so the board never saw the
+                # result list: the page sends the station's name along with its id.
+                from ampule import url_decoder
+                name = url_decoder(request.params["name"])
+            varinit.settings["stations"][num]["mystation"] = name.split(",")[0].split("(")[0]
         except: pass
         print("New: ------ ", request.params["newstation"])
         functions.screen_message(varinit.settings["stations"][num]["mystation"], color1=True)
@@ -301,7 +308,10 @@ def huvudsidan(request):
         functions.switch(_screen=False)
         return (200, {}, "")
     elif "button_mode" in request.params:
-        varinit.settings["button_mode"] = 1 - int(varinit.settings.get("button_mode", 0))
+        # 0 = Turn off, 1 = Switch mode (dropdown on the page); "switch" flips it (older pages)
+        v = request.params["button_mode"]
+        if v in ("0", "1"): varinit.settings["button_mode"] = int(v)
+        else: varinit.settings["button_mode"] = 1 - int(varinit.settings.get("button_mode", 0))
         return (200, {}, "")
     elif "show_station" in request.params:
         varinit.settings["show_my_station"] = 1 - varinit.settings["show_my_station"]
@@ -451,19 +461,19 @@ def huvudsidan(request):
         return (200, {}, "")
     elif "dest_color" in request.params:
         v = request.params["dest_color"]
-        if v not in ("white", "gray", "orange"): v = "orange"
+        if v not in ("white", "gray", "orange", "amber"): v = "orange"
         varinit.settings["dest_color"] = v
         functions.colors()
         functions.switch(_screen=False)
         return (200, {}, "")
     elif "icon_color" in request.params:
         v = request.params["icon_color"]
-        if v not in ("white", "gray", "orange"): v = "orange"
+        if v not in ("white", "gray", "orange", "amber"): v = "gray"
         varinit.settings["icon_color"] = v
         functions.switch(_screen=False)
         return (200, {}, "")
     elif "list_icons" in request.params:
-        varinit.settings["list_icons"] = 1 - int(varinit.settings.get("list_icons", 1))
+        varinit.settings["list_icons"] = 1 - int(varinit.settings.get("list_icons", 0))
         functions.switch(_screen=False)
         return (200, {}, "")
     elif "clocktime" in request.params: 
@@ -475,7 +485,7 @@ def huvudsidan(request):
         # because other parts of the app still read them.
         k = "mins_color" if "mins_color" in request.params else "line_color"
         v = request.params[k]
-        if v not in ("white", "gray", "orange"): v = "gray"
+        if v not in ("white", "gray", "orange", "amber"): v = "gray"
         varinit.settings[k] = v
         varinit.settings["listcolor_time" if k == "mins_color" else "listcolor"] = 0 if v == "orange" else 1
         functions.switch(_screen=False)
@@ -506,7 +516,7 @@ def huvudsidan(request):
         return (200, {}, "")
     elif "msgs_color" in request.params:
         v = request.params["msgs_color"]
-        varinit.settings["msgs_color"] = v if v in ("white", "gray", "orange") else "white"
+        varinit.settings["msgs_color"] = v if v in ("white", "gray", "orange", "amber") else "white"
         functions.ticker_color()
         functions.switch(_screen=False)
         return (200, {}, "")
@@ -517,7 +527,7 @@ def huvudsidan(request):
         return (200, {}, "")
     elif "clock_row_color" in request.params:
         v = request.params["clock_row_color"]
-        varinit.settings["clock_row_color"] = v if v in ("white", "gray", "orange") else "white"
+        varinit.settings["clock_row_color"] = v if v in ("white", "gray", "orange", "amber") else "white"
         functions.switch(_screen=False)
         return (200, {}, "")
     elif "dest_scroll" in request.params:
