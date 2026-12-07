@@ -47,25 +47,8 @@ def ad_message():
     ad = json.loads(data)
     return str(ad[1]) if ad[0] else False
 
-def check_button():
-    if varinit.last_button_state:
-        if not varinit.button.value:
-            varinit.time.sleep(varinit.debounce_delay)
-            if not varinit.button.value:
-                varinit.shared["nightcount"] = 0
-                x = 0 
-                while not varinit.button.value and x < varinit.button_delay * 2: x+=1
-                if x > varinit.button_delay and not varinit.group.hidden:
-                    varinit.exit = True
-                else:
-                    if int(varinit.settings.get("button_mode", 0)):
-                        varinit.deviations_timer = time.monotonic()
-                        if varinit.display.width > 64 and varinit.display.height <= 32:
-                            set_skin("scroll" if get_skin() == "list" else "list")
-                        switch(_screen=True)
-                    else:
-                        nightcheck(_switch=True, turnon=varinit.group.hidden); refresh()
-    varinit.last_button_state = varinit.button.value
+# (The button is read in code.py, check_button(), through check_if_button_pressed(), which
+# respects the system setting "Button on the device". An older copy here read the pin directly.)
 
 def check_timer():
     try:

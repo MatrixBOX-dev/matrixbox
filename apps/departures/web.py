@@ -599,7 +599,8 @@ def html():
     # button mode
     button_mode_html = ""
     if if_long > 64 and varinit.display.height <= 32:
-        button_mode_html = _toggle2("button_mode", s.get("button_mode", 0), "/?button_mode=switch", T["turn_off_short"], T["switch_mode"], T["button_behavior_label"])
+        button_mode_html = _toggle2("button_mode", s.get("button_mode", 0), "/?button_mode=switch", T["turn_off_short"], T["switch_mode"], T["button_behavior_label"]).replace('<div class="toggle-row">', '<div class="toggle-row nb">', 1)
+        button_mode_html += '<div class="toggle-row" style="padding-top:0"><small>For a short press. A long press always closes the app.</small></div>'
 
     # show station
     _stn_min = max(1, round(varinit.show_station_interval / 60))

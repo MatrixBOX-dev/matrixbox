@@ -179,14 +179,15 @@ def textbox(settings):
     _eb = settings.get("enable_button", 1)
     _on = str(_eb).lower() not in ("false", "0", "", "none")
     adv_items["enable_button"] = ('<label>Button on the device</label>'
-        + checkbox("enable_button", _on, "Button works", name="enable_button", zero_fallback=True,
+        + checkbox("enable_button", _on, "Use the button", name="enable_button", zero_fallback=True,
                    onchange="document.getElementById('eb_warn').style.display=this.checked?'none':'block'")
         + '<div class="field-help">The button on the board switches the display off and on, changes mode in some apps '
           'and opens WiFi setup. Turn it off where people can reach the board, for example in a shop or a waiting room, '
           'so nobody switches it off or changes it by accident.</div>'
         + '<div class="field-warn" id="eb_warn"' + ('' if not _on else ' style="display:none"') + '>'
-          'With the button off, pressing it does nothing. The display can then only be controlled from this web page, '
-          'so keep the address of the board at hand. Press Save Settings to keep the change.</div>')
+          'With the button off, pressing or holding it does nothing in any app or on the start screen. The display can then '
+          'only be controlled from this web page, so keep the address of the board at hand. (Holding it while the board '
+          'powers on still unlocks the drive for USB.) Press Save Settings to keep the change.</div>')
     # Bluetooth setup (lib/ble_setup.py): always on while the board has no WiFi; this keeps it on afterwards too.
     _bl = str(settings.get("ble_setup", 0)).lower() not in ("false", "0", "", "none")
     main_html += ('<label>Bluetooth setup</label>'
@@ -195,6 +196,15 @@ def textbox(settings):
           'from matrixbox.app/bt, without joining the board\'s own setup network. It is always on while the board has no WiFi. '
           'Turn this on to keep it available on the start screen after the board is connected, for example to move it to '
           'another network later. It is never on while an app runs.</div>')
+    # The board's own setup network: switches at once (lib/wlan.py, /system/wifi/ap_toggle), not with Save Settings.
+    _ks = str(settings.get("keep_setup_network", 1)).lower() not in ("false", "0", "", "none")
+    main_html += ('<label>Setup network</label>'
+        + checkbox("ap_chk", _ks, "Keep setup network on",
+                   onchange="var c=this;fetch('/system/wifi/ap_toggle',{redirect:'manual'}).catch(function(){c.checked=!c.checked})")
+        + '<div class="field-help">The board has its own WiFi network for setup: join it and browse to 192.168.4.1. '
+          'It is always on while the board has no WiFi. Turn this on to keep it on after the board has joined your WiFi, '
+          'so you can still reach the board there if your network changes. Turn it off to keep the WiFi around the board '
+          'tidy and the setup network out of sight. This switches at once.</div>')
     hardware_html = "".join(adv_items[k] for k in hardware_order if k in adv_items)
     other_html = "".join(adv_items[k] for k in other_advanced_order if k in adv_items)
     adv_html = hardware_html + other_html
@@ -573,7 +583,7 @@ def _quick_actions_card():
     # Actions") and home missing the rotate button entirely.
     rotate_btn = '<button class="btn btn-sm" title="Rotate 90 degrees" onclick="fetch(\'/system/rotate\',{method:\'POST\'}).then(()=>{{var v=document.getElementById(\'v_rotation\');if(v){{var c=parseInt(v.textContent)||0;c=(c+90)%360;v.textContent=c;var s=document.getElementById(\'rotation\');if(s)s.value=c;}}}});"><svg width="20" height="16" viewBox="0 0 20 16"><path d="M14 4.5A5 5 0 1 0 15 9" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M15 1.5v3.5h-3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg><br><span style="font-size:.6rem">90&deg;</span></button>'
     # Light/dark: the sun/moon button in the navbar. The setup network keeps its saved
-    # value (settings "keep_setup_network"); it no longer has a button here.
+    # value (settings "keep_setup_network"); its switch is in Device settings.
     return ('<div class="card"><div class="section-title">Quick Actions</div>'
             '<div class="action-row action-row-fill">' + _preset_buttons() + rotate_btn + '</div></div>')
 
