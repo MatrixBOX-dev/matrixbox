@@ -75,7 +75,7 @@ def _bootstrapper_urls(app):
             with open("/" + app + "/__init__.py") as f:
                 content = f.read()
         except:
-            r = requests.get(settings["repository_url"] + "apps/" + app + "/__init__.py", timeout=5)
+            r = requests.get(repo_base() + "apps/" + app + "/__init__.py", timeout=5)
             if r.status_code == 200:
                 content = r.text
             r.close()
@@ -150,7 +150,7 @@ def _download(app, third_party=False, _retried=False):
                     except: pass
         print("File: ", file)
         _draw_progress(x, no_of_files, file)
-        _url = (_ext_raw + _ext_prefix + file) if _ext_raw else (settings["repository_url"] + ("apps/" + app + "/" if app != "/" else "") + file)
+        _url = (_ext_raw + _ext_prefix + file) if _ext_raw else (repo_base() + ("apps/" + app + "/" if app != "/" else "") + file)
         resp = requests.get(_url)
         print(resp.status_code)
         if resp.status_code != 200:
@@ -334,6 +334,48 @@ _cached_apps = None
 _cached_at = 0
 
 
+# Downloads come from one snapshot of the repository (a commit id) instead of from "main".
+# GitHub's raw file server keeps each file for up to 5 minutes, so right after a release "main"
+# can hand out some new and some old files: a board then gets the new version file with old
+# code and believes it is up to date. An address with a commit id always gives exactly that
+# version. _snapshot is the commit the current catalogue was read from (None: not known, then
+# the downloads use repository_url as before).
+_snapshot = None
+
+
+def _valid_sha(sha):
+    return isinstance(sha, str) and len(sha) == 40 and all(c in "0123456789abcdef" for c in sha)
+
+
+def repo_base():
+    """Where the files of the current catalogue are downloaded from: repository_url, with the
+    branch replaced by the snapshot's commit id when repository_url is the usual GitHub address
+    of the main branch. Any other repository_url is used as it is."""
+    url = settings["repository_url"]
+    if not _valid_sha(_snapshot):
+        return url
+    parts = url.replace("https://", "", 1).split("/")
+    if url.startswith("https://") and len(parts) >= 4 and parts[0] == "raw.githubusercontent.com" \
+            and parts[3:] in (["refs", "heads", "main", ""], ["main", ""]):
+        return "https://raw.githubusercontent.com/" + parts[1] + "/" + parts[2] + "/" + _snapshot + "/"
+    return url
+
+
+def _latest_sha(owner, repo):
+    """The commit id at the tip of main (a 40-character answer), or None."""
+    try:
+        r = requests.get(f"https://api.github.com/repos/{owner}/{repo}/commits/main",
+                         headers={"User-Agent": "MatrixBox", "Accept": "application/vnd.github.sha"}, timeout=10)
+        try:
+            sha = r.text.strip() if r.status_code == 200 else ""
+        finally:
+            r.close()
+        return sha if _valid_sha(sha) else None
+    except Exception as e:
+        print("latest commit:", e)
+        return None
+
+
 _CACHE_SECS = 600
 
 
@@ -361,11 +403,11 @@ def _store_api_url():
 _REPO_ONLY_FILES = ("README.md", "LICENSE.md", "LICENSE", ".gitignore")
 
 
-def _catalog_from_paths(paths):
+def _catalog_from_paths(paths, sha=None):
     """Builds the catalogue ({app: [files]}, "/" = the system) from the repository's file paths
     and keeps it in RAM. The paths come from the board's own download (get_updates) or from the
     browser, which fetches them from GitHub itself so the board does not stop answering."""
-    global _cached_apps, _cached_at
+    global _cached_apps, _cached_at, _snapshot
     apps = {}
     root_files = []
     for path in paths:
@@ -408,6 +450,7 @@ def _catalog_from_paths(paths):
     # App metadata (description, icon, changelog) is loaded lazily per app by the page
     load_settings.remote_ver_data = {}
     _cached_apps = apps
+    _snapshot = sha if _valid_sha(sha) else None
     _cached_at = time.monotonic()
     return apps
 
@@ -419,7 +462,8 @@ def get_updates(force=False):
     print(settings)
     try:
         owner, repo = _repo_api_base()
-        url = f"https://api.github.com/repos/{owner}/{repo}/git/trees/main?recursive=1"
+        sha = _latest_sha(owner, repo)
+        url = f"https://api.github.com/repos/{owner}/{repo}/git/trees/{sha or 'main'}?recursive=1"
         resp = requests.get(url, headers={"User-Agent": "MatrixBox"}, timeout=10)
         try:
             if resp.status_code != 200:
@@ -429,7 +473,7 @@ def get_updates(force=False):
             resp.close()
         if not isinstance(tree, list):
             raise ValueError("catalog response does not contain a file tree")
-        apps = _catalog_from_paths([item["path"] for item in tree if item["type"] == "blob"])
+        apps = _catalog_from_paths([item["path"] for item in tree if item["type"] == "blob"], sha)
     except Exception as e:
         print("get_updates error:", e)
         apps = None

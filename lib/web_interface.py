@@ -7,7 +7,7 @@ import storage
 from system_css import css
 import installer
 from js_code import _WIFI_NAV_JS, _THEME_JS, DOWNLOAD_JS_0, DOWNLOAD_JS_1, DOWNLOAD_JS_2, DOWNLOAD_JS_3, DOWNLOAD_JS_4, SHELL_JS
-from installer import (stage_install, commit_install, _THIRD_PARTY_APPS_API, _THIRD_PARTY_APPS_RAW, _fmt_size, _back_to_home_screen, _bootstrapper_urls, _cache_fresh, _catalog_from_paths, _draw_progress, _free_space, _get_third_party_apps, _repo_api_base, _space_needed, _store_api_url, _third_party_app_metadata, _third_party_bootstrapper_urls, _total_space, get_updates, install_app)
+from installer import (stage_install, commit_install, _THIRD_PARTY_APPS_API, _THIRD_PARTY_APPS_RAW, _fmt_size, _back_to_home_screen, _bootstrapper_urls, _cache_fresh, _catalog_from_paths, _draw_progress, _free_space, _get_third_party_apps, _repo_api_base, _space_needed, _store_api_url, repo_base, _third_party_app_metadata, _third_party_bootstrapper_urls, _total_space, get_updates, install_app)
 try: _BOOT_ID = "".join(["%02x" % x for x in os.urandom(4)])
 except Exception: _BOOT_ID = str(time.monotonic_ns())
 #from main import connect_to_network
@@ -350,7 +350,7 @@ def list_available_apps(apps):
         applist += _app_row(dir, remote_vers)
     if pending:
         # in front of the list, so the last app stays the last element and gets no divider line
-        applist = "<div id='sd-pending' hidden data-base='" + settings["repository_url"] + "' data-apps='" + json.dumps(pending) + "'></div>" + applist
+        applist = "<div id='sd-pending' hidden data-base='" + repo_base() + "' data-apps='" + json.dumps(pending) + "'></div>" + applist
     return applist
 
 
@@ -887,9 +887,11 @@ def _f_store_from_browser(request):
     # The Apps page fetched the repository's file list from GitHub in the browser and hands the
     # paths over (a JSON list), so the board has nothing to download and keeps answering.
     try:
-        paths = json.loads(request.body)
+        # {"sha": commit id, "paths": [...]} from this system on; a plain list from older pages
+        data = json.loads(request.body)
+        paths, sha = (data.get("paths"), data.get("sha")) if isinstance(data, dict) else (data, None)
         if not isinstance(paths, list): raise ValueError("not a list of paths")
-        apps = _catalog_from_paths(paths)
+        apps = _catalog_from_paths(paths, sha)
     except Exception as e:
         print("store file list from the browser:", e)
         return (400, {"Content-Type": "text/plain; charset=utf-8"}, "File list not usable")
@@ -909,7 +911,7 @@ def _f_store_detail(request):
         cache = load_settings.remote_ver_data = {}
     if app not in cache:
         try:
-            vr = requests.get(settings["repository_url"] + _path + "v" + ver, headers={"User-Agent": "MatrixBox"}, timeout=5)
+            vr = requests.get(repo_base() + _path + "v" + ver, headers={"User-Agent": "MatrixBox"}, timeout=5)
             try:
                 cache[app] = json.loads(vr.text)
             finally:

@@ -136,21 +136,29 @@ DOWNLOAD_JS_1 = """,_GH_TP_API="""
 DOWNLOAD_JS_2 = """,_GH_TP_RAW="""
 
 DOWNLOAD_JS_3 = """;
-function _gh(u,asText){
-    var c=window.AbortController?new AbortController():null,t=setTimeout(function(){if(c)c.abort()},8000);
-    return fetch(u,c?{signal:c.signal}:{}).then(function(r){
+function _gh(u,asText,hdr){
+    var c=window.AbortController?new AbortController():null,t=setTimeout(function(){if(c)c.abort()},8000),o={};
+    if(c)o.signal=c.signal;if(hdr)o.headers=hdr;
+    return fetch(u,o).then(function(r){
         if(!r.ok)throw new Error('HTTP '+r.status);
         return asText?r.text():r.json();
     }).then(function(d){clearTimeout(t);return d},function(e){clearTimeout(t);throw e});
 }
 function _storeFromGitHub(){
     if(!_GH_STORE)return Promise.reject(new Error('no GitHub address'));
-    return _gh(_GH_STORE).then(function(d){
+    // The file list of one snapshot (commit id) of main, so every download is the same version.
+    // Without the id the list of main itself, as before.
+    var api=_GH_STORE.split('/git/trees/')[0],sha='';
+    return _gh(api+'/commits/main',true,{'Accept':'application/vnd.github.sha'}).then(function(s){
+        s=(s||'').trim();if(/^[0-9a-f]{40}$/.test(s))sha=s;
+    },function(){}).then(function(){
+        return _gh(sha?api+'/git/trees/'+sha+'?recursive=1':_GH_STORE);
+    }).then(function(d){
         var p=[],i,x;
         if(!d||!d.tree||!d.tree.length)throw new Error('no file list');
         for(i=0;i<d.tree.length;i++){x=d.tree[i];if(x.type==='blob'&&(x.path.indexOf('/')<0||/^(apps|lib)\\//.test(x.path)))p.push(x.path);}
         if(!p.length)throw new Error('no files');
-        return fetch('/f/store',{method:'POST',body:JSON.stringify(p)});
+        return fetch('/f/store',{method:'POST',body:JSON.stringify({sha:sha,paths:p})});
     }).then(function(r){if(!r.ok)throw new Error('board refused the list');return r;});
 }
 function _loadStore(force){
