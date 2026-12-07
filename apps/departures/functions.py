@@ -1668,7 +1668,7 @@ def _list_mode(mini=False, half=False):
     xs_line_id = varinit.display.width <= 64 and _show_line
     multi_station_line_id = half and varinit.display.width > 64 and _show_line
     # Vehicle icons: in the list in every font (the XS and stations side by side too), not
-    # rotated too; they take a column of LIST_ICON_W pixels before the line ID.
+    # rotated too; they take a column of LIST_ICON_W pixels after the line ID.
     _icon_w = LIST_ICON_W[2 if mini else (0 if large_list else 1)] if (int(varinit.settings.get("list_icons", 0))
                                                    ) else 0
     varinit.currentfont = 1
@@ -1958,21 +1958,33 @@ def _list_mode(mini=False, half=False):
                 # Destination name: white, grey or orange (the text colour); not for status texts.
                 dest_color = False if is_msg_row else {"white": "brightwhite", "gray": "white", "amber": "amber"}.get(varinit.settings.get("dest_color"), False)
                 clock_color = {"gray": "white", "orange": "yellow", "yellow": "yellow", "amber": "amber"}.get(varinit.settings.get("clock_row_color", "white"), "brightwhite")
+                # _line_w: width of the line ID column (the widest line ID on the screen); the
+                # line IDs are right-aligned in it.
                 if varinit.rotated or varinit.display.width <= 64:
                     added_space_w = 0
+                    _line_w = 0
                     line = ""
                     if xs_line_id:
                         line = all[1][:line_len()]
                         added_space_w = _xs_max_lw + 2
+                        _line_w = _xs_max_lw
                 elif mini:
                     added_space_w = _norm_max_lw + 2
-                    if half: added_space_w = (_col_l - multiple_offset) + (line_col if multi_station_line_id else 0)
-                elif large_list: added_space_w = line_col
-                else: added_space_w = _norm_max_lw + 3
-                _line_x = _col_l
+                    _line_w = _norm_max_lw
+                    if half:
+                        added_space_w = (_col_l - multiple_offset) + (line_col if multi_station_line_id else 0)
+                        _line_w = (line_col - 2) if (multi_station_line_id and line_col) else 0
+                elif large_list:
+                    added_space_w = line_col
+                    _line_w = (line_col - 6) if line_col else 0
+                else:
+                    added_space_w = _norm_max_lw + 3
+                    _line_w = _norm_max_lw
                 if not line_len():
                     added_space_w = (_col_l - multiple_offset) if half else 0
+                    _line_w = 0
                     line = ""
+                _line_x = _col_l + max(0, _line_w - strlen(line))
 
                 if is_clock_row:
                     _clock_align = varinit.settings.get("clock_row_align", "center")
@@ -1986,11 +1998,12 @@ def _list_mode(mini=False, half=False):
                     added_space_w = (_col_l - multiple_offset) if half else 0
                     line = ""
 
+                # Order on the row: line ID (right-aligned), vehicle icon, destination, time.
                 _icon = ""
+                _icon_x = multiple_offset + added_space_w
                 if _iw:
                     _icon = dicts.LIST_ICONS.get(all[10], "") if len(all) > 10 else ""
                     added_space_w += _iw
-                    _line_x += _iw
 
                 _use_tg = (_dest_scroll and not half
                            and x < len(varinit.dest_tgs)
@@ -2026,7 +2039,7 @@ def _list_mode(mini=False, half=False):
                                      sys_msg=lin_color, target_bmp=varinit.overlay_bmp, start_x=_line_x)
                     if _icon:
                         renderstring(_icon, 100+x, 0, 0, inv, mini=mini,
-                                     sys_msg=icon_color, target_bmp=varinit.overlay_bmp, start_x=_col_l)
+                                     sys_msg=icon_color, target_bmp=varinit.overlay_bmp, start_x=_icon_x)
                     _mask_overlay(_clip_r, varinit.display.width if _xs else varinit.if_long, x * _row_step, (x + 1) * _row_step)
                     # One column past the start: every glyph begins with an empty column, so a
                     # name at rest starts there. Without it a moving name shows one pixel further
@@ -2062,7 +2075,7 @@ def _list_mode(mini=False, half=False):
                     if _show_line:
                         renderstring(line, 100+x, 0, 0, inv, mini=mini, sys_msg=lin_color, start_x=_line_x)
                     if _icon:
-                        renderstring(_icon, 100+x, 0, 0, inv, mini=mini, sys_msg=icon_color, start_x=_col_l)
+                        renderstring(_icon, 100+x, 0, 0, inv, mini=mini, sys_msg=icon_color, start_x=_icon_x)
                 if x > varinit.if_tall // 8 - 1: continue
 
     except Exception as e: print("ERROR ", e)
