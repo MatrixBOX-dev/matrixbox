@@ -160,7 +160,7 @@ def show_setup_on_led():
     # The bottom row doubles as the status row during Bluetooth setup (see ble_setup._status).
     if _bluetooth_on():
         ip = str(wifi.radio.ipv4_address_ap)
-        pprint("Setup", line=0, color="brightwhite", _refresh=False)
+        pprint("Setup", line=0, color="orange", _refresh=False)
         _row(_label("WiFi:", str(macid)), str(macid), 1)
         _row(_label("IP:", ip), ip, 2)
         pprint("Or Bluetooth:", line=3)
