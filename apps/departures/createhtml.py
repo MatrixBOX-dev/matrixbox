@@ -486,8 +486,8 @@ def huvudsidan(request):
         functions.colors()
         functions.switch(_screen=False)
         return (200, {}, "")
-    elif "xs_line_id" in request.params:
-        varinit.settings["xs_line_id"] = 1 - int(varinit.settings.get("xs_line_id", 0))
+    elif "show_line_id" in request.params:
+        varinit.settings["show_line_id"] = 1 - int(varinit.settings.get("show_line_id", 1))
         functions.switch(_screen=False)
         return (200, {}, "")
     elif "show_clock_row" in request.params:
@@ -508,10 +508,6 @@ def huvudsidan(request):
     elif "clock_row_color" in request.params:
         v = request.params["clock_row_color"]
         varinit.settings["clock_row_color"] = v if v in ("white", "gray", "orange") else "white"
-        functions.switch(_screen=False)
-        return (200, {}, "")
-    elif "multi_station_line_id" in request.params:
-        varinit.settings["multi_station_line_id"] = 1 - int(varinit.settings.get("multi_station_line_id", 0))
         functions.switch(_screen=False)
         return (200, {}, "")
     elif "dest_scroll" in request.params:

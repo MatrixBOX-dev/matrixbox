@@ -149,6 +149,7 @@ PAGE_TPL = """<!DOCTYPE html>
 <div class="sep" style="margin-top:14px"></div>
 {LIST_ICONS_CHK}
 {CLOCKTIME_CHK}
+{LISTCOLOR_TIME_CHK}
 {DISRUPTIONS}
 
 {BUTTON_MODE_CHK}
@@ -158,10 +159,8 @@ PAGE_TPL = """<!DOCTYPE html>
 <table>{DLR_SETTINGS_SECTION}</table>
 <div class="toggle-row"><span class="toggle-label">Display on/off schedule<br><small>Choose the hours the display is on, for each day of the week.</small></span><button type="button" class="btn btn-sm btn-dark" onclick="location.href='/?timer=set'">Configure</button></div>
 {RT_INDICATOR_CHK}
-{XS_LINE_ID_CHK}
-{MULTI_STATION_LINE_ID_CHK}
+{SHOW_LINE_ID_CHK}
 {LISTCOLOR_CHK}
-{LISTCOLOR_TIME_CHK}
 {DEST_SCROLL_CHK}
 </div>
 <div class="card"><details>
@@ -589,7 +588,7 @@ def html():
 
     # clocktime
     # On: minutes left ("3 min"); off: the clock time ("14:05"). The setting stores the opposite (clocktime).
-    clock_html = _chk("clocktime", 1 - int(s["clocktime"]), "/?clocktime=switch", "Countdown<br><small>On: minutes left, as \u201c3 min\u201d. Off: the clock time, as \u201c14:05\u201d.</small>")
+    clock_html = _chk("clocktime", 1 - int(s["clocktime"]), "/?clocktime=switch", "Countdown<br><small>On: minutes left, as \u201c3 min\u201d. Off: the clock time, as \u201c14:05\u201d.</small>", nb=True)
 
     # vehicle icons in the list (train, metro, tram, bus, ferry); boards wider than 64 px only,
     # the XS has no small list font
@@ -631,8 +630,7 @@ def html():
         '</span>'
     )
     font_size_row = '<div class="toggle-row"><span class="toggle-label">' + T["font_mini"] + '</span>' + font_size_html + '</div>' if if_long > 64 else ""
-    xs_line_id_chk = _chk("XS_LINE_ID", s.get("xs_line_id", 0), "/?xs_line_id=switch", "Show line ID", nb=True) if if_long <= 64 else ""
-    multi_station_line_id_chk = _chk("MULTI_STATION_LINE_ID", s.get("multi_station_line_id", 0), "/?multi_station_line_id=switch", "Show line ID in multi-line list mode", nb=True) if if_long > 64 else ""
+    show_line_id_chk = _chk("SHOW_LINE_ID", s.get("show_line_id", 1), "/?show_line_id=switch", "Show line ID", nb=True)
     _cc = s.get("clock_row_color", "white")
     if _cc == "yellow": _cc = "orange"      # older saved value
     def _selrow(label, sid, opts, disabled=False, nb=False):
@@ -724,8 +722,7 @@ def html():
         "T_DEVELOPER": T["developer"],
         "T_TONE": T["tone"], "TONE_SWATCHES": tone_html,
         "FONT_SIZE_ROW": font_size_row,
-        "XS_LINE_ID_CHK": xs_line_id_chk,
-        "MULTI_STATION_LINE_ID_CHK": multi_station_line_id_chk,
+        "SHOW_LINE_ID_CHK": show_line_id_chk,
         "DEST_SCROLL_CHK": dest_scroll_html,
         "RT_INDICATOR_CHK": rt_indicator_html,
         "LISTCOLOR_CHK": listcolor_html,

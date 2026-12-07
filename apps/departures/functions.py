@@ -98,6 +98,12 @@ def reset_scroll(_delay=0):
     if varinit.first_start: return
     varinit.shared["loop_counter"] = 0
 
+def line_len():
+    # Characters of the line ID to show: "Line ID length", or 0 when "Show line ID" is off.
+    # 0 hides the line ID in every view (scroll view and all list modes).
+    if not int(varinit.settings.get("show_line_id", 1)): return 0
+    return int(varinit.settings["line_length"])
+
 def _D():
     return dicts.language[varinit.settings["language"]]["display"]
 
@@ -1231,7 +1237,7 @@ def abbreviate_dest(text, max_px):
 
 def reformat_data(trainlist):
     def top_screen_filter(tlist):
-        try: tlist[1] = tlist[1][:varinit.settings["line_length"]]
+        try: tlist[1] = tlist[1][:line_len()]
         except: pass
         if not varinit.settings["clocktime"]: tlist[3] += varinit.settings["mins"]
         if len(tlist) > 7 and tlist[7]: tlist[3] = tlist[7] + tlist[3]      # timetable-only dot before the time
@@ -1293,7 +1299,7 @@ def reformat_data(trainlist):
         if not trainlist[0][2]: return trainlist[0][1]      # status text: nothing after it
         return trainlist[0][1] + "  " + trainlist[0][2] + "  " + trainlist[0][3]
     elif int(varinit.settings["listmode"]): return trainlist
-    else: return long_buffer + "         ".join(["  ".join([a[1][:varinit.settings["line_length"]] + (spacing * 2), a[2] + (6 * spacing), (a[7] if len(a) > 7 else "") + a[3] + (varinit.settings["mins"] if not varinit.settings["clocktime"] else "") + (spacing * 10)]) for a in top_screen_filter(trainlist[0])])
+    else: return long_buffer + "         ".join(["  ".join([a[1][:line_len()] + (spacing * 2), a[2] + (6 * spacing), (a[7] if len(a) > 7 else "") + a[3] + (varinit.settings["mins"] if not varinit.settings["clocktime"] else "") + (spacing * 10)]) for a in top_screen_filter(trainlist[0])])
 
 def renderstring(_string, screen_partition = 0, min = 0, slow = 0, invertcolor = 0, shading=False, smallfont=False, sys_msg=False, shade=False, large=False, _cls=False, _refresh=False, ontop=False, block=False, logo=False, mini=False, start_x=0, clip_x=None, target_bmp=None, target_offs=None):
     
@@ -1605,11 +1611,10 @@ def list_mode(mini=False, half=False):
 
     if varinit.if_long > 128: version_delay(slowdown=1)
     large_list = not mini and not half and not varinit.rotated and int(varinit.settings.get("large_list", 0))
-    xs_line_id = varinit.display.width <= 64 and not varinit.rotated and int(varinit.settings.get("xs_line_id", 0))
-    multi_station_line_id = half and not varinit.rotated and varinit.display.width > 64 \
-                    and int(varinit.settings.get("multi_station_line_id", 0)) and int(varinit.settings["line_length"])
-    _show_line = not varinit.rotated and (varinit.display.width > 64 or xs_line_id) \
-                 and (not half or multi_station_line_id)
+    # "Show line ID" (with a line ID length above 0) shows it in every list mode; never when rotated.
+    _show_line = not varinit.rotated and line_len() > 0
+    xs_line_id = varinit.display.width <= 64 and _show_line
+    multi_station_line_id = half and varinit.display.width > 64 and _show_line
     # Vehicle icons: only in the list with the small font (not mini, not large, one station
     # across the full width); they take a column of LIST_ICON_W pixels before the line ID.
     _icon_w = LIST_ICON_W if (int(varinit.settings.get("list_icons", 1)) and not mini and not half
@@ -1740,9 +1745,9 @@ def list_mode(mini=False, half=False):
                 _max_lw = 0
                 for _a in _vis:
                     if isinstance(_a, list) and len(_a) > 1:
-                        _w = strlen(_a[1][:varinit.settings["line_length"]])
+                        _w = strlen(_a[1][:line_len()])
                         if _w > _max_lw: _max_lw = _w
-                if large_list: line_col = (_max_lw + 6) if (_max_lw and varinit.settings["line_length"]) else 0
+                if large_list: line_col = (_max_lw + 6) if (_max_lw and line_len()) else 0
                 else: line_col = _max_lw + 3 if _max_lw else 0
             else:
                 line_col = 0
@@ -1751,7 +1756,7 @@ def list_mode(mini=False, half=False):
             if xs_line_id and isinstance(trainlist, list):
                 for _a in _vis:
                     if isinstance(_a, list) and len(_a) > 1:
-                        _w = strlen(_a[1][:varinit.settings["line_length"]])
+                        _w = strlen(_a[1][:line_len()])
                         if _w > _xs_max_lw: _xs_max_lw = _w
 
             # Width actually used by line-ids on screen (capped at line_length, but usually
@@ -1760,7 +1765,7 @@ def list_mode(mini=False, half=False):
             if isinstance(trainlist, list):
                 for _a in _vis:
                     if isinstance(_a, list) and len(_a) > 1:
-                        _w = strlen(_a[1][:varinit.settings["line_length"]])
+                        _w = strlen(_a[1][:line_len()])
                         if _w > _norm_max_lw: _norm_max_lw = _w
 
             # Column of this station: the first one starts at the left edge and the last one ends
@@ -1793,7 +1798,7 @@ def list_mode(mini=False, half=False):
                 # (No built-in shortening of names here: a long name scrolls, and the settings page
                 # has "Abbreviations" for the person's own short forms.)
 
-                mins_cut = 23 - len(varinit.settings["mins"]) - (int(varinit.settings["line_length"]))
+                mins_cut = 23 - len(varinit.settings["mins"]) - (line_len())
 
                 if len(all[3]) > 1:
                        mins_cut -= 1
@@ -1843,7 +1848,7 @@ def list_mode(mini=False, half=False):
                         while len(all[2]) > 0 and _lw(all[2]) > max(0, _max_px):
                             all[2] = all[2][:-1]
                 elif not half:
-                    _line_col_w = 0 if (is_clock_row or is_msg_row or not varinit.settings["line_length"]) else _norm_max_lw + (4 if mini else 3)
+                    _line_col_w = 0 if (is_clock_row or is_msg_row or not line_len()) else _norm_max_lw + (4 if mini else 3)
                     _max_px = varinit.if_long - strlen(all[3]) - _line_col_w - 2 - _iw
                     _full_dest_w = strlen(all[2])
                     if not (_dest_scroll and _full_dest_w > max(0, _max_px)):
@@ -1874,7 +1879,7 @@ def list_mode(mini=False, half=False):
                 mins = all[2]
 
                 if mini: all[2] = mins
-                all[1] = all[1][:varinit.settings["line_length"]]
+                all[1] = all[1][:line_len()]
                 
                 line = all[1]
                 dest = all[2]
@@ -1903,7 +1908,7 @@ def list_mode(mini=False, half=False):
                     added_space_w = 0
                     line = ""
                     if not varinit.rotated and xs_line_id:
-                        line = all[1][:varinit.settings["line_length"]]
+                        line = all[1][:line_len()]
                         added_space_w = _xs_max_lw + 2
                 elif mini:
                     added_space_w = _norm_max_lw + 4
@@ -1911,7 +1916,7 @@ def list_mode(mini=False, half=False):
                 elif large_list: added_space_w = line_col
                 else: added_space_w = _norm_max_lw + 3
                 _line_x = _col_l
-                if not varinit.settings["line_length"]:
+                if not line_len():
                     added_space_w = (_col_l - multiple_offset) if half else 0
                     line = ""
 
