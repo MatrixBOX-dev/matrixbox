@@ -4,7 +4,7 @@ import displayio
 from __main__ import *
 import load_settings
 from check_button import check_if_button_pressed
-from web_interface import navbar as web_navbar, css as web_css
+from web_interface import navbar as web_navbar, css as web_css, _html_cls
 
 # `from __main__ import *` above only copies whatever window/display/palette
 # etc. objects existed in __main__'s namespace at this exact moment -- it's a
@@ -1578,7 +1578,7 @@ def make_html():
         .replace("{STATUS}",    status_txt))
     # Same page shell as Departures: the system stylesheet and navbar, then the
     # app's own rules and content (flights.html).
-    return ("<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"UTF-8\">"
+    return ("<!DOCTYPE html><html lang=\"en\"" + _html_cls() + "><head><meta charset=\"UTF-8\">"
             "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">"
             "<link rel=\"icon\" type=\"image/svg+xml\" href=\"/system/favicon.svg?v=2\">"
             "<title>Flights</title><style>" + web_css() + "</style></head><body>"
