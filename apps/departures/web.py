@@ -610,7 +610,7 @@ def html():
 
     # vehicle icons in the list (train, metro, tram, bus, ferry); boards wider than 64 px only,
     # the XS has no small list font
-    list_icons_html = _chk("list_icons", s.get("list_icons", 0), "/?list_icons=switch", "Vehicle icons<br><small>Shows a small train, metro, tram, bus or ferry before the line ID. Shown in the list and scroll display styles.</small>", nb=True)
+    list_icons_html = _chk("list_icons", s.get("list_icons", 0), "/?list_icons=switch", "Vehicle icons<br><small>Shows a small train, metro, tram, bus or ferry after the line ID. Shown in the list display style.</small>", nb=True)
 
     # deviations (SL only)
     # (the option itself is built once, with the SL section above)
@@ -676,7 +676,7 @@ def html():
     listcolor_html = _selrow("Line color", "line_color", _color_opts(_lc))
     listcolor_time_html = _selrow("Minutes color", "mins_color", _color_opts(_tc), nb=True)
     if list_icons_html:
-        list_icons_html += _selrow("Icon color", "icon_color", _color_opts(s.get("icon_color", "gray")))
+        list_icons_html += _selrow("Icon color", "icon_color", _color_opts(s.get("icon_color", "orange")))
 
     # button mode: what a short press does. Turn off (0) is the standard.
     button_mode_html = ""
