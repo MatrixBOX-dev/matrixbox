@@ -174,7 +174,7 @@ PAGE_TPL = """<!DOCTYPE html>
 <div class="toggle-row" style="align-items:flex-start"><span class="toggle-label">Remove from destination names<br><small>Text to cut from destination names. Separate several with commas, no quote marks. Upper and lower case must match. Typing here replaces the saved list. Example: Brandenburg an der Havel, Brandenburg</small></span><input type="text" id="strip_dest" class="form-control" style="width:160px;flex:none" placeholder="{STRIP_DEST_VAL}" data-p="strip_dest" data-e="blur" data-enc="1"></div>
 <div class="toggle-row" style="align-items:flex-start"><span class="toggle-label">Destination abbreviations<br><small>Short forms used only when a name is too long to fit. Write Long=Short, separated by commas. Upper and lower case must match. Typing here replaces the saved list. Example: Hauptbahnhof=Hbf, Flughafen=Flugh.</small></span><input type="text" id="dest_abbrev" class="form-control" style="width:160px;flex:none" placeholder="{DEST_ABBREV_VAL}" data-p="dest_abbrev" data-e="blur" data-enc="1"></div>
 <div class="toggle-row"><span class="toggle-label">{T_MINS}<br><small>The text after the number of minutes. "min" is standard on the bigger boards; on the XS, leave it empty so only the number shows.</small></span><input type="text" id="mins" class="form-control" style="width:160px" placeholder="{MINS_VAL}" data-p="mins" data-e="blur" data-enc="1"></div>
-<table style="width:100%">{SKIN_DELETE_SECTION}</table>
+<table class="noline" style="width:100%">{SKIN_DELETE_SECTION}</table>
 {DNS_SECTION}
 </details></div>
 <div class="card"><details>
@@ -448,7 +448,7 @@ def html():
     # Multiple stations: side by side (list view, smallest font) or, with "Merged list", all
     # departures as one list sorted by time, which every view and skin can show. The XS is too
     # narrow for columns, so there the stations are always merged and the switch is left out.
-    mult_html = _chk("multiple", s["multiple"], "/?multiple=1", T["multiple"])
+    mult_html = _chk("multiple", s["multiple"], "/?multiple=1", T["multiple"], nb=True)
     _small = '<small style="display:block;color:#888;margin-top:2px">'
     if if_long <= 64 and not varinit.rotated:
         mult_html += _small + 'The departures of all stations are shown as one list, sorted by time.</small>'
