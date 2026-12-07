@@ -4,6 +4,10 @@ from __main__ import *
 import __main__
 from web_components import checkbox, save_button, password_field
 import storage
+from system_css import css
+import installer
+from js_code import _WIFI_NAV_JS, _THEME_JS, DOWNLOAD_JS_0, DOWNLOAD_JS_1, DOWNLOAD_JS_2, DOWNLOAD_JS_3, DOWNLOAD_JS_4, SHELL_JS
+from installer import (_THIRD_PARTY_APPS_API, _THIRD_PARTY_APPS_RAW, _fmt_size, _back_to_home_screen, _bootstrapper_urls, _cache_fresh, _catalog_from_paths, _draw_progress, _free_space, _get_third_party_apps, _repo_api_base, _space_needed, _store_api_url, _third_party_app_metadata, _third_party_bootstrapper_urls, _total_space, get_updates, install_app)
 try: _BOOT_ID = "".join(["%02x" % x for x in os.urandom(4)])
 except Exception: _BOOT_ID = str(time.monotonic_ns())
 #from main import connect_to_network
@@ -83,31 +87,6 @@ def _dir_size(path):
     except: pass
     return total
 
-def _fmt_size(b):
-    if b < 1024: return str(b) + " B"
-    elif b < 1024*1024: return str(b // 1024) + " KB"
-    else: return "{:.1f} MB".format(b / (1024*1024))
-
-def _free_space():
-    s = os.statvfs("/")
-    return s[0] * s[3]  # block size * free blocks
-
-def _space_needed(downloads):
-    # Bytes of free storage an install needs for these (name, data, mode) files, counted from the
-    # current folder. A file is written over the one it replaces, so only what it grows by counts
-    # (in whole storage blocks). Text gets a little extra for letters that take two bytes.
-    bs = os.statvfs("/")[0] or 512
-    need = 0
-    for fname, data, mode in downloads:
-        try: old = os.stat(str(fname))[6]
-        except OSError: old = 0
-        new = len(data) + (len(data) // 50 if mode == "w" else 0)
-        need += max(0, (new + bs - 1) // bs - (old + bs - 1) // bs) * bs
-    return need + 4 * bs      # the new version marker and the folder entries
-
-def _total_space():
-    s = os.statvfs("/")
-    return s[0] * s[2]  # block size * total blocks
 
 def _run_button_html(app):
     # (when another app is running it is closed first: only the start page takes "run")
@@ -210,409 +189,7 @@ def textbox(settings):
             "&mdash; only change these if you know what you're doing.</div>") + adv_html
     return main_html, app_html, adv_html
 
-def _draw_progress(current, total, filename, error=False, label="installing"):
-    from load_screen import window, pset, font_mini
-    w = display.width
-    h = display.height
 
-    # Draw filename on line 1 first (line=1 does NOT auto-refresh)
-    name = filename.split("/")[-1]
-    pprint(name, 1, color="orange", _refresh=False)
-    # Draw progress bar (no refresh yet)
-    bar_h = 4
-    # The bar ends one dark row above the last text row ("Failed" is printed there): the same
-    # distance on every display height. (On a 64-high display the text used to touch the bar.)
-    _last_row_y = 6 * (int(5 * (h * 1 / 32)) - 1) + 1
-    bar_y = min(h - bar_h - 9, _last_row_y - 2 - bar_h)
-    bar_x = 1
-    bar_w = w - 2
-    for px in range(bar_x, bar_x + bar_w):
-        pset(px, bar_y, 2)                 # frame in white
-        pset(px, bar_y + bar_h, 2)
-    for py in range(bar_y, bar_y + bar_h + 1):
-        pset(bar_x, py, 2)
-        pset(bar_x + bar_w - 1, py, 2)
-    fill_w = int((bar_w - 2) * current / max(total, 1))
-    for px in range(bar_x + 1, bar_x + 1 + fill_w):
-        for py in range(bar_y + 1, bar_y + bar_h):
-            pset(px, py, 7)
-    # Draw label on line 0 LAST (line=0 auto-refreshes, showing complete frame)
-    pprint(label + " " + str(current) + "/" + str(total), 0, color="brightwhite", _clearscreen=False)
-
-def _bootstrapper_urls(app):
-    """Returns (raw_url, file_list) if app/__init__.py has a # Bootstraps comment."""
-    try:
-        raw = api = None
-        # Try local file first (reinstall), fall back to main repo (first install)
-        content = None
-        try:
-            with open("/" + app + "/__init__.py") as f:
-                content = f.read()
-        except:
-            r = requests.get(settings["repository_url"] + "apps/" + app + "/__init__.py", timeout=5)
-            if r.status_code == 200:
-                content = r.text
-            r.close()
-        if not content or not content.lstrip().startswith("# Bootstraps"):
-            return None, None
-        for line in content.split("\n"):
-            line = line.strip()
-            if line.startswith("_RAW"): raw = line.split('"')[1]
-            elif line.startswith("_API"): api = line.split('"')[1]
-        if not (raw and api): return None, None
-        r = requests.get(api, headers={"User-Agent": "MatrixBOX"}, timeout=10)
-        files = [i["path"] for i in json.loads(r.text)["tree"] if i["type"] == "blob"]
-        r.close()
-        return raw, files
-    except: return None, None
-
-def install_app(app, third_party=False, _retried=False):
-    if app == "system": app = "/"
-    _ext_prefix = ""
-    if third_party:
-        _ext_raw, _ext_files, _ext_prefix = _third_party_bootstrapper_urls(app)
-    else:
-        _ext_raw, _ext_files = _bootstrapper_urls(app) if app != "/" else (None, None)
-    print("Install: ", app)
-    applist = load_settings.latest_available_apps
-    _files = _ext_files if _ext_files is not None else applist.get(app, [])
-    no_of_files = len(_files)
-    print("Applist: ", applist, " Files: ", no_of_files)
-    os.chdir("/")
-    if app != "/":
-        try: os.mkdir(app)
-        except: pass
-        try: os.chdir(app)
-        except: pass
-    error_color = "green"
-    _ok = False   # True only when every file was downloaded and written
-    _stale = False   # True when the file list turned out to be older than the repository
-    from load_screen import window
-    try:
-        try: microcontroller.cpu.frequency = 240000000
-        except: pass
-        clearscreen(False)
-        # Pass 1: download all files, verify each returns 200
-        downloads = []
-        window.fill(0)
-        for x, file in enumerate(_files):
-            if "/" in file:
-                parts = file.split("/")[:-1]
-                path = ""
-                for part in parts:
-                    path = path + "/" + part if path else part
-                    try: os.mkdir(path)
-                    except: pass
-            print("File: ", file)
-            _draw_progress(x, no_of_files, file)
-            _url = (_ext_raw + _ext_prefix + file) if _ext_raw else (settings["repository_url"] + ("apps/" + app + "/" if app != "/" else "") + file)
-            resp = requests.get(_url)
-            print(resp.status_code)
-            if resp.status_code != 200:
-                _draw_progress(x + 1, no_of_files, file, True)
-                try: resp.close()
-                except: pass
-                # A file that is gone (404) usually means the file list in memory is from before
-                # a release (the version file is renamed on every release). Fetch the list again
-                # and, if it changed, start over once with the new one.
-                if resp.status_code == 404 and not _retried and _ext_files is None:
-                    downloads = None
-                    gc.collect()
-                    pprint("Updating file list", color="white", line=-1, _refresh=True)
-                    _fresh = get_updates(force=True)
-                    if _fresh and _fresh.get(app, []) != _files:
-                        load_settings.latest_available_apps = _fresh
-                        _stale = True
-                        return
-                pprint("Failed", color="white", line=-1, _refresh=True)
-                _why = "Install of " + ("system" if app == "/" else str(app)) + " failed: " + file + " (http " + str(resp.status_code) + ")"
-                load_settings.notify(_why, "error")
-                load_settings.log_error(_why)
-                time.sleep(2)   # readable before the start page comes back
-                return
-            if file.rsplit(".", 1)[-1] in ("mpy", "gif", "bmp", "png", "jpg", "bin", "raw"):
-                downloads.append((file, bytearray(resp.content), "wb"))
-            else:
-                downloads.append((file, resp.text, "w"))
-            _draw_progress(x + 1, no_of_files, file)
-        # Pass 2: all downloads OK, write to disk
-        window.fill(0)
-        display.refresh()
-        # Not enough storage: stop before the first write. A write that runs out of room leaves
-        # a cut-off file behind, and the app (or the system) would not start with it.
-        try: _need, _free = _space_needed(downloads), _free_space()
-        except Exception as e:
-            print("space check:", e); _need, _free = 0, 1
-        if _need > _free:
-            downloads = None
-            gc.collect()
-            pprint("Storage full", color="white", line=-1, _refresh=True)
-            _why = ("Install of " + ("system" if app == "/" else str(app)) + " stopped: not enough storage (" + _fmt_size(_need) + " needed, "
-                    + _fmt_size(_free) + " free). Nothing was changed. Delete an app or a downloaded skin and try again.")
-            load_settings.notify(_why, "error")
-            load_settings.log_error(_why)
-            time.sleep(2)
-            return
-        for fname, data, mode in downloads:
-            try:
-                with open(str(fname), mode) as f: f.write(data)
-            except Exception as e:
-                error_color = "red"
-                _why = "Install: could not write " + str(fname) + " (" + str(e) + ")"
-                load_settings.notify(_why, "error")
-                load_settings.log_error(_why)
-        downloads = None
-        _ok = error_color != "red"
-        #gc.collect()
-    finally:
-        try: microcontroller.cpu.frequency = 180000000
-        except: pass
-        os.chdir("/")
-        if _stale:
-            return install_app(app, third_party, _retried=True)
-        if not _ok:
-            # Failed: nothing below applies. The old version marker stays, so the Apps page
-            # still offers the update, and no restart is asked for.
-            _back_to_home_screen()
-            return
-        # Readme and licence files that older versions downloaded: give the storage back
-        for _junk in _REPO_ONLY_FILES:
-            try: os.remove(("/" if app == "/" else "/" + app + "/") + _junk)
-            except OSError: pass
-        # Update cached version: local now matches remote
-        try:
-            r_vers = getattr(load_settings, 'remote_versions', {})
-            if app == "/":
-                r_ver = r_vers.get("/", "")
-                if r_ver:
-                    for _vdir in ("lib", "/"):
-                        try:
-                            for f in os.listdir(_vdir):
-                                if f[0] == "v" and f[1:2].isdigit() and f[1:] != r_ver:
-                                    try: os.remove((_vdir if _vdir == "/" else _vdir + "/") + f)
-                                    except: pass
-                        except: pass
-            else:
-                r_ver = r_vers.get(app, "")
-                if r_ver:
-                    for f in os.listdir(app):
-                        if f[0] == "v" and f[1:2].isdigit() and f[1:] != r_ver:
-                            try: os.remove(app + "/" + f)
-                            except: pass
-        except: pass
-        if _ext_raw:
-            try:
-                with open("/" + app + "/.installed", "w") as f: f.write("")
-            except: pass
-        if app == "/":
-            try:
-                with open("reboot_required", "w") as f: f.write("")
-            except OSError: pass
-            # The new system files are only used after a restart: the main loop restarts the
-            # board as soon as this request is answered (main.py, restart_pending).
-            load_settings.restart_pending = True
-        _back_to_home_screen()
-        
-
-
-def _back_to_home_screen():
-    # After an install or a delete: the normal start page again (logo, IP, "Select app:"
-    # and the first app), with the app list read afresh so a new app is in it.
-    load_settings.installed_apps_list = []
-    try: __main__.render_home_screen()
-    except Exception as e:
-        print("home screen:", e)
-        window.fill(0)
-        __main__.show_logo()
-
-def _repo_api_base():
-    """Derive GitHub API repo path from repository_url.
-    e.g. 'https://raw.githubusercontent.com/matrixbox/matrixbox/refs/heads/main/'
-    -> owner='matrixbox', repo='matrixbox'
-    """
-    url = settings["repository_url"]
-    parts = url.replace("https://", "").split("/")
-    return parts[1], parts[2]
-
-_cached_apps = None
-# The list of what GitHub offers is kept for ten minutes. (Until system 1.008 it was kept until
-# the board restarted: a board that had opened the Apps page once never saw a newer version.)
-_cached_at = 0
-_CACHE_SECS = 600
-
-def _cache_fresh():
-    return _cached_apps is not None and time.monotonic() - _cached_at < _CACHE_SECS
-_THIRD_PARTY_APPS_API = "https://api.github.com/repos/MatrixBOX-dev/3rd_party_apps/git/trees/main?recursive=1"
-_THIRD_PARTY_APPS_RAW = "https://raw.githubusercontent.com/MatrixBOX-dev/3rd_party_apps/refs/heads/main/"
-
-def _store_api_url():
-    """Address of the repository's file list at GitHub ("" when repository_url is not a GitHub one)."""
-    try:
-        owner, repo = _repo_api_base()
-        if "raw.githubusercontent.com" not in settings["repository_url"] or not owner or not repo: return ""
-        return f"https://api.github.com/repos/{owner}/{repo}/git/trees/main?recursive=1"
-    except Exception as e:
-        print("store api url:", e)
-        return ""
-
-_REPO_ONLY_FILES = ("README.md", "LICENSE.md", "LICENSE", ".gitignore")
-
-def _catalog_from_paths(paths):
-    """Builds the catalogue ({app: [files]}, "/" = the system) from the repository's file paths
-    and keeps it in RAM. The paths come from the board's own download (get_updates) or from the
-    browser, which fetches them from GitHub itself so the board does not stop answering."""
-    global _cached_apps, _cached_at
-    apps = {}
-    root_files = []
-    for path in paths:
-        if not isinstance(path, str) or not path or path[0] == "/" or "\\" in path or ".." in path.split("/"): continue
-        parts = path.split("/")
-        # Readme and licence files stay in the repository: a board has no use for them.
-        if parts[-1] in _REPO_ONLY_FILES: continue
-        if len(parts) == 1:
-            root_files.append(parts[0])
-            continue
-        if parts[0] == "apps" and len(parts) > 2:
-            dirname = parts[1]
-            filename = "/".join(parts[2:])
-        elif parts[0] == "lib":
-            dirname = parts[0]
-            filename = "/".join(parts[1:])
-        else:
-            continue
-        if dirname not in apps: apps[dirname] = []
-        apps[dirname].append(filename)
-    # System = root files + lib folder
-    system_files = root_files[:]
-    if "lib" in apps:
-        for f in apps["lib"]:
-            system_files.append("lib/" + f)
-    apps["/"] = system_files
-    # Keep only dirs with __init__.py, "lib", or root "/"
-    apps = {k: v for k, v in apps.items() if k in ("/", "lib") or "__init__.py" in v}
-    # Extract remote versions from version files
-    _remote_vers = {}
-    for k, files in apps.items():
-        for f in files:
-            fn = f.split("/")[-1]
-            if fn[0:1] == "v" and fn[1:2].isdigit():
-                _remote_vers[k] = fn[1:]
-                break
-    if not system_files and len(apps) < 2:
-        raise ValueError("the file list is empty")
-    load_settings.remote_versions = _remote_vers
-    # App metadata (description, icon, changelog) is loaded lazily per app by the page
-    load_settings.remote_ver_data = {}
-    _cached_apps = apps
-    _cached_at = time.monotonic()
-    return apps
-
-def get_updates(force=False):
-    global _cached_apps
-    if _cache_fresh() and not force:
-        return _cached_apps
-    print(settings)
-    try:
-        owner, repo = _repo_api_base()
-        url = f"https://api.github.com/repos/{owner}/{repo}/git/trees/main?recursive=1"
-        resp = requests.get(url, headers={"User-Agent": "MatrixBox"}, timeout=10)
-        try:
-            if resp.status_code != 200:
-                raise RuntimeError("catalog request returned HTTP " + str(resp.status_code))
-            tree = json.loads(resp.text)["tree"]
-        finally:
-            resp.close()
-        if not isinstance(tree, list):
-            raise ValueError("catalog response does not contain a file tree")
-        apps = _catalog_from_paths([item["path"] for item in tree if item["type"] == "blob"])
-    except Exception as e:
-        print("get_updates error:", e)
-        apps = None
-    return apps
-
-def _get_third_party_apps():
-    resp = requests.get(_THIRD_PARTY_APPS_API, headers={"User-Agent": "MatrixBox"}, timeout=10)
-    try:
-        if resp.status_code != 200:
-            raise RuntimeError("third-party catalog request returned HTTP " + str(resp.status_code))
-        tree = json.loads(resp.text)["tree"]
-    finally:
-        resp.close()
-    if not isinstance(tree, list):
-        raise ValueError("third-party catalog response does not contain a file tree")
-    apps = set()
-    for item in tree:
-        path = item.get("path", "")
-        parts = path.split("/")
-        if (item.get("type") == "blob" and len(parts) == 2 and
-                parts[1] == "__init__.py" and
-                all(c in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-" for c in parts[0])):
-            apps.add(parts[0])
-    return sorted(apps)
-
-def _third_party_bootstrapper_urls(app):
-    if not app or not all(c in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-" for c in app):
-        raise ValueError("invalid third-party app name")
-    response = requests.get(_THIRD_PARTY_APPS_RAW + app + "/__init__.py",
-                            headers={"User-Agent": "MatrixBox"}, timeout=10)
-    try:
-        if response.status_code != 200:
-            raise RuntimeError("third-party app source returned HTTP " + str(response.status_code))
-        content = response.text
-    finally:
-        response.close()
-    raw = api = prefix = None
-    for line in content.split("\n"):
-        line = line.strip()
-        if line.startswith("_RAW"):
-            raw = line.split('"')[1]
-        elif line.startswith("_API"):
-            api = line.split('"')[1]
-        elif line.startswith("_PREFIX"):
-            prefix = line.split('"')[1]
-    if not (raw and api and prefix):
-        raise ValueError("third-party app is missing its _RAW, _API, or _PREFIX source")
-    if prefix.startswith("/") or not prefix.endswith("/") or ".." in prefix.split("/"):
-        raise ValueError("third-party app has an invalid _PREFIX")
-    response = requests.get(api, headers={"User-Agent": "MatrixBOX"}, timeout=10)
-    try:
-        if response.status_code != 200:
-            raise RuntimeError("third-party app file list returned HTTP " + str(response.status_code))
-        tree = json.loads(response.text)["tree"]
-    finally:
-        response.close()
-    if not isinstance(tree, list):
-        raise ValueError("third-party app response does not contain a file tree")
-    files = []
-    for item in tree:
-        path = item.get("path", "")
-        if item.get("type") != "blob" or not path.startswith(prefix):
-            continue
-        relative_path = path[len(prefix):]
-        if relative_path and not relative_path.startswith("/") and ".." not in relative_path.split("/"):
-            files.append(relative_path)
-    if not files:
-        raise ValueError("third-party app has no downloadable files")
-    return raw, files, prefix
-
-def _third_party_app_metadata(app):
-    raw, files, prefix = _third_party_bootstrapper_urls(app)
-    version_files = [name for name in files
-                     if name.startswith("v") and name[1:2].isdigit()]
-    if not version_files:
-        return raw, files, prefix, "", {}
-    version_file = max(version_files)
-    response = requests.get(raw + prefix + version_file,
-                            headers={"User-Agent": "MatrixBox"}, timeout=10)
-    try:
-        if response.status_code != 200:
-            raise RuntimeError("third-party app version info returned HTTP " + str(response.status_code))
-        metadata = json.loads(response.text)
-    finally:
-        response.close()
-    if not isinstance(metadata, dict):
-        raise ValueError("third-party app version info is not an object")
-    return raw, files, prefix, version_file[1:], metadata
 
 def _ver_changes(data, ver, since=""):
     """[(version, [changes])] to show for version `ver`. With `since` (the installed version, when
@@ -664,6 +241,41 @@ def _app_icon_html(vd):
             + '" width="20" height="20" style="width:20px;height:20px;border-radius:4px;'
               'object-fit:cover;flex-shrink:0;margin-right:6px;vertical-align:middle">')
 
+def _app_row(dir, remote_vers):
+    # One row of the Apps page: an installed app (version, Update or Reinstall, delete) or one only in the store.
+    r_ver = remote_vers.get(dir, "")
+    if dir in os.listdir() and "__init__.py" in os.listdir(dir):
+        sz = _fmt_size(_dir_size(dir))
+        l_ver = _app_ver(dir)
+        ver_info = 'v' + l_ver if l_ver else sz
+        if r_ver and l_ver and r_ver != l_ver:
+            ver_info += ' &#x2192; v' + r_ver
+            upd_btn = '<button class="btn btn-sm" style="background:var(--accent);color:#000" onclick="install'+dir+'(event)">Update</button>'
+        else:
+            upd_btn = '<button class="btn btn-sm btn-warning" onclick="install'+dir+'(event)">Reinstall</button>'
+        _vd = getattr(load_settings, 'remote_ver_data', {}).get(dir, {}) or _app_ver_data(dir)
+        # an update is waiting: show what the new version brings (every version after the installed one)
+        _upd = bool(r_ver and l_ver and r_ver != l_ver)
+        _show, _since = (r_ver, l_ver) if _upd else (l_ver or r_ver, "")
+        _vdh = _ver_detail_html(_vd, _show, _since)
+        _vn = f'v{l_ver}' if l_ver else ''
+        _vn_span = f'<span style="font-size:.75rem;color:var(--accent);font-weight:600;margin-left:6px">{_vn}</span>' if _vn else ''
+        _upd_note = f'<div style="font-size:.7rem;color:var(--accent);margin-top:1px">&#x2192; v{r_ver} available</div>' if (r_ver and l_ver and r_ver != l_ver) else ''
+        _icon_html = '<span id="ic-' + dir + '" style="display:contents">' + _app_icon_html(_vd) + '</span>'
+        _vrow = f'<div><span class="download-name">{dir}</span>{_vn_span}</div><div style="font-size:.7rem;color:var(--muted);margin-top:1px">{sz}</div>{_upd_note}'
+        return f'<div class="download-item" style="flex-direction:column;align-items:stretch"><div style="display:flex;align-items:flex-start;justify-content:space-between"><div style="display:flex;min-width:0;flex:1">{_icon_html}<div style="min-width:0">{_vrow}</div></div><div style="display:flex;gap:6px;flex-shrink:0;margin-left:8px">' + _run_button_html(dir) + upd_btn + """<button class="btn btn-sm" style="background:#000;color:#fff;padding:7px 9px;box-shadow:none" onclick="if(confirm('Delete """+dir+"""?'))del"""+dir+"""(event)">&#x2715;</button>
+<script>function install"""+dir+"""(e){_busyWait("/?install="""+dir+"""",e.currentTarget)}
+function del"""+dir+"""(e){_busyWait("/?delete="""+dir+"""",e.currentTarget)}</script></div></div>""" + '<div id="dt-' + dir + '" data-ver="' + _show + '" data-from="' + _since + '">' + _vdh + '</div></div>'
+    else:
+        _vd = getattr(load_settings, 'remote_ver_data', {}).get(dir, {})
+        _vdh = _ver_detail_html(_vd, r_ver)
+        _vn_span = f'<span style="font-size:.75rem;color:var(--accent);font-weight:600;margin-left:6px">v{r_ver}</span>' if r_ver else ''
+        _icon_html = '<span id="ic-' + dir + '" style="display:contents">' + _app_icon_html(_vd) + '</span>'
+        _vrow = f'<div><span class="download-name not-installed">{dir}</span>{_vn_span}</div>'
+        return f'<div class="download-item" style="flex-direction:column;align-items:stretch"><div style="display:flex;align-items:flex-start;justify-content:space-between"><div style="display:flex;min-width:0;flex:1">{_icon_html}<div style="min-width:0">{_vrow}</div></div>' + """<button class="btn btn-sm btn-success" style="flex-shrink:0;margin-left:8px" onclick="install"""+dir+"""(event)">Install</button>
+<script>function install"""+dir+"""(e){_busyWait("/?install="""+dir+"""",e.currentTarget)}</script></div>""" + '<div id="dt-' + dir + '" data-ver="' + r_ver + '">' + _vdh + '</div></div>'
+
+
 def list_available_apps(apps):
     print("Apps: ", apps)
     load_settings.latest_available_apps = apps if apps is not None else {}
@@ -704,182 +316,13 @@ def list_available_apps(apps):
 
     for dir in apps:
         if dir == "/" or dir == "lib": continue
-        r_ver = remote_vers.get(dir, "")
-        if dir in os.listdir() and "__init__.py" in os.listdir(dir):
-            sz = _fmt_size(_dir_size(dir))
-            l_ver = _app_ver(dir)
-            ver_info = 'v' + l_ver if l_ver else sz
-            if r_ver and l_ver and r_ver != l_ver:
-                ver_info += ' &#x2192; v' + r_ver
-                upd_btn = '<button class="btn btn-sm" style="background:var(--accent);color:#000" onclick="install'+dir+'(event)">Update</button>'
-            else:
-                upd_btn = '<button class="btn btn-sm btn-warning" onclick="install'+dir+'(event)">Reinstall</button>'
-            _vd = getattr(load_settings, 'remote_ver_data', {}).get(dir, {}) or _app_ver_data(dir)
-            # an update is waiting: show what the new version brings (every version after the installed one)
-            _upd = bool(r_ver and l_ver and r_ver != l_ver)
-            _show, _since = (r_ver, l_ver) if _upd else (l_ver or r_ver, "")
-            _vdh = _ver_detail_html(_vd, _show, _since)
-            _vn = f'v{l_ver}' if l_ver else ''
-            _vn_span = f'<span style="font-size:.75rem;color:var(--accent);font-weight:600;margin-left:6px">{_vn}</span>' if _vn else ''
-            _upd_note = f'<div style="font-size:.7rem;color:var(--accent);margin-top:1px">&#x2192; v{r_ver} available</div>' if (r_ver and l_ver and r_ver != l_ver) else ''
-            _icon_html = '<span id="ic-' + dir + '" style="display:contents">' + _app_icon_html(_vd) + '</span>'
-            _vrow = f'<div><span class="download-name">{dir}</span>{_vn_span}</div><div style="font-size:.7rem;color:var(--muted);margin-top:1px">{sz}</div>{_upd_note}'
-            applist += f'<div class="download-item" style="flex-direction:column;align-items:stretch"><div style="display:flex;align-items:flex-start;justify-content:space-between"><div style="display:flex;min-width:0;flex:1">{_icon_html}<div style="min-width:0">{_vrow}</div></div><div style="display:flex;gap:6px;flex-shrink:0;margin-left:8px">' + _run_button_html(dir) + upd_btn + """<button class="btn btn-sm" style="background:#000;color:#fff;padding:7px 9px;box-shadow:none" onclick="if(confirm('Delete """+dir+"""?'))del"""+dir+"""(event)">&#x2715;</button>
-<script>function install"""+dir+"""(e){_busyWait("/?install="""+dir+"""",e.currentTarget)}
-function del"""+dir+"""(e){_busyWait("/?delete="""+dir+"""",e.currentTarget)}</script></div></div>""" + '<div id="dt-' + dir + '" data-ver="' + _show + '" data-from="' + _since + '">' + _vdh + '</div></div>'
-        else:
-            _vd = getattr(load_settings, 'remote_ver_data', {}).get(dir, {})
-            _vdh = _ver_detail_html(_vd, r_ver)
-            _vn_span = f'<span style="font-size:.75rem;color:var(--accent);font-weight:600;margin-left:6px">v{r_ver}</span>' if r_ver else ''
-            _icon_html = '<span id="ic-' + dir + '" style="display:contents">' + _app_icon_html(_vd) + '</span>'
-            _vrow = f'<div><span class="download-name not-installed">{dir}</span>{_vn_span}</div>'
-            applist += f'<div class="download-item" style="flex-direction:column;align-items:stretch"><div style="display:flex;align-items:flex-start;justify-content:space-between"><div style="display:flex;min-width:0;flex:1">{_icon_html}<div style="min-width:0">{_vrow}</div></div>' + """<button class="btn btn-sm btn-success" style="flex-shrink:0;margin-left:8px" onclick="install"""+dir+"""(event)">Install</button>
-<script>function install"""+dir+"""(e){_busyWait("/?install="""+dir+"""",e.currentTarget)}</script></div>""" + '<div id="dt-' + dir + '" data-ver="' + r_ver + '">' + _vdh + '</div></div>'
+        applist += _app_row(dir, remote_vers)
     if pending:
         # in front of the list, so the last app stays the last element and gets no divider line
         applist = "<div id='sd-pending' hidden data-base='" + settings["repository_url"] + "' data-apps='" + json.dumps(pending) + "'></div>" + applist
     return applist
 
 
-NAV_CSS = """
-#toasts{position:fixed;left:0;right:0;bottom:18px;z-index:300;display:flex;flex-direction:column;align-items:center;gap:8px;pointer-events:none;padding:0 14px}
-.toast{pointer-events:auto;max-width:440px;width:100%;background:#000;color:#fff;border-left:5px solid #ff8a1f;border-radius:10px;padding:12px 14px;font-size:.86rem;font-weight:600;line-height:1.35;box-shadow:0 6px 24px rgba(0,0,0,.35);cursor:pointer}
-.toast-error{border-left-color:#e03c3c}
-.navbar{--text:#fff;--muted:#a8a8a8;--border:rgba(255,255,255,.2);--surface:#0c0c0c;--surface2:#161616;--surface3:#2a2a2a;--shadow:0 4px 24px rgba(0,0,0,.5);position:sticky;top:0;z-index:100;background:#000;padding:0 16px;display:flex;align-items:center;height:52px;gap:6px;backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
-.nav-brand{font-weight:800;font-size:.9rem;color:#fff;margin-right:6px;text-decoration:none;letter-spacing:-.2px;flex-shrink:0}
-.nav-size{background:#fff;color:#000;font-size:.62rem;font-weight:800;letter-spacing:.6px;line-height:1;padding:5px 7px;border-radius:6px;text-decoration:none;margin-right:8px;flex-shrink:0}
-.nav-size:hover{opacity:.85}
-.nav-sep{color:var(--muted);opacity:.5;margin-right:6px;font-size:.85rem;flex-shrink:0}
-.nav-title{font-weight:600;font-size:.9rem;color:var(--muted);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.nav-link{color:var(--muted);text-decoration:none;font-size:.76rem;padding:5px 9px;border-radius:7px;transition:color .15s,background .15s;font-weight:500}
-.nav-link:hover{color:var(--text);background:var(--surface2)}
-.nav-spacer{flex:1}
-.nav-info{color:var(--muted);font-size:.68rem;letter-spacing:.2px;text-align:right;line-height:1.4;flex-shrink:0}
-.nav-info span{display:block}
-.nav-perf{color:var(--muted);font-size:.68rem;letter-spacing:.2px;line-height:1.4;min-height:32px;display:flex;flex-direction:column;justify-content:center;flex-shrink:0}
-.nav-perf-row{display:flex;gap:6px}
-.nav-perf-label{opacity:.6;min-width:30px}
-.sig{display:flex;flex-direction:column-reverse;align-items:center;justify-content:center;gap:3px;margin:0 14px;height:32px;flex-shrink:0}
-.sig i{display:block;width:5px;height:5px;background:rgba(255,255,255,.25);border-radius:1px}
-.sig i.on{background:#00c853}
-.nav-x{color:var(--muted);font-size:1rem;font-weight:700;text-decoration:none;width:32px;height:32px;display:flex;align-items:center;justify-content:center;border-radius:8px;border:1px solid var(--border);background:none;cursor:pointer;transition:color .15s,border-color .15s,background .15s;margin-left:4px;flex-shrink:0}
-.nav-x:hover{color:#ff6060;border-color:rgba(255,96,96,.4);background:rgba(255,96,96,.08)}
-.nav-theme:hover{color:#fff;border-color:rgba(255,255,255,.5);background:rgba(255,255,255,.08)}
-html:not(.dark) .nav-theme .ti-sun,html.dark .nav-theme .ti-moon{display:none}
-.nav-menu{position:relative;flex-shrink:0}
-.nav-menu-list{display:none;position:absolute;top:46px;right:0;background:var(--surface2);border:1px solid var(--border);border-radius:var(--r);box-shadow:var(--shadow);min-width:170px;padding:6px;flex-direction:column;gap:2px;z-index:101}
-.nav-menu-list.open{display:flex}
-.nav-menu-item{color:var(--text);text-decoration:none;font-size:.8rem;padding:8px 10px;border-radius:7px;display:flex;align-items:center;gap:8px;background:none;border:none;width:100%;text-align:left;cursor:pointer;font-family:inherit}
-.nav-menu-item:hover{background:var(--surface3)}
-.nav-menu-item.led-off{color:#ff4040}
-.ro-badge{display:inline-block;color:#ff4b4b;font-size:.62rem;font-weight:800;letter-spacing:.8px;padding:2px 6px;border:1px solid rgba(255,75,75,.5);border-radius:5px;background:rgba(255,75,75,.1);margin-right:6px;vertical-align:middle;flex-shrink:0}
-.nav-menu-item.reboot-needed{animation:reboot-blink 1s ease-in-out infinite}
-.nav-icon{width:18px;height:18px;flex-shrink:0;display:block}
-.nav-menu-info{display:none;padding:6px 10px 10px;margin-bottom:4px;border-bottom:1px solid var(--border);color:var(--muted);font-size:.68rem;letter-spacing:.2px;line-height:1.6}
-.nav-menu-info>span{display:block}
-@media (max-width:480px){
-.nav-info,.nav-perf{display:none}
-.nav-menu-info{display:block}
-}
-.wifi-nav{position:relative;flex-shrink:0}
-.wifi-nav>summary{height:30px;display:flex;align-items:center;padding:0 8px;border:1px solid var(--border);border-radius:8px;color:var(--muted);font-size:.65rem;letter-spacing:.3px;white-space:nowrap;list-style:none;cursor:pointer}
-.wifi-nav>summary::-webkit-details-marker{display:none}
-.wifi-nav[open]>summary{color:var(--text);border-color:var(--accent)}
-.wifi-nav-panel{--text:#121212;--muted:#6b6b6b;--border:#d8d8d8;--surface:#fff;--surface2:#f6f6f6;--surface3:#ececec;--shadow:0 4px 24px rgba(0,0,0,.25);color:var(--text);position:absolute;right:0;top:calc(100% + 8px);width:min(300px,calc(100vw - 28px));padding:12px;background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);box-shadow:var(--shadow);z-index:110;display:flex;flex-direction:column;gap:8px}
-.wifi-nav-row{display:flex;align-items:center;justify-content:space-between}
-.wifi-nav-panel label{font-size:.68rem;color:var(--muted)}
-.wifi-nav-panel select,.wifi-nav-panel input{width:100%;height:34px;padding:0 8px;font-size:.8rem;color:var(--text);background:var(--surface2);border:1px solid var(--border);border-radius:8px;font-family:inherit}
-.wifi-nav-rescan{background:none;border:1px solid var(--border);border-radius:6px;color:var(--muted);cursor:pointer;width:28px;height:24px;font-size:.85rem}
-.wifi-nav-rescan:hover{color:var(--text)}
-.wifi-nav-rescan:disabled{opacity:.4}
-.wifi-nav-connect{height:34px;border-radius:8px;border:none;background:#000;color:#fff;font-weight:600;cursor:pointer;font-family:inherit}
-.wifi-nav-connect:disabled{opacity:.5}
-@keyframes reboot-blink{0%,100%{color:#ff6060;border-color:rgba(255,96,96,.7);background:rgba(255,96,96,.15)}50%{color:var(--muted);border-color:var(--border);background:transparent}}
-.nav-x.reboot-needed{animation:reboot-blink 1s ease-in-out infinite}
-"""
-
-
-def css():
-    return """
-:root{--bg:#e9e9e9;--surface:#fff;--surface2:#f6f6f6;--surface3:#ececec;--accent:#ff8a1f;--accent2:#ff8a1f;--text:#121212;--muted:#6b6b6b;--border:#d8d8d8;--r:10px;--r-lg:12px;--shadow:0 2px 10px rgba(0,0,0,.06)}
-*{box-sizing:border-box;margin:0;padding:0}
-body{background:var(--bg);color:var(--text);font-family:'Segoe UI',system-ui,-apple-system,sans-serif;min-height:100vh;padding-bottom:40px}
-""" + NAV_CSS + """
-.page{max-width:480px;margin:0 auto;padding:16px 14px}
-.logo{text-align:center;padding:26px 0 18px}
-.logo h1{font-size:1.8rem;font-weight:800;color:var(--text);letter-spacing:-.5px}
-.logo p{color:var(--muted);font-size:.82rem;margin-top:6px}
-.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);padding:16px;margin-bottom:10px;box-shadow:var(--shadow)}
-.section-title{font-size:.65rem;color:var(--muted);text-transform:uppercase;letter-spacing:1.4px;font-weight:700;margin-bottom:12px;padding-bottom:8px;border-bottom:1px solid var(--border)}
-.app-item,.download-item{display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--border)}
-.app-item:last-child,.download-item:last-child{border-bottom:none}
-.app-name{font-size:.92rem;font-weight:500;text-transform:capitalize;color:var(--text)}
-.download-name{font-size:.92rem;font-weight:500;color:var(--text)}
-.download-name.not-installed{font-weight:300}
-label{display:block;font-size:.67rem;color:var(--muted);text-transform:uppercase;letter-spacing:.9px;margin:13px 0 5px;font-weight:600}
-input[type="text"],input[type="password"],select{width:100%;background:var(--surface2);border:1.5px solid var(--border);border-radius:var(--r);padding:10px 12px;color:var(--text);font-size:.93rem;outline:none;transition:border-color .15s,box-shadow .15s;-webkit-appearance:none}
-input[type="text"]:focus,input[type="password"]:focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(255,138,31,.2)}
-.pw-wrap{position:relative}
-.pw-wrap input[type="password"],.pw-wrap input[type="text"],.pw-wrap select{padding-right:38px}
-.pw-toggle{position:absolute;right:4px;top:50%;transform:translateY(-50%);background:none;border:none;cursor:pointer;font-size:1rem;line-height:1;padding:6px;color:var(--muted)}
-.pw-toggle svg{width:18px;height:18px;display:block}
-.pw-toggle .pw-off{display:none}
-.pw-toggle.shown .pw-off{display:inline}
-.pw-toggle:hover{color:var(--text)}
-.pw-toggle.spinning{animation:spin-centered .6s linear infinite}
-@keyframes spin-centered{to{transform:translateY(-50%) rotate(360deg)}}
-select option{background:var(--surface2)}
-.range-wrap{display:flex;align-items:center;gap:10px;margin-top:5px}
-.range-wrap input[type="range"]{flex:1;-webkit-appearance:none;appearance:none;height:5px;border-radius:3px;background:var(--surface3);outline:none}
-.range-wrap input[type="range"]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;border-radius:50%;background:#000;cursor:pointer;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.3)}
-.range-val{min-width:34px;text-align:center;font-size:.85rem;font-weight:700;color:var(--text);background:var(--surface2);padding:3px 7px;border-radius:7px}
-.toggle-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--border)}
-.toggle-row:last-child{border-bottom:none}
-.toggle-row label{margin:0}
-.app-behavior .toggle-row{border-bottom:none;padding:4px 0 8px}
-.toggle-row .toggle-label{font-size:.85rem;color:var(--text);text-transform:none;letter-spacing:0;font-weight:500;flex:1}
-.switch{position:relative;display:inline-block;width:42px;height:24px;flex-shrink:0}
-.switch input{opacity:0;width:0;height:0;position:absolute}
-.switch .slider{position:absolute;cursor:pointer;inset:0;background:#cfcfcf;border-radius:24px;transition:.2s;border:1px solid transparent}
-.switch .slider:before{content:"";position:absolute;height:18px;width:18px;left:2px;top:2px;background:#fff;border-radius:50%;transition:.2s}
-.switch input:checked+.slider{background:#000}
-.switch input:checked+.slider:before{transform:translateX(18px);background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.4)}
-details>summary{display:flex;align-items:center;gap:6px;cursor:pointer;color:var(--muted);font-size:.7rem;line-height:1.2;text-transform:uppercase;letter-spacing:1.2px;font-weight:700;list-style:none;padding:4px 0}
-details>summary::-webkit-details-marker{display:none}
-details>summary .caret{display:inline-block;font-size:.6rem;transition:transform .15s}
-details[open]>summary{margin-bottom:8px;color:var(--text)}
-details[open]>summary .caret{transform:rotate(180deg)}
-.swatch-row{display:flex;align-items:center;gap:8px;margin-top:6px;flex-wrap:wrap}
-.color-swatch{width:26px;height:26px;border-radius:7px;border:2px solid var(--border);cursor:pointer;transition:transform .1s,border-color .1s}
-.color-swatch:hover,.color-swatch.active{transform:scale(1.15);border-color:#000}
-input[type="color"]{width:36px;height:36px;border:2px solid var(--border);border-radius:8px;background:var(--surface2);cursor:pointer;padding:2px;-webkit-appearance:none}
-input[type="color"]::-webkit-color-swatch-wrapper{padding:0;border-radius:5px}
-input[type="color"]::-webkit-color-swatch{border:none;border-radius:5px}
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:9px 18px;border:none;border-radius:var(--r);font-size:.86rem;font-weight:600;cursor:pointer;transition:opacity .15s,transform .1s,box-shadow .15s;color:#fff;background:#000;text-decoration:none;box-shadow:none}
-.btn:hover{opacity:.88;transform:translateY(-1px)}
-.btn:active{transform:translateY(0);opacity:1;box-shadow:none}
-.btn-sm{padding:6px 12px;font-size:.8rem}
-.btn-full{width:100%;padding:12px;font-size:.93rem;margin-top:10px}
-.btn-danger{background:linear-gradient(135deg,#e03c3c,#ff6060);color:#fff;box-shadow:0 2px 12px rgba(224,60,60,.3)}
-.btn-success{background:#000;color:#fff;box-shadow:none}
-.btn-warning{background:#000;color:#fff;box-shadow:none}
-.btn-ghost{background:var(--surface2);border:1px solid var(--border);color:var(--text);box-shadow:none}
-.btn-ghost:hover{border-color:var(--accent);background:var(--surface3)}
-.seg{display:flex;background:var(--surface2);border-radius:var(--r);padding:3px;gap:2px;border:1px solid var(--border)}
-.seg button{flex:1;padding:6px 10px;border:none;border-radius:8px;font-size:.8rem;font-weight:600;cursor:pointer;background:none;color:var(--muted);transition:all .15s}
-.seg button.on{background:#000;color:#fff}
-.action-row{display:flex;gap:8px;flex-wrap:wrap}.action-row-fill{flex-wrap:nowrap}.action-row-fill .btn{flex:1;min-width:0;padding-left:4px;padding-right:4px;justify-content:center;text-align:center}
-.settings-actions{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,3fr);gap:8px}
-.settings-actions .btn{min-width:0;padding-left:4px;padding-right:4px}
-.settings-actions .btn-warning{font-size:.8rem}
-.back-btn{display:inline-flex;align-items:center;gap:6px;color:var(--muted);text-decoration:none;font-size:.83rem;padding:8px 13px;border-radius:var(--r);background:var(--surface);border:1px solid var(--border);margin-top:14px;transition:color .15s,border-color .15s}
-.back-btn:hover{color:var(--text);border-color:var(--accent)}
-.error-msg{color:#ff7070;font-size:.82rem;margin-top:10px;text-align:center}
-.page a:not(.btn):not(.back-btn){color:var(--accent);font-weight:600}
-@keyframes spin{to{transform:rotate(360deg)}}
-@keyframes store-pulse{0%,100%{box-shadow:0 0 0 0 rgba(255,138,31,0)}60%{box-shadow:0 0 0 5px rgba(255,138,31,.3)}}
-.busy-warn{position:fixed;top:52px;left:0;right:0;background:var(--accent);color:#000;text-align:center;font-weight:700;font-size:.86rem;padding:10px;z-index:200;letter-spacing:.3px}
-""" + _dark_css()
 
 def _rssi():
     try:
@@ -921,32 +364,6 @@ _NAV_ICON_PATHS = {
 def _nav_icon(name):
     return f'<svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">{_NAV_ICON_PATHS[name]}</svg>'
 
-_WIFI_NAV_JS = """
-(function(){
-  var ss=document.getElementById('nav-ssid'); if(!ss) return;
-  var man=document.getElementById('nav-ssid-manual'), pw=document.getElementById('nav-password');
-  var rs=document.getElementById('nav-rescan'), cn=document.getElementById('nav-connect');
-  function sendSSID(v,ch){fetch('/system/wifi/ssid?v='+encodeURIComponent(v)+'&channel='+(ch||''),{method:'POST'});}
-  function applySel(){
-    if(ss.value==='__manual__'){man.style.display='block';return;}
-    man.style.display='none';
-    sendSSID(ss.value, ss.options[ss.selectedIndex].getAttribute('data-ch'));
-  }
-  ss.addEventListener('change',applySel);
-  man.addEventListener('blur',function(){if(man.value)sendSSID(man.value,'');});
-  pw.addEventListener('blur',function(){if(pw.value)fetch('/system/wifi/password?v='+encodeURIComponent(pw.value),{method:'POST'});});
-  rs.addEventListener('click',function(){
-    var cur=ss.value==='__manual__'?man.value:ss.value;
-    rs.disabled=true;
-    fetch('/system/wifi/scan?current='+encodeURIComponent(cur)).then(function(r){return r.text();})
-      .then(function(h){ss.innerHTML=h;applySel();}).finally(function(){rs.disabled=false;});
-  });
-  cn.addEventListener('click',function(){
-    cn.disabled=true;
-    fetch('/system/wifi/connect').then(function(){location.reload();}).catch(function(){cn.disabled=false;});
-  });
-})();
-"""
 
 def _wifi_nav():
     # WiFi menu in the navbar, on every page and app. Uses the same
@@ -1052,7 +469,6 @@ function _waitRestart(){{var w=document.createElement('div');w.style.cssText='po
 if(location.pathname==='/'){{var _h=document.getElementById('nav-home-item');if(_h)_h.remove();}}</script>
 {_THEME_JS}"""
 
-_THEME_JS = """<script>function _apToggle(b){var on=b.getAttribute('data-on')!=='1';b.setAttribute('data-on',on?'1':'0');b.textContent='Setup network: '+(on?'On':'Off');fetch('/system/wifi/ap_toggle',{redirect:'manual'}).catch(function(){location.reload()})}function _theme(){var h=document.documentElement,on=!h.classList.contains('dark'),b=document.getElementById('themebtn');h.classList.toggle('dark',on);var t='Switch to the '+(on?'light':'dark')+' skin';if(b){b.title=t;b.setAttribute('aria-label',t)}document.querySelectorAll('[data-dark]').forEach(function(e){e.textContent='Dark mode: '+(on?'On':'Off')});fetch('/system/darkmode',{redirect:'manual'}).catch(function(){location.reload()})}</script>"""
 
 def _dark_enabled():
     # Stored in settings.txt. -1 (not chosen yet) falls back to /dark_mode.txt from before.
@@ -1069,19 +485,6 @@ def _html_cls():
     # The dark skin is always in the CSS, scoped to html.dark; the class is what switches it.
     return ' class="dark"' if _dark_enabled() else ""
 
-def _dark_css():
-    return """
-html.dark{--bg:#0f0f14;--surface:#18181f;--surface2:#22222b;--surface3:#2c2c2c;--text:#f5f5f5;--muted:#a8a8b3;--border:#333}
-html.dark .wifi-nav-panel{--text:#f5f5f5;--muted:#a8a8b3;--surface:#18181f;--surface2:#22222b;--surface3:#2c2c2c;--border:#333}
-html.dark body, html.dark .page { background:#0f0f14 !important; color:#f5f5f5 !important; }
-html.dark .card { background:#18181f !important; color:#f5f5f5 !important; border-color:#333 !important; }
-html.dark .section-title, html.dark h1, html.dark h2, html.dark h3, html.dark label, html.dark p, html.dark span:not([style]), html.dark td, html.dark th, html.dark summary { color:#f5f5f5 !important; }
-html.dark input, html.dark select, html.dark textarea { background:#22222b !important; color:#ffffff !important; border-color:#555 !important; }
-html.dark .switch .slider{background:#3a3a44}
-html.dark .switch input:checked+.slider{background:#000;border-color:#9a9aa5}
-html.dark .btn:not(.btn-ghost):not(.btn-danger):not(.btn-outline-secondary){background:#ff8a1f !important;color:#000 !important;box-shadow:none}
-html.dark .btn:not(.btn-ghost):not(.btn-danger):not(.btn-outline-secondary) span,html.dark .btn:not(.btn-ghost):not(.btn-danger):not(.btn-outline-secondary) svg{color:#000 !important}
-"""
 
 def _darkmode_card():
     label = "On" if _dark_enabled() else "Off"
@@ -1120,6 +523,7 @@ def footer(back=False):
 
 def _shell(content, title="MatrixBox", frag="/f/apps", app=False):
     nav = navbar(title, app)
+    _shell_js = SHELL_JS.replace("{frag}", frag)
     return f"""<!DOCTYPE html>
 <html lang="en"{_html_cls()}><head>
 <meta charset="UTF-8">
@@ -1129,13 +533,7 @@ def _shell(content, title="MatrixBox", frag="/f/apps", app=False):
 <style>{css()}</style>
 </head>
 <body>{nav}<div class="page" id="content">{content}</div>
-<script>
-function _run(c){{var sc=c.querySelectorAll('script');for(var i=0;i<sc.length;i++){{var n=document.createElement('script');n.textContent=sc[i].textContent;document.head.appendChild(n)}}}}
-function nav(u){{var c=document.getElementById('content');c.innerHTML='<div style="display:flex;justify-content:center;padding:60px 0"><span style="display:inline-block;width:28px;height:28px;border:3px solid var(--surface3);border-top-color:var(--accent);border-radius:50%;animation:spin .6s linear infinite"></span></div>';fetch(u).then(function(r){{return r.text()}}).then(function(h){{c.innerHTML=h;_run(c);var p=u.replace('/f/apps','/').replace('/f/','/');history.pushState({{f:u}},'',p);window.scrollTo(0,0)}})}}
-window.addEventListener('popstate',function(e){{var u=e.state&&e.state.f||'{frag}';fetch(u).then(function(r){{return r.text()}}).then(function(h){{var c=document.getElementById('content');c.innerHTML=h;_run(c)}})}});
-history.replaceState({{f:'{frag}'}},'');
-function sav(e){{e.preventDefault();var b=new URLSearchParams(new FormData(e.target)).toString();fetch('/system/settings',{{method:'POST',body:b,headers:{{'Content-Type':'application/x-www-form-urlencoded'}}}}).then(function(){{nav('/f/apps')}})}}
-</script></body></html>"""
+<script>{_shell_js}</script></body></html>"""
 
 def _preset_buttons():
     def _pbtn(label, s, w, h, svg, rot=None):
@@ -1393,7 +791,7 @@ def _download_content(force=False):
     # Render instantly from the in-RAM catalog; otherwise the page loads first and
     # the slow GitHub fetch happens in /f/store while a spinner is shown.
     if _cache_fresh() and not force:
-        apps = list_available_apps(_cached_apps)
+        apps = list_available_apps(installer._cached_apps)
         # cached list is already in the page; start detail loading once the helpers below exist
         store_js = "_sdStart();"
     else:
@@ -1405,164 +803,7 @@ def _download_content(force=False):
 <div class="card"><div class="section-title">Download 3rd party apps</div>
 <p id="third-party-readme" style="font-size:.85rem;color:var(--muted);line-height:1.6;white-space:pre-line">Loading notice...</p>
 <div id="third-party-content" style="margin-top:12px"><div style="display:flex;justify-content:flex-end"><button class="btn btn-sm" onclick="_loadThirdPartyApps(this)">Load 3rd party apps</button></div></div></div>
-<script>
-function _busyWait(url,btn){
-    var old=btn.innerHTML;btn.disabled=true;btn.innerHTML='<span style="display:inline-block;width:14px;height:14px;border:2px solid #fff;border-top-color:transparent;border-radius:50%;animation:spin .6s linear infinite"></span>';
-    var w=document.createElement('div');w.className='busy-warn';w.textContent='\\u26A0 Writing to disk \\u2014 do not turn off!';document.body.appendChild(w);
-    var warn=w.textContent;
-    function fail(){w.remove();btn.innerHTML=old;btn.disabled=false}
-    function done(){w.remove();nav('/f/download')}
-    // A running app is closed first (installing needs the start page), and started again afterwards.
-    // After a system update the board restarts by itself: the page waits for it and reloads.
-    function act(was){
-        w.textContent=warn;
-        fetch(url,{method:"POST"}).then(function(){
-            if(url.indexOf('install=system')>=0){
-                _state().then(function(s){if(s.restart){w.remove();_waitRestart()}else done()},function(){w.remove();_waitRestart()});
-            }else if(was&&url.indexOf('delete='+was)<0)fetch('/?run='+encodeURIComponent(was)).then(done,done);
-            else done();
-        }).catch(fail);
-    }
-    if(window._whenHome)_whenHome(act,fail,function(a){w.textContent='Closing '+a+'...'});else act('');}
-function installthirdparty(app,e){_busyWait("/?install="+encodeURIComponent(app)+"&third_party=1",e.currentTarget)}
-function _sdIcon(v){
-    var e=v.emoji||'',i=v.icon,n;
-    if(e){n=document.createElement('span');n.style.cssText='font-size:.95rem;margin-right:5px;flex-shrink:0';n.textContent=e;return n;}
-    if(typeof i!=='string'||!i)return null;
-    if(i.charAt(0)==='<'){n=document.createElement('div');n.style.cssText='width:20px;height:20px;flex-shrink:0;margin-right:6px;border-radius:4px;overflow:hidden';n.innerHTML=i.replace('<svg ','<svg width="100%" height="100%" ');return n;}
-    n=document.createElement('img');n.src='data:'+(i.indexOf('/9j/')===0?'image/jpeg':'image/png')+';base64,'+i;n.width=20;n.height=20;
-    n.style.cssText='width:20px;height:20px;border-radius:4px;object-fit:cover;flex-shrink:0;margin-right:6px;vertical-align:middle';return n;
-}
-function _sdApply(a,v){
-    var ic=document.getElementById('ic-'+a),dt=document.getElementById('dt-'+a);
-    if(!ic||!dt||!v||typeof v!=='object')return;
-    var n=_sdIcon(v),p,c,k;
-    ic.textContent='';
-    dt.textContent='';
-    if(v.description){p=document.createElement('div');p.style.cssText='font-size:.75rem;color:var(--muted);margin-top:3px';p.textContent=v.description;dt.appendChild(p);}
-    // data-from (the installed version, when an update waits): every version after it, newest first
-    var ver=dt.getAttribute('data-ver'),fr=dt.getAttribute('data-from'),list=[],lo,hi,f,j;
-    if(fr){
-        lo=parseFloat(fr);hi=parseFloat(ver);
-        for(k in v){if(k.charAt(0)==='v'&&Array.isArray(v[k])&&v[k].length){f=parseFloat(k.slice(1));if(f>lo&&f<=hi)list.push([f,k.slice(1),v[k]]);}}
-        list.sort(function(a,b){return b[0]-a[0]});
-    }
-    if(!list.length&&v['v'+ver]&&v['v'+ver].length)list=[[0,ver,v['v'+ver]]];
-    for(j=0;j<list.length;j++){
-        c=list[j][2];
-        p=document.createElement('div');p.style.cssText='font-size:.71rem;color:#888;margin-top:4px;line-height:1.6';
-        p.appendChild(document.createTextNode('v'+list[j][1]+':'));
-        for(k=0;k<c.length;k++){p.appendChild(document.createElement('br'));p.appendChild(document.createTextNode('-'+c[k]));}
-        dt.appendChild(p);
-    }
-}
-function _sdStart(){
-    var m=document.getElementById('sd-pending');
-    if(!m)return;
-    var apps=JSON.parse(m.getAttribute('data-apps'));
-    m.removeAttribute('id');
-    _sdRun(m.getAttribute('data-base'),apps);
-}
-function _sdRun(base,apps){
-    var miss=[];
-    function get(u){return fetch(u).then(function(r){
-        if(r.status===404)return null;
-        if(!r.ok)throw new Error(r.status);
-        return r.text().then(function(t){try{return JSON.parse(t)}catch(e){return null}});
-    });}
-    function slow(i){
-        if(i>=miss.length)return;
-        if(!document.getElementById('dt-'+miss[i]))return;
-        get('/f/store-detail?app='+encodeURIComponent(miss[i])).then(function(d){_sdApply(miss[i],d)}).catch(function(){}).then(function(){slow(i+1)});
-    }
-    Promise.all(apps.map(function(x){
-        return get(base+(x[0]==='system'?'':'apps/'+x[0]+'/')+'v'+x[1]).then(function(d){_sdApply(x[0],d)}).catch(function(){miss.push(x[0])});
-    })).then(function(){slow(0)});
-}
-// GitHub is asked by the browser, not by the board: while the board downloads, it answers nothing
-// else (up to a minute on a weak WiFi signal). The board only downloads when the browser cannot.
-var _GH_STORE=""" + json.dumps(_store_api_url()) + """,_GH_TP_API=""" + json.dumps(_THIRD_PARTY_APPS_API) + """,_GH_TP_RAW=""" + json.dumps(_THIRD_PARTY_APPS_RAW) + """;
-function _gh(u,asText){
-    var c=window.AbortController?new AbortController():null,t=setTimeout(function(){if(c)c.abort()},8000);
-    return fetch(u,c?{signal:c.signal}:{}).then(function(r){
-        if(!r.ok)throw new Error('HTTP '+r.status);
-        return asText?r.text():r.json();
-    }).then(function(d){clearTimeout(t);return d},function(e){clearTimeout(t);throw e});
-}
-function _storeFromGitHub(){
-    if(!_GH_STORE)return Promise.reject(new Error('no GitHub address'));
-    return _gh(_GH_STORE).then(function(d){
-        var p=[],i,x;
-        if(!d||!d.tree||!d.tree.length)throw new Error('no file list');
-        for(i=0;i<d.tree.length;i++){x=d.tree[i];if(x.type==='blob'&&(x.path.indexOf('/')<0||/^(apps|lib)\\//.test(x.path)))p.push(x.path);}
-        if(!p.length)throw new Error('no files');
-        return fetch('/f/store',{method:'POST',body:JSON.stringify(p)});
-    }).then(function(r){if(!r.ok)throw new Error('board refused the list');return r;});
-}
-function _loadStore(force){
-    var box=document.getElementById('store-list');
-    if(!box)return;
-    box.innerHTML='<div style="display:flex;justify-content:center;align-items:center;gap:10px;padding:24px 0;color:var(--muted);font-size:.85rem"><span style="display:inline-block;width:18px;height:18px;border:2px solid var(--surface3);border-top-color:var(--accent);border-radius:50%;animation:spin .6s linear infinite"></span>Loading apps...</div>';
-    _storeFromGitHub().catch(function(){return fetch('/f/store'+(force?'?reload=1':''));})
-    .then(function(r){return r.text().then(function(h){if(!r.ok)throw new Error(h);return h;})})
-    .then(function(h){if(!document.body.contains(box))return;box.innerHTML=h;_run(box);_sdStart();})
-    .catch(function(){if(!document.body.contains(box))return;box.innerHTML='<div style="text-align:center;padding:16px"><p style="color:#ff7777;margin-bottom:12px">Store loading failed. Check your connection and try again.</p><button class="btn btn-sm btn-warning" onclick="_loadStore(true)">Try again</button></div>';});
-}
-function _thirdPartyFromGitHub(){
-    var ok=/^[A-Za-z0-9_-]+$/;
-    return _gh(_GH_TP_API).then(function(d){
-        var names=[],i,p;
-        if(!d||!d.tree)throw new Error('no file list');
-        for(i=0;i<d.tree.length;i++){p=d.tree[i].path.split('/');if(d.tree[i].type==='blob'&&p.length===2&&p[1]==='__init__.py'&&ok.test(p[0])&&names.indexOf(p[0])<0)names.push(p[0]);}
-        names.sort();
-        return Promise.all(names.map(function(a){
-            return _gh(_GH_TP_RAW+a+'/__init__.py',true).then(function(src){
-                var m={},re=/^[ \\t]*(_RAW|_API|_PREFIX)[^"\\n]*"([^"]*)"/gm,q;
-                while((q=re.exec(src)))m[q[1]]=q[2];
-                if(!m._RAW||!m._API||!m._PREFIX)throw new Error('no source');
-                return _gh(m._API).then(function(t){
-                    var vf='',j,rel;
-                    for(j=0;j<t.tree.length;j++){
-                        if(t.tree[j].type!=='blob'||t.tree[j].path.indexOf(m._PREFIX)!==0)continue;
-                        rel=t.tree[j].path.slice(m._PREFIX.length);
-                        if(/^v[0-9]/.test(rel)&&rel>vf)vf=rel;
-                    }
-                    if(!vf)return [a,'',{}];
-                    return _gh(m._RAW+m._PREFIX+vf).then(function(v){
-                        var o={};
-                        if(v&&v.description)o.description=v.description;
-                        if(v&&v[vf])o[vf]=v[vf];
-                        return [a,vf.slice(1),o];
-                    });
-                });
-            }).catch(function(){return [a,'',{}];});
-        }));
-    }).then(function(rows){return fetch('/f/third-party',{method:'POST',body:JSON.stringify(rows)});})
-    .then(function(r){if(!r.ok)throw new Error('board refused the list');return r;});
-}
-function _loadThirdPartyApps(btn){
-    var box=document.getElementById('third-party-content');
-    btn.disabled=true;btn.textContent='Loading...';
-    _thirdPartyFromGitHub().catch(function(){return fetch('/f/third-party');})
-    .then(function(r){return r.text().then(function(h){if(!r.ok)throw new Error(h);return h;})})
-    .then(function(h){box.innerHTML=h;_run(box);})
-    .catch(function(){box.innerHTML='<p style="color:#ff7777;margin:8px 0">3rd party apps failed to load.</p><button class="btn btn-sm btn-warning" onclick="_loadThirdPartyApps(this)">Try again</button>';});
-}
-function _loadThirdPartyReadme(){
-    var notice=document.getElementById('third-party-readme');
-    if(!notice)return;
-    notice.textContent='Loading notice...';
-    _gh(_GH_TP_RAW+'README.md',true).catch(function(){
-        return fetch('/f/third-party-readme').then(function(r){
-            return r.text().then(function(text){if(!r.ok)throw new Error(text);return text;});
-        });
-    }).then(function(text){notice.textContent=text;})
-    .catch(function(){
-        notice.innerHTML='Notice could not be loaded. <button class="btn btn-sm btn-warning" onclick="_loadThirdPartyReadme()">Try again</button>';
-    });
-}
-""" + store_js + """_loadThirdPartyReadme();
-</script>"""
+<script>""" + DOWNLOAD_JS_0 + json.dumps(_store_api_url()) + DOWNLOAD_JS_1 + json.dumps(_THIRD_PARTY_APPS_API) + DOWNLOAD_JS_2 + json.dumps(_THIRD_PARTY_APPS_RAW) + DOWNLOAD_JS_3 + store_js + DOWNLOAD_JS_4 + """</script>"""
 
 @ampule.route('/download')
 def download(request):
@@ -1573,6 +814,16 @@ def download(request):
 @ampule.route("/f/apps")
 def _f_apps(request):
     return (200, {}, _apps_content())
+
+@ampule.route("/f/app_row")
+def _f_app_row(request):
+    # One row of the Apps page, for the page to put in place after an install or delete of that app.
+    # Only apps the page was built from (latest_available_apps) are answered.
+    app = request.params.get("app", "")
+    if app in ("", "/", "lib") or app not in getattr(load_settings, "latest_available_apps", {}):
+        return (404, {}, "")
+    return (200, {}, _app_row(app, getattr(load_settings, "remote_versions", {})))
+
 
 @ampule.route("/f/download")
 def _f_download(request):
