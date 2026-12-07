@@ -1665,6 +1665,8 @@ def _list_mode(mini=False, half=False):
     _icon_w = LIST_ICON_W[2 if mini else (0 if large_list else 1)] if (int(varinit.settings.get("list_icons", 0))
                                                    ) else 0
     if _icon_w and large_list: _icon_w += 1      # large font: one more free column between icon and name
+    # Small font list without icons: two free columns between line ID and name (one before the icon).
+    _small_gap = 2 if not (mini or large_list or half or _icon_w) else 1
     varinit.currentfont = 1
     if mini: varinit.currentfont = 2
     elif large_list: varinit.currentfont = 0
@@ -1895,7 +1897,7 @@ def _list_mode(mini=False, half=False):
                         while len(all[2]) > 0 and _lw(all[2]) > max(0, _max_px):
                             all[2] = all[2][:-1]
                 elif not half:
-                    _line_col_w = 0 if (is_clock_row or is_msg_row or not line_len()) else _norm_max_lw + 1
+                    _line_col_w = 0 if (is_clock_row or is_msg_row or not line_len()) else _norm_max_lw + _small_gap
                     _max_px = varinit.if_long - strlen(all[3]) - _line_col_w - 1 - _iw
                     _full_dest_w = strlen(all[2])
                     if not (_dest_scroll and _full_dest_w > max(0, _max_px)):
@@ -1972,7 +1974,7 @@ def _list_mode(mini=False, half=False):
                     added_space_w = line_col
                     _line_w = (line_col - 2) if line_col else 0
                 else:
-                    added_space_w = _norm_max_lw + 1
+                    added_space_w = _norm_max_lw + _small_gap
                     _line_w = _norm_max_lw
                 if not line_len():
                     added_space_w = (_col_l - multiple_offset) if half else 0
