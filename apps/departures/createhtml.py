@@ -344,6 +344,9 @@ def huvudsidan(request):
         return (200, {}, "")
     elif "offset" in request.params:
         varinit.settings["stations"][num]["offset"] = int(request.params["offset"])
+        if functions.merged_list():
+            # one list: the same "Hide within" for every station
+            for _n in varinit.settings["stations"]: varinit.settings["stations"][_n]["offset"] = int(request.params["offset"])
         functions.switch(_screen=False)
         return (200, {}, "")
     elif "brightness" in request.params:

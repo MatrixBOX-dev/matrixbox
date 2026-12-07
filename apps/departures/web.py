@@ -344,7 +344,8 @@ def html():
             "S": int(_st["SHIP"]),
             "r": int(_st["red"]), "g": int(_st["green"]), "b": int(_st["blue"]),
             "bo": int(_st["buses_option"]),
-            "of": int(_st["offset"]), "di": int(_st["direction"])}
+            # merged list: one "Hide within" for all stations (station 1's)
+            "of": int(s["stations"]["1"]["offset"] if functions.merged_list() else _st["offset"]), "di": int(_st["direction"])}
     stn_json = json.dumps(_stn_data)
 
     # screen buttons (used both for wide side-by-side lists and XS merged list stop selection)
@@ -435,7 +436,7 @@ def html():
     # offset options
     _p = []
     for i in range(0, 31):
-        _p.append(_opt(i, stn["offset"], str(i) + " min"))
+        _p.append(_opt(i, (s["stations"]["1"]["offset"] if functions.merged_list() else stn["offset"]), str(i) + " min"))
     offset_opt = "".join(_p)
 
     # direction

@@ -1072,6 +1072,10 @@ def traffic_parser(data, traffic_type, num="1"):
     clocktime = varinit.settings["clocktime"]
     rt_indicator = varinit.settings["rt_indicator"]
     offset = int(stn["offset"])
+    # Merged list (always on the XS): one list, so one "Hide within" for every station: station 1's.
+    if merged_list():
+        try: offset = int(varinit.settings["stations"]["1"]["offset"])
+        except Exception: pass
     try: 
         if not data["departures"] and "msg" in data:
             return _server_msg_row(data)
@@ -1089,7 +1093,7 @@ def traffic_parser(data, traffic_type, num="1"):
         difference = _converttime(all["expected"]) - varinit.currenttime
         if difference < 0: continue
         minsleft = str(round(difference/60))
-        if int(minsleft[:2]) > offset:  
+        if int(minsleft) > offset:      # (all digits: 123 minutes is not 12)
             if line["transport_mode"] == "ZET":
                 if int(line["id"]) < 18:
                     line["transport_mode"] = "TRAM"
