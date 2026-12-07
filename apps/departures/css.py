@@ -79,6 +79,8 @@ table{width:100%;border-collapse:collapse;table-layout:fixed}
 td{padding:9px 6px;border-bottom:1px solid var(--border);color:var(--text);font-size:.8rem;vertical-align:middle}
 td:first-child{width:44%;color:var(--muted);font-size:.72rem;text-transform:uppercase;letter-spacing:.5px}
 tr:last-child td{border-bottom:none}
+.noline td{border-bottom:none}
+#clock_rows,#slmsgs{border-bottom:1px solid var(--border)}
 .card>details>summary:after{content:" \\25BC"}
 .card>details[open]>summary:after{content:" \\25B2"}
 .grp{margin-bottom:14px}

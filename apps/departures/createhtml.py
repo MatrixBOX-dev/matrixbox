@@ -446,6 +446,23 @@ def huvudsidan(request):
         varinit.settings["ubahn_countdown_style"] = 1 - int(varinit.settings.get("ubahn_countdown_style", 0))
         functions.switch(_screen=False)
         return (200, {}, "")
+    elif "dest_color" in request.params:
+        v = request.params["dest_color"]
+        if v not in ("white", "gray", "orange"): v = "orange"
+        varinit.settings["dest_color"] = v
+        functions.colors()
+        functions.switch(_screen=False)
+        return (200, {}, "")
+    elif "icon_color" in request.params:
+        v = request.params["icon_color"]
+        if v not in ("white", "gray", "orange"): v = "orange"
+        varinit.settings["icon_color"] = v
+        functions.switch(_screen=False)
+        return (200, {}, "")
+    elif "list_icons" in request.params:
+        varinit.settings["list_icons"] = 1 - int(varinit.settings.get("list_icons", 1))
+        functions.switch(_screen=False)
+        return (200, {}, "")
     elif "clocktime" in request.params: 
         varinit.settings["clocktime"] = 1 - varinit.settings["clocktime"]
         functions.switch(_screen = False)
@@ -476,8 +493,8 @@ def huvudsidan(request):
         functions.colors()
         functions.switch(_screen=False)
         return (200, {}, "")
-    elif "xs_line_id" in request.params:
-        varinit.settings["xs_line_id"] = 1 - int(varinit.settings.get("xs_line_id", 0))
+    elif "show_line_id" in request.params:
+        varinit.settings["show_line_id"] = 1 - int(varinit.settings.get("show_line_id", 1))
         functions.switch(_screen=False)
         return (200, {}, "")
     elif "show_clock_row" in request.params:
@@ -498,10 +515,6 @@ def huvudsidan(request):
     elif "clock_row_color" in request.params:
         v = request.params["clock_row_color"]
         varinit.settings["clock_row_color"] = v if v in ("white", "gray", "orange") else "white"
-        functions.switch(_screen=False)
-        return (200, {}, "")
-    elif "multi_station_line_id" in request.params:
-        varinit.settings["multi_station_line_id"] = 1 - int(varinit.settings.get("multi_station_line_id", 0))
         functions.switch(_screen=False)
         return (200, {}, "")
     elif "dest_scroll" in request.params:
@@ -569,6 +582,8 @@ def huvudsidan(request):
         varinit.settings["mins"] = str(request.params["mins"])
         for a in html_decode:
             varinit.settings["mins"] = varinit.settings["mins"].replace(a, html_decode[a])
+        # At most 5 characters (" min", " Min."): a longer text pushes the names off the row.
+        varinit.settings["mins"] = varinit.settings["mins"][:5]
         functions.switch(_screen=False)
         return (200, {}, "")
     elif "power" in request.params:
@@ -585,7 +600,18 @@ def huvudsidan(request):
         varinit.if_tall = varinit.display.height
         varinit.rotated = new_r in (90, 270)
         if varinit.rotated:
+            # 90 and 270 degrees: only the list. A skin leaves the screen; the chosen display
+            # style stays in the settings for 0 and 180 degrees.
             varinit.settings["listmode"] = 1
+            if varinit.active_skin_ns:
+                try: varinit.active_skin_ns["on_exit"]()
+                except Exception as e: print("Skin on_exit error:", e)
+            varinit.active_skin_id = None
+            varinit.active_skin_ns = None
+            varinit.scroll2_on = False
+        else:
+            # Back at 0 or 180 degrees: the chosen display style again.
+            functions.set_skin(functions.get_skin())
         functions.colors()
         functions.switch(force=True)
         return (200, {}, "")

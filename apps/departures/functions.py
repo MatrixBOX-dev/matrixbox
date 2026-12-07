@@ -31,6 +31,7 @@ def strlen(_string):
 
 LOGO_CHAR = "Ⓜ"
 LOGO_CHAR = "🇹"
+LIST_ICON_W = (15, 11, 9)   # width of a vehicle icon glyph: large, small, mini font (see dicts.LIST_ICONS)
 
 def temperature_check():
     if round(microcontroller.cpu.temperature) > varinit.temperature_threshold: 
@@ -96,6 +97,12 @@ def reset_scroll(_delay=0):
     time.sleep(_delay)
     if varinit.first_start: return
     varinit.shared["loop_counter"] = 0
+
+def line_len():
+    # Characters of the line ID to show: "Line ID length", or 0 when "Show line ID" is off.
+    # 0 hides the line ID in every view (scroll view and all list modes).
+    if not int(varinit.settings.get("show_line_id", 1)): return 0
+    return int(varinit.settings["line_length"])
 
 def _D():
     return dicts.language[varinit.settings["language"]]["display"]
@@ -200,7 +207,7 @@ def _list_rows():
     # (rows that fit on the screen, row height, font index) of the list as list_mode() draws it.
     s = varinit.settings
     mini = bool(s["mini"])
-    if varinit.rotated or varinit.display.width <= 64 or side_by_side(): mini = True
+    if (varinit.rotated and varinit.display.width < 64) or (varinit.display.width <= 64 and not varinit.rotated) or side_by_side(): mini = True
     if s["long"] == -1 and not varinit.rotated: mini = True
     large = not mini and int(s.get("large_list", 0))
     step = 6 if mini else (13 if large else 8)
@@ -227,6 +234,12 @@ def _wrap_text(text, width):
 # from the right edge to the left, then the next one starts. code.py moves it (ticker_tick).
 TICKER_REFETCH = 600      # seconds between fetches of the message list
 TICKER_STEP = 0.03        # seconds per pixel
+
+def scroll_factor():
+    # "Scroll speed": Normal 1, Low 2 (twice as long per pixel). Also slows the moving
+    # destination names and the traffic messages in the list.
+    try: return 2 if int(varinit.settings.get("scroll", 0)) else 1
+    except: return 1
 _ticker = {"msgs": [], "idx": 0, "fetched": -100000, "w": 0, "x": 0, "loaded": False, "step_at": 0, "gap_at": 0}
 
 # ── Updates without a visible stop ────────────────────────────────────────────────────────
@@ -291,7 +304,7 @@ def dest_scroll_tick():
                 _rs["pause_end"] = _nt + 1.5
             _scrolled = True
         if _scrolled:
-            _smooth["dest_at"] = _nt + 0.04
+            _smooth["dest_at"] = _nt + 0.04 * scroll_factor()
             refresh()
     except: pass
 
@@ -328,8 +341,7 @@ def _fetch_idle():
 
 def ticker_wanted():
     try:
-        return (not varinit.rotated
-                and int(varinit.settings.get("show_msgs", 0))
+        return (int(varinit.settings.get("show_msgs", 0))
                 and varinit.settings["stations"]["1"]["operator"] in ("sl", "vt")
                 and varinit.shared["nightcount"] < 2
                 and getattr(varinit, "ticker_tg", None) is not None)
@@ -413,7 +425,7 @@ def ticker_tick(_hold=True):
         if tg.hidden or not _ticker["loaded"]: return
         now = time.monotonic()
         if now < _ticker["step_at"]: return
-        _ticker["step_at"] = now + TICKER_STEP
+        _ticker["step_at"] = now + TICKER_STEP * scroll_factor()
         if _ticker["x"] < -_ticker["w"]:
             if not _hold: return          # an update is running: the next message starts after it
             if not _ticker["gap_at"]: _ticker["gap_at"] = now
@@ -472,7 +484,9 @@ def sysprint(_string, line, color=True, cls=False, shading=False, _refresh=True,
     refresh() if _refresh else None
     time.sleep(_delay)
 
-def switch(_screen=True, _cls=False, force=False, wifi_screen=False, animate=True):
+def switch(_screen=True, _cls=False, force=False, wifi_screen=False, animate=False):
+    # (animate: the old 32-step slide between the screens; no longer used anywhere, the screen
+    # changes in one step)
     def bounce(direction):
         if not animate:
             # In one step, without the slide (the status page when the app starts)
@@ -508,7 +522,7 @@ def merged_list():
     # "Multiple stations" as one list: the departures of all chosen stations sorted by time and
     # shown as if they came from one station, in every view and skin. On the XS it is the only way.
     if not int(varinit.settings.get("multiple", 0)): return False
-    if varinit.display.width <= 64 and not varinit.rotated: return True
+    if varinit.display.width <= 64 or varinit.rotated: return True     # too narrow for columns
     return bool(int(varinit.settings.get("merged_list", 0)))
 
 def side_by_side():
@@ -525,6 +539,9 @@ def skins_allowed():
     return varinit.if_long > 64
 
 def get_skin():
+    # Rotated 90 or 270 degrees: always the list. The chosen display style is kept and comes
+    # back at 0 and 180 degrees.
+    if varinit.rotated: return "list"
     _skin = varinit.settings.get("skin", "list" if int(varinit.settings.get("listmode", 0)) else "scroll")
     if _skin == "cyrillic": _skin = "list"       # was a "skin" that only added letters; they are built in now
     if _skin not in ("scroll", "list") and not skins_allowed(): return "list"
@@ -533,6 +550,21 @@ def get_skin():
 def set_skin(skin_id):
     """Activate a display skin: built-in scroll/list, or a downloadable plugin."""
     varinit.scroll2_on = False       # station 2 of the scroll view goes off the screen; the scroll view turns it on again
+    if skin_id != "list":
+        # The list's own layers (moving destination names, line ID and minutes over them, the
+        # message row) lie above the other views: take them and the list picture away.
+        hide_scroll_layers()
+        varinit.dest_scroll_state = {}
+        cls(topbottom)
+    if skin_id == "scroll":
+        # Put back what the scroll view draws with: the list leaves its own font (small or
+        # mini) and row positions behind, and then the large top line came out in the small
+        # font on the bottom half until the next fetch. Show the last departures right away.
+        varinit.currentfont = 0
+        varinit.font = varinit.fonts[0]
+        varinit.tg1.y, varinit.tg2.y, varinit.tg3.y = 0, 16, 32
+        varinit.tg2.x = varinit.if_long
+        varinit.use_cached_data = True
     if varinit.active_skin_ns and skin_id != varinit.active_skin_id and "on_exit" in varinit.active_skin_ns:
         try: varinit.active_skin_ns["on_exit"]()
         except Exception as e: print("Skin on_exit error:", e)
@@ -590,12 +622,13 @@ def load_text():
 def colors():
     varinit.group.hidden = False
     factor = int(varinit.settings["brightness"])+1
-    if not varinit.settings["color"]: _color = (factor*50,factor*20,0)
-    elif varinit.settings["color"] == 1: _color = (factor*40,factor*20,0)
-    elif varinit.settings["color"] == 2: _color = (factor*20,factor*20,factor*20)
+    # One text tone, orange. (The "Text tone" choice is gone from the settings page; boards that
+    # saved yellow or white get orange. Destination, line ID and minutes have colours of their own.)
+    _color = (factor*50,factor*20,0)
     varinit.palette[1] = _color
     ticker_color()
-    try: varinit.dest_palette[1] = _color
+    # destination names that scroll are drawn in a layer of their own, with this one colour
+    try: varinit.dest_palette[1] = {"white": (100,100,100), "gray": (32,32,32)}.get(varinit.settings.get("dest_color"), _color)
     except: pass
     try:
         varinit.overlay_palette[1] = _color
@@ -765,7 +798,7 @@ def disp_init():
     varinit.dest_scroll_state = {}  # row_x -> {"overflow": int, "pos": int, "pause_end": float, "start_x": int}
     # Traffic disruption messages: one row high, above the list, black behind the text.
     varinit.ticker_tg = None
-    if not varinit.rotated:
+    if True:      # (also on a rotated display: the row follows the screen's own width and height)
         try:
             varinit.ticker_palette = displayio.Palette(2)
             varinit.ticker_palette[0] = 0x000000
@@ -1073,7 +1106,9 @@ def traffic_parser(data, traffic_type, num="1"):
                 if isinstance(_late, int): _late = ("+" if _late >= 0 else "") + str(_late)
                 dep = ["0", str(line["id"]), all["destination"], _minsleft, str(all["direction_code"]), all.get("color", ""), str(_late), delay,
                        # for skins: the platform (operators that send one) and the departure as clock time
-                       str(all.get("platform") or ""), str(all["expected"].split("T")[1][:5])]
+                       str(all.get("platform") or ""), str(all["expected"].split("T")[1][:5]),
+                       # the transport mode, for the vehicle icon in the list
+                       str(line["transport_mode"])]
                 _strip_dest = varinit.settings.get("strip_dest", [])
                 if isinstance(_strip_dest, list):
                     for _sd in sorted(_strip_dest, key=lambda p: -len(str(p))):
@@ -1123,7 +1158,7 @@ def get_departure(num = "1", dataout = [["1", "Data error...","","",""]], _singl
         if "demo" in os.listdir() or int(settings["show_my_station"]):
             _out = varinit.text[4]+ settings["stations"][num]["mystation"]
             if "demo" in os.listdir(): _out = "%-Skylt.se"
-            if not varinit.settings["listmode"]: renderstring(_out, 1,0,1, _cls=top)
+            if not varinit.settings["listmode"]: renderstring(_out, 1, 0, _cls=top, _refresh=True)   # at once, not column by column
             elif "demo" not in os.listdir(): show_station_name()
         varinit.show_station_timer = time.monotonic()
     if varinit.use_cached_data and num in varinit.cached_departure_data:
@@ -1226,12 +1261,19 @@ def abbreviate_dest(text, max_px):
             if strlen(text) <= max_px: return text
     return text
 
+def _scroll_icon(row):
+    # Vehicle icon in front of the line ID in the scroll view (same colour as the text).
+    if not int(varinit.settings.get("list_icons", 1)) or len(row) <= 10: return ""
+    _i = dicts.LIST_ICONS.get(row[10], "")
+    return _i + BLANK if _i else ""
+
 def reformat_data(trainlist):
     def top_screen_filter(tlist):
-        try: tlist[1] = tlist[1][:varinit.settings["line_length"]]
+        try: tlist[1] = tlist[1][:line_len()]
         except: pass
         if not varinit.settings["clocktime"]: tlist[3] += varinit.settings["mins"]
         if len(tlist) > 7 and tlist[7]: tlist[3] = tlist[7] + tlist[3]      # timetable-only dot before the time
+        tlist[1] = _scroll_icon(tlist) + tlist[1]
         spacing = BLANK * 9
         if varinit.if_long == 128:
             spacing = BLANK * 3
@@ -1290,15 +1332,18 @@ def reformat_data(trainlist):
         if not trainlist[0][2]: return trainlist[0][1]      # status text: nothing after it
         return trainlist[0][1] + "  " + trainlist[0][2] + "  " + trainlist[0][3]
     elif int(varinit.settings["listmode"]): return trainlist
-    else: return long_buffer + "         ".join(["  ".join([a[1][:varinit.settings["line_length"]] + (spacing * 2), a[2] + (6 * spacing), (a[7] if len(a) > 7 else "") + a[3] + (varinit.settings["mins"] if not varinit.settings["clocktime"] else "") + (spacing * 10)]) for a in top_screen_filter(trainlist[0])])
+    else: return long_buffer + "         ".join(["  ".join([_scroll_icon(a) + a[1][:line_len()] + (spacing * 2), a[2] + (6 * spacing), (a[7] if len(a) > 7 else "") + a[3] + (varinit.settings["mins"] if not varinit.settings["clocktime"] else "") + (spacing * 10)]) for a in top_screen_filter(trainlist[0])])
 
 def renderstring(_string, screen_partition = 0, min = 0, slow = 0, invertcolor = 0, shading=False, smallfont=False, sys_msg=False, shade=False, large=False, _cls=False, _refresh=False, ontop=False, block=False, logo=False, mini=False, start_x=0, clip_x=None, target_bmp=None, target_offs=None):
     
     if varinit.settings["long"] == -1: 
         mini = True
-    if varinit.rotated:
+    # Rotated or 64 pixels wide: the mini font, except for the rows of a list drawn in the Small
+    # font on a rotated screen (list_mode sets varinit.list_small_rot while it draws them).
+    _keep = varinit.rotated and getattr(varinit, "list_small_rot", False)
+    if varinit.rotated and not _keep:
         mini = True
-    if varinit.display.width <= 64:
+    if varinit.display.width <= 64 and not _keep:
         mini = True
     
     if sys_msg: font_before = varinit.currentfont
@@ -1581,13 +1626,20 @@ def _mask_overlay(x0, x1, y0, y1):
             if not _bmp[_xx, _yy]: _bmp[_xx, _yy] = 10
 
 def list_mode(mini=False, half=False):
+    # The rows of a rotated list may use the Small font (see renderstring); nothing else may.
+    try: return _list_mode(mini, half)
+    finally: varinit.list_small_rot = False
+
+def _list_mode(mini=False, half=False):
     mini = varinit.settings["mini"]
 
     #### debug
     #mini = True
     if varinit.rotated:
-        mini = True
+        # Rotated: one column; the chosen list font (Large is too wide: Small), and the mini font
+        # when the screen is narrower than 64 pixels.
         half = False
+        if varinit.display.width < 64: mini = True
     elif varinit.display.width <= 64:
         mini = True
         half = False
@@ -1602,14 +1654,18 @@ def list_mode(mini=False, half=False):
 
     if varinit.if_long > 128: version_delay(slowdown=1)
     large_list = not mini and not half and not varinit.rotated and int(varinit.settings.get("large_list", 0))
-    xs_line_id = varinit.display.width <= 64 and not varinit.rotated and int(varinit.settings.get("xs_line_id", 0))
-    multi_station_line_id = half and not varinit.rotated and varinit.display.width > 64 \
-                    and int(varinit.settings.get("multi_station_line_id", 0)) and int(varinit.settings["line_length"])
-    _show_line = not varinit.rotated and (varinit.display.width > 64 or xs_line_id) \
-                 and (not half or multi_station_line_id)
+    # "Show line ID" (with a line ID length above 0) shows it in every list mode, rotated too.
+    _show_line = line_len() > 0
+    xs_line_id = varinit.display.width <= 64 and _show_line
+    multi_station_line_id = half and varinit.display.width > 64 and _show_line
+    # Vehicle icons: in the list in every font (the XS and stations side by side too), not
+    # rotated too; they take a column of LIST_ICON_W pixels before the line ID.
+    _icon_w = LIST_ICON_W[2 if mini else (0 if large_list else 1)] if (int(varinit.settings.get("list_icons", 1))
+                                                   ) else 0
     varinit.currentfont = 1
     if mini: varinit.currentfont = 2
     elif large_list: varinit.currentfont = 0
+    varinit.list_small_rot = bool(varinit.rotated and not mini)
     extrarow = 1 if mini else 0
     varinit.tg1.y, varinit.tg2.y, varinit.tg3.y = extrarow + 0-32, extrarow + 16-32, extrarow + 0
 
@@ -1732,10 +1788,10 @@ def list_mode(mini=False, half=False):
                 _max_lw = 0
                 for _a in _vis:
                     if isinstance(_a, list) and len(_a) > 1:
-                        _w = strlen(_a[1][:varinit.settings["line_length"]])
+                        _w = strlen(_a[1][:line_len()])
                         if _w > _max_lw: _max_lw = _w
-                if large_list: line_col = (_max_lw + 6) if (_max_lw and varinit.settings["line_length"]) else 0
-                else: line_col = _max_lw + 3 if _max_lw else 0
+                if large_list: line_col = (_max_lw + 6) if (_max_lw and line_len()) else 0
+                else: line_col = _max_lw + 2 if _max_lw else 0       # mini: 3 dark columns before the name, as on the XS
             else:
                 line_col = 0
 
@@ -1743,7 +1799,7 @@ def list_mode(mini=False, half=False):
             if xs_line_id and isinstance(trainlist, list):
                 for _a in _vis:
                     if isinstance(_a, list) and len(_a) > 1:
-                        _w = strlen(_a[1][:varinit.settings["line_length"]])
+                        _w = strlen(_a[1][:line_len()])
                         if _w > _xs_max_lw: _xs_max_lw = _w
 
             # Width actually used by line-ids on screen (capped at line_length, but usually
@@ -1752,7 +1808,7 @@ def list_mode(mini=False, half=False):
             if isinstance(trainlist, list):
                 for _a in _vis:
                     if isinstance(_a, list) and len(_a) > 1:
-                        _w = strlen(_a[1][:varinit.settings["line_length"]])
+                        _w = strlen(_a[1][:line_len()])
                         if _w > _norm_max_lw: _norm_max_lw = _w
 
             # Column of this station: the first one starts at the left edge and the last one ends
@@ -1775,6 +1831,7 @@ def list_mode(mini=False, half=False):
 
                 is_clock_row = len(all) > 4 and all[4] == CLOCK_ROW_MARK
                 is_msg_row = len(all) > 4 and all[4] == MSG_ROW_MARK
+                _iw = 0 if (is_clock_row or is_msg_row) else _icon_w
                 if is_clock_row and int(record) != 1: continue
                 all[2] = all[2].split('(')[0].split(" via")[0]#.lower()
                 _strip_dest = varinit.settings.get("strip_dest", [])
@@ -1784,7 +1841,7 @@ def list_mode(mini=False, half=False):
                 # (No built-in shortening of names here: a long name scrolls, and the settings page
                 # has "Abbreviations" for the person's own short forms.)
 
-                mins_cut = 23 - len(varinit.settings["mins"]) - (int(varinit.settings["line_length"]))
+                mins_cut = 23 - len(varinit.settings["mins"]) - (line_len())
 
                 if len(all[3]) > 1:
                        mins_cut -= 1
@@ -1814,17 +1871,18 @@ def list_mode(mini=False, half=False):
                 if varinit.rotated or varinit.display.width <= 64:
                     _w = varinit.if_long if varinit.rotated else varinit.display.width
                     _max_px = _w - strlen(all[3])
-                    if not varinit.rotated and xs_line_id and not (is_clock_row or is_msg_row):
+                    if xs_line_id and not (is_clock_row or is_msg_row):
                         _max_px -= _xs_max_lw + 2
+                    _max_px -= _iw
                     all[2] = abbreviate_dest(all[2], _max_px)
-                    if (_dest_scroll and not varinit.rotated and not (is_clock_row or is_msg_row)
+                    if (_dest_scroll and not (is_clock_row or is_msg_row)
                             and strlen(all[2]) > max(0, _max_px)):
                         _full_dest_w = strlen(all[2])     # too long: the row scrolls it (below)
                     else:
                         while len(all[2]) > 0 and strlen(all[2]) > _max_px:
                             all[2] = all[2][:-1]
                 elif large_list:
-                    _max_px = varinit.if_long - strlen(all[3]) - (0 if (is_clock_row or is_msg_row) else line_col)
+                    _max_px = varinit.if_long - strlen(all[3]) - (0 if (is_clock_row or is_msg_row) else line_col) - _iw
                     _font = fonts[varinit.currentfont]
                     _lw = lambda _s: sum(_font.get(c, _font['_'])[0] for c in _s)
                     if _dest_scroll and not (is_clock_row or is_msg_row) and _lw(all[2]) > max(0, _max_px):
@@ -1834,8 +1892,8 @@ def list_mode(mini=False, half=False):
                         while len(all[2]) > 0 and _lw(all[2]) > max(0, _max_px):
                             all[2] = all[2][:-1]
                 elif not half:
-                    _line_col_w = 0 if (is_clock_row or is_msg_row or not varinit.settings["line_length"]) else _norm_max_lw + (4 if mini else 3)
-                    _max_px = varinit.if_long - strlen(all[3]) - _line_col_w - 2
+                    _line_col_w = 0 if (is_clock_row or is_msg_row or not line_len()) else _norm_max_lw + (2 if mini else 3)
+                    _max_px = varinit.if_long - strlen(all[3]) - _line_col_w - 2 - _iw
                     _full_dest_w = strlen(all[2])
                     if not (_dest_scroll and _full_dest_w > max(0, _max_px)):
                         all[2] = abbreviate_dest(all[2], _max_px)
@@ -1851,7 +1909,7 @@ def list_mode(mini=False, half=False):
                     else:
                         # The name ends at least three dark columns before the time of its own column.
                         _lead = line_col if (multi_station_line_id and not is_msg_row) else 0
-                        _max_px = (_col_r - strlen(all[3])) - (_col_l + _lead) - (2 if all[3] else 0)
+                        _max_px = (_col_r - strlen(all[3])) - (_col_l + _lead) - (2 if all[3] else 0) - _iw
                         # A time with one digit starts with an empty place: the name may use it,
                         # so it always ends three dark columns before the first lit pixel of the time.
                         _m = all[3]
@@ -1865,7 +1923,7 @@ def list_mode(mini=False, half=False):
                 mins = all[2]
 
                 if mini: all[2] = mins
-                all[1] = all[1][:varinit.settings["line_length"]]
+                all[1] = all[1][:line_len()]
                 
                 line = all[1]
                 dest = all[2]
@@ -1885,23 +1943,25 @@ def list_mode(mini=False, half=False):
                 # have the old on/off switches get grey for "on" and orange for "off".
                 _cmap = {"white": "brightwhite", "gray": "white", "orange": "yellow"}
                 min_color = _cmap.get(varinit.settings.get("mins_color"), "white" if varinit.settings.get("listcolor_time", 0) else "yellow")
-                if varinit.rotated: min_color = "white"
                 lin_color = _cmap.get(varinit.settings.get("line_color"), "white" if varinit.settings["listcolor"] else "yellow")
                 # White, grey or orange (the text colour). Older saved values: yellow = orange.
+                icon_color = _cmap.get(varinit.settings.get("icon_color"), "yellow")
+                # Destination name: white, grey or orange (the text colour); not for status texts.
+                dest_color = False if is_msg_row else {"white": "brightwhite", "gray": "white"}.get(varinit.settings.get("dest_color"), False)
                 clock_color = {"gray": "white", "orange": "yellow", "yellow": "yellow"}.get(varinit.settings.get("clock_row_color", "white"), "brightwhite")
                 if varinit.rotated or varinit.display.width <= 64:
                     added_space_w = 0
                     line = ""
-                    if not varinit.rotated and xs_line_id:
-                        line = all[1][:varinit.settings["line_length"]]
+                    if xs_line_id:
+                        line = all[1][:line_len()]
                         added_space_w = _xs_max_lw + 2
                 elif mini:
-                    added_space_w = _norm_max_lw + 4
+                    added_space_w = _norm_max_lw + 2
                     if half: added_space_w = (_col_l - multiple_offset) + (line_col if multi_station_line_id else 0)
                 elif large_list: added_space_w = line_col
                 else: added_space_w = _norm_max_lw + 3
                 _line_x = _col_l
-                if not varinit.settings["line_length"]:
+                if not line_len():
                     added_space_w = (_col_l - multiple_offset) if half else 0
                     line = ""
 
@@ -1917,7 +1977,13 @@ def list_mode(mini=False, half=False):
                     added_space_w = (_col_l - multiple_offset) if half else 0
                     line = ""
 
-                _use_tg = (_dest_scroll and not half and not varinit.rotated
+                _icon = ""
+                if _iw:
+                    _icon = dicts.LIST_ICONS.get(all[10], "") if len(all) > 10 else ""
+                    added_space_w += _iw
+                    _line_x += _iw
+
+                _use_tg = (_dest_scroll and not half
                            and x < len(varinit.dest_tgs)
                            and _full_dest_w > max(0, _max_px))
                 if _use_tg:
@@ -1949,6 +2015,9 @@ def list_mode(mini=False, half=False):
                     if _show_line:
                         renderstring(line, 100+x, 0, 0, inv, mini=mini,
                                      sys_msg=lin_color, target_bmp=varinit.overlay_bmp, start_x=_line_x)
+                    if _icon:
+                        renderstring(_icon, 100+x, 0, 0, inv, mini=mini,
+                                     sys_msg=icon_color, target_bmp=varinit.overlay_bmp, start_x=_col_l)
                     _mask_overlay(_clip_r, varinit.display.width if _xs else varinit.if_long, x * _row_step, (x + 1) * _row_step)
                     # One column past the start: every glyph begins with an empty column, so a
                     # name at rest starts there. Without it a moving name shows one pixel further
@@ -1966,7 +2035,7 @@ def list_mode(mini=False, half=False):
                         _key = int(record) * 100 + x
                         _cb = _cell_bmp(_key, _row_step)
                         _cb.fill(0)
-                        _dest_px = renderstring(dest, 100+x, 0, 0, inv, mini=mini, target_bmp=_cb, target_offs=0)
+                        _dest_px = renderstring(dest, 100+x, 0, 0, inv, mini=mini, sys_msg=dest_color, target_bmp=_cb, target_offs=0)
                         _tg_x = multiple_offset + added_space_w
                         _overflow = _dest_px - _max_px
                         _st = _old_scroll.get(_key)
@@ -1980,9 +2049,11 @@ def list_mode(mini=False, half=False):
                         else:
                             while len(dest) > 0 and strlen(dest) > max(0, _max_px): dest = dest[:-1]
                     if not _drawn:
-                        renderstring(dest, 100+x, 0, 0, inv, mini=mini, sys_msg=(clock_color if is_clock_row else False), start_x=multiple_offset + added_space_w)
+                        renderstring(dest, 100+x, 0, 0, inv, mini=mini, sys_msg=(clock_color if is_clock_row else dest_color), start_x=multiple_offset + added_space_w)
                     if _show_line:
                         renderstring(line, 100+x, 0, 0, inv, mini=mini, sys_msg=lin_color, start_x=_line_x)
+                    if _icon:
+                        renderstring(_icon, 100+x, 0, 0, inv, mini=mini, sys_msg=icon_color, start_x=_col_l)
                 if x > varinit.if_tall // 8 - 1: continue
 
     except Exception as e: print("ERROR ", e)

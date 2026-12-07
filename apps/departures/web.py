@@ -97,9 +97,6 @@ PAGE_TPL = """<!DOCTYPE html>
 <form method="post" action="/">
 <div class="card">
 <div class="section-title">{T_STATION_DISPLAY}</div>
-{SKIN_SECTION}
-{VBZ_SETTINGS_SECTION}
-{UBAHN_SETTINGS_SECTION}
 <div class="form-row" style="margin-top:12px">
 <div id="operator_picker" style="{OPERATOR_PICKER_DISP}">
 <label>{T_COUNTRY}</label>
@@ -123,18 +120,26 @@ PAGE_TPL = """<!DOCTYPE html>
 <span style="font-size:.68rem;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin-right:4px">{T_EDITING_STATION}</span>
 {SCREEN_BUTTONS}
 </div>
-</div>
-<div class="card">
-<div class="grp-title">{T_TRAFFIC_TYPES}</div>
-<div class="tt-grid">
+<div class="sep" style="margin-top:14px"></div>
+<div class="tt-grid" style="margin-top:6px">
 {METRO_SECTION}
 {BUS_SECTION}
 {TRAIN_CHK}
 {TRAM_SECTION}
 {SHIP_SECTION}
 </div>
-<div class="sep"></div>
 {SL_SECTION}
+</div>
+<div class="card">
+<div class="section-title">{T_APPEARANCE}</div>
+<div class="toggle-row"><span class="toggle-label">{T_ROTATION}</span><button type="button" class="btn btn-sm btn-dark" data-u="/?rotate=1" data-reload="1">Rotate</button></div>
+{SKIN_SECTION}
+{FONT_SIZE_ROW}
+{VBZ_SETTINGS_SECTION}
+{UBAHN_SETTINGS_SECTION}
+{CLOCK_ROW_HTML}
+<div class="toggle-row"><span class="toggle-label">Display on/off schedule<br><small>Choose the hours the display is on, for each day of the week.</small></span><button type="button" class="btn btn-sm btn-dark" onclick="location.href='/?timer=set'">Configure</button></div>
+{SLEEP_CHK}
 <div class="grp" style="margin-top:14px">
 <div class="form-row">{SCROLL_SECTION}<div class="col">
 <label for="maxdest">{T_NO_DEPARTURES}</label>
@@ -147,34 +152,28 @@ PAGE_TPL = """<!DOCTYPE html>
 </div><div class="col">{DIRECTION_SECTION}</div></div>
 <small style="display:block;margin-top:6px">Direction works with SL (Stockholm), Vienna and, in Germany, VRR, KVV, VVO, GVH, BSVG, HVV and RMV. With most other operators every direction is shown, whatever is chosen here.</small></div>
 <div class="sep" style="margin-top:14px"></div>
+{LIST_ICONS_CHK}
+{SHOW_LINE_ID_CHK}
+{LISTCOLOR_CHK}
+{DEST_SCROLL_CHK}
 {CLOCKTIME_CHK}
-{DISRUPTIONS}
+{LISTCOLOR_TIME_CHK}
+{RT_INDICATOR_CHK}
 
 {BUTTON_MODE_CHK}
-{SLEEP_CHK}
-{SHOW_STATION_CHK}
-{CLOCK_ROW_HTML}
 <table>{DLR_SETTINGS_SECTION}</table>
-<div class="toggle-row"><span class="toggle-label">Display on/off schedule<br><small>Choose the hours the display is on, for each day of the week.</small></span><button type="button" class="btn btn-sm btn-dark" onclick="location.href='/?timer=set'">Configure</button></div>
-{RT_INDICATOR_CHK}
-{XS_LINE_ID_CHK}
-{MULTI_STATION_LINE_ID_CHK}
-{LISTCOLOR_CHK}
-{LISTCOLOR_TIME_CHK}
-{DEST_SCROLL_CHK}
+{DISRUPTIONS}
+{SHOW_STATION_CHK}
 </div>
 <div class="card"><details>
 <summary>{T_ADVANCED}</summary>
 <div class="toggle-row"><span class="toggle-label">{T_POWER}<br><small>How strongly the board sends to the router. High reaches further, but uses more power and gives more heat, which can make the display flicker or the board restart on a weak power supply. Low is enough when the router is close. Raise it if the connection drops. Standard is 17. Press Save to keep the value after a restart.</small></span><input type="text" id="power" class="form-control" style="width:80px" placeholder="{POWER_VAL}" data-p="power" data-e="blur"></div>
-<div class="toggle-row"><span class="toggle-label">{T_TONE}</span><div style="display:flex;gap:10px">{TONE_SWATCHES}</div></div>
-{FONT_SIZE_ROW}
-<div class="toggle-row"><span class="toggle-label">{T_ROTATION}</span><button type="button" class="btn btn-sm btn-dark" data-u="/?rotate=1">Rotate</button></div>
 <div class="toggle-row"><span class="toggle-label">{T_LINE_LENGTH}<br><small>{T_LINE_LENGTH_HELP}</small></span><input type="text" id="line_length" class="form-control" style="width:80px" placeholder="{LINE_LENGTH_VAL}" data-p="line_length" data-e="blur"></div>
 <div class="toggle-row" style="align-items:flex-start"><span class="toggle-label">{T_SHOW_LINES}<br><small>Line numbers separated by commas. All other lines are hidden. Typing here replaces the saved list; leave it empty to show every line again. Example: 4, 17, 55</small></span><input type="text" id="show_lines" class="form-control" style="width:160px;flex:none" placeholder="{SHOW_LINES_VAL}" data-p="show_lines" data-e="blur"></div>
 <div class="toggle-row" style="align-items:flex-start"><span class="toggle-label">Remove from destination names<br><small>Text to cut from destination names. Separate several with commas, no quote marks. Upper and lower case must match. Typing here replaces the saved list. Example: Brandenburg an der Havel, Brandenburg</small></span><input type="text" id="strip_dest" class="form-control" style="width:160px;flex:none" placeholder="{STRIP_DEST_VAL}" data-p="strip_dest" data-e="blur" data-enc="1"></div>
 <div class="toggle-row" style="align-items:flex-start"><span class="toggle-label">Destination abbreviations<br><small>Short forms used only when a name is too long to fit. Write Long=Short, separated by commas. Upper and lower case must match. Typing here replaces the saved list. Example: Hauptbahnhof=Hbf, Flughafen=Flugh.</small></span><input type="text" id="dest_abbrev" class="form-control" style="width:160px;flex:none" placeholder="{DEST_ABBREV_VAL}" data-p="dest_abbrev" data-e="blur" data-enc="1"></div>
-<div class="toggle-row"><span class="toggle-label">{T_MINS}<br><small>The text after the number of minutes. "min" is standard on the bigger boards; on the XS, leave it empty so only the number shows.</small></span><input type="text" id="mins" class="form-control" style="width:160px" placeholder="{MINS_VAL}" data-p="mins" data-e="blur" data-enc="1"></div>
-<table style="width:100%">{SKIN_DELETE_SECTION}</table>
+<div class="toggle-row"><span class="toggle-label">{T_MINS}<br><small>The text after the number of minutes. "min" is standard on the bigger boards; on the XS, leave it empty so only the number shows. At most 5 characters.</small></span><input type="text" id="mins" maxlength="5" class="form-control" style="width:160px" placeholder="{MINS_VAL}" data-p="mins" data-e="blur" data-enc="1"></div>
+<table class="noline" style="width:100%">{SKIN_DELETE_SECTION}</table>
 {DNS_SECTION}
 </details></div>
 <div class="card"><details>
@@ -191,9 +190,9 @@ var OPS=JSON.parse(document.getElementById('opsdata').textContent);var STN=JSON.
 var CC='{CUR_CO}',CO='{CUR_OP}';
 function toggleDropdown(e){e.stopPropagation();var d=document.getElementById('opdd');d.classList.toggle('open');if(d.classList.contains('open')&&CC)pickC(CC);}
 document.addEventListener('click',function(e){var dd=document.getElementById('opdd');if(dd&&!dd.contains(e.target))dd.classList.remove('open');});
-function pickScr(n){fetch('/?screen='+n);var d=STN[n];if(!d)return;document.querySelectorAll('.scr-btn').forEach(function(b){b.classList.toggle('act',b.textContent==String(n));});var co=d.co,op=d.op.toLowerCase();CC=co;CO=op;var el=document.querySelector('.dd-grid a[data-c="'+co+'"]');var f=el?el.textContent+' \u2013 ':'';var nm=d.op?d.op.toUpperCase():'OPERATOR';var ops=OPS[co]||[];for(var i=0;i<ops.length;i++){if(ops[i][0]===op){nm=ops[i][1];break;}}document.getElementById('opbtn').textContent=f+nm;document.getElementById('sstring').placeholder=d.ms||'';var cb={METRO:d.M,BUS:d.B,TRAIN:d.T,TRAM:d.R,SHIP:d.S,r:d.r,g:d.g,b:d.b};for(var k in cb){var e=document.getElementById(k);if(e)e.checked=!!cb[k];}var sl=document.getElementById('slsection');if(sl)sl.style.display=op==='sl'?'':'none';var dk=document.getElementById('dk_key_section');if(dk)dk.style.display=(co==='dk'&&op==='dk_rt')?'':'none';var nb=document.getElementById('night_buses');if(nb)nb.checked=!!d.bo;var of2=document.getElementById('offset');if(of2)of2.value=d.of;var di=document.getElementById('direction');if(di)di.value=d.di;}
+function pickScr(n){fetch('/?screen='+n);var d=STN[n];if(!d)return;document.querySelectorAll('.scr-btn').forEach(function(b){b.classList.toggle('act',b.textContent==String(n));});var co=d.co,op=d.op.toLowerCase();CC=co;CO=op;var el=document.querySelector('.dd-grid a[data-c="'+co+'"]');var f=el?el.textContent+' \u2013 ':'';var nm=d.op?d.op.toUpperCase():'OPERATOR';var ops=OPS[co]||[];for(var i=0;i<ops.length;i++){if(ops[i][0]===op){nm=ops[i][1];break;}}document.getElementById('opbtn').textContent=f+nm;document.getElementById('sstring').placeholder=d.ms||'';var cb={METRO:d.M,BUS:d.B,TRAIN:d.T,TRAM:d.R,SHIP:d.S,r:d.r,g:d.g,b:d.b};for(var k in cb){var e=document.getElementById(k);if(e)e.checked=!!cb[k];}var sl=document.getElementById('slsection');if(sl)sl.style.display=op==='sl'?'':'none';var sm=document.getElementById('slmsgs');if(sm)sm.style.display=(op==='sl'||op==='vt')?'':'none';var dk=document.getElementById('dk_key_section');if(dk)dk.style.display=(co==='dk'&&op==='dk_rt')?'':'none';var nb=document.getElementById('night_buses');if(nb)nb.checked=!!d.bo;var of2=document.getElementById('offset');if(of2)of2.value=d.of;var di=document.getElementById('direction');if(di)di.value=d.di;}
 function pickC(c){var d=document.getElementById('ddops');d.innerHTML='';var ops=OPS[c]||[];for(var i=0;i<ops.length;i++){var a=document.createElement('a');a.href='#';a.textContent=ops[i][1];if(c===CC&&ops[i][0]===CO)a.className='dd-sel';(function(cc,code,name){a.onclick=function(e){e.preventDefault();chCO(cc,code,name);return false;};})(c,ops[i][0],ops[i][1]);d.appendChild(a);}document.querySelectorAll('.dd-grid a').forEach(function(im){im.classList.toggle('dd-sel',im.dataset.c===c);});}
-function chCO(c,o,n){CC=c;CO=o;fetch('/?country='+c+'&operator='+o);var el=document.querySelector('.dd-grid a[data-c="'+c+'"]');var f=el?el.textContent+' \u2013 ':'';document.getElementById('opbtn').textContent=f+n;document.getElementById('opbtn').style.animation='';document.getElementById('sstring').style.animation='guide-pulse 2.5s ease-in-out infinite';var sl=document.getElementById('slsection');if(sl)sl.style.display=o==='sl'?'':'none';var dk=document.getElementById('dk_key_section');if(dk)dk.style.display=(c==='dk'&&o==='dk_rt')?'':'none';document.getElementById('opdd').classList.remove('open');}
+function chCO(c,o,n){CC=c;CO=o;fetch('/?country='+c+'&operator='+o);var el=document.querySelector('.dd-grid a[data-c="'+c+'"]');var f=el?el.textContent+' \u2013 ':'';document.getElementById('opbtn').textContent=f+n;document.getElementById('opbtn').style.animation='';document.getElementById('sstring').style.animation='guide-pulse 2.5s ease-in-out infinite';var sl=document.getElementById('slsection');if(sl)sl.style.display=o==='sl'?'':'none';var sm=document.getElementById('slmsgs');if(sm)sm.style.display=(o==='sl'||o==='vt')?'':'none';var dk=document.getElementById('dk_key_section');if(dk)dk.style.display=(c==='dk'&&o==='dk_rt')?'':'none';document.getElementById('opdd').classList.remove('open');}
 function doSearch(){var s=document.getElementById('sstring').value;if(!s)return;var b=document.getElementById('searchbtn');b.disabled=true;b.innerHTML='<span class="spin"></span>';fetch('/search?sstring='+encodeURIComponent(s)).then(function(r){return r.text();}).then(function(h){var sel=document.getElementById('newstation');sel.innerHTML=h;sel.disabled=false;sel.style.borderColor='#ff6060';sel.style.animation='guide-pulse 2.5s ease-in-out infinite';document.getElementById('sstring').style.animation='';b.disabled=false;b.textContent='{T_SEARCH}';}).catch(function(){b.disabled=false;b.textContent='{T_SEARCH}';});}
 function doScan(){fetch('/checknet').then(function(r){return r.text();}).then(function(h){var sel=document.getElementById('ssid');sel.innerHTML=h;sel.disabled=false;document.getElementById('password').disabled=false;document.getElementById('connect_wifi').disabled=false;}).catch(function(){});}
 
@@ -211,7 +210,11 @@ var currentSkin='{CURRENT_SKIN}';
 var mc=document.getElementById('multiple');
 function updateMultipleControls(){var enabled=!!(mc&&mc.checked);var sb=document.getElementById('screenbtns');if(sb)sb.style.visibility=enabled?'visible':'hidden';var sc=document.getElementById('stationcount');if(sc)sc.style.display=enabled?'':'none';var mr=document.getElementById('merged_row');if(mr)mr.style.display=enabled?'':'none';var ck=document.getElementById('clock_rows');if(ck)ck.style.display=(currentSkin==='tfl_dlr'||currentSkin==='ubahn')?'none':'';}
 if(mc)mc.addEventListener('change',updateMultipleControls);
-var sk=document.getElementById('skin_select');if(sk)sk.addEventListener('change',function(){currentSkin=sk.value;updateMultipleControls();var d=document.getElementById('dlr_settings_rows');if(d)d.style.display=sk.value==='tfl_dlr'?'':'none';var vb=document.getElementById('vbz_settings_rows');if(vb)vb.style.display=sk.value==='vbz'?'':'none';var ub=document.getElementById('ubahn_settings_rows');if(ub)ub.style.display=sk.value==='ubahn'?'':'none';var dp=document.getElementById('dsa_provider_picker');if(dp)dp.style.display=sk.value==='dsa'?'':'none';});
+// List font: only for the list, and not with stations side by side (they always use the mini font)
+var ml=document.getElementById('merged_list');
+function updFont(){var fz=document.getElementById('font_size'),s2=document.getElementById('skin_select');if(fz&&s2&&s2.disabled){fz.disabled=false;return;}if(fz)fz.disabled=(s2&&s2.value!=='list')||!!(mc&&mc.checked&&!(ml&&ml.checked));}
+if(mc)mc.addEventListener('change',updFont);if(ml)ml.addEventListener('change',updFont);
+var sk=document.getElementById('skin_select');if(sk)sk.addEventListener('change',function(){currentSkin=sk.value;updFont();updateMultipleControls();var d=document.getElementById('dlr_settings_rows');if(d)d.style.display=sk.value==='tfl_dlr'?'':'none';var vb=document.getElementById('vbz_settings_rows');if(vb)vb.style.display=sk.value==='vbz'?'':'none';var ub=document.getElementById('ubahn_settings_rows');if(ub)ub.style.display=sk.value==='ubahn'?'':'none';var dp=document.getElementById('dsa_provider_picker');if(dp)dp.style.display=sk.value==='dsa'?'':'none';});
 function setFont(v,el){fetch('/?font_size='+v);var bs=el.parentNode.querySelectorAll('button');bs.forEach(function(b){b.classList.remove('on');});el.classList.add('on');}
 function setColor(v,el){fetch('/?color='+v);el.parentNode.querySelectorAll('.color-swatch-btn').forEach(function(b){b.classList.remove('active');});el.classList.add('active');}
 document.querySelectorAll('[data-u],[data-p]').forEach(function(el){
@@ -222,6 +225,7 @@ if(el.id==='DEST_SCROLL')u='/?dest_scroll='+(el.checked?'1':'0');
 if(!u){var v=ev.target.value.replace(/#/g,'%23');if(el.dataset.enc)v=encodeURIComponent(v);u='/?'+el.dataset.p+'='+v;}
 var p=fetch(u,{method:'GET'});
 if(el.id==='skin_select')_skinBusy(p,el);
+if(el.dataset.reload)p.then(function(){location.reload();});
 });});
 function _skinBusy(p,sel){
 var id=sel.value,dl=(sel.getAttribute('data-dl')||'').split(','),o=sel.options[sel.selectedIndex];
@@ -392,20 +396,22 @@ def html():
                  + '<div class="toggle-row"><label for="msgs_color" class="toggle-label">Message color</label>'
                  '<select id="msgs_color" class="form-control" style="width:130px" data-p="msgs_color" data-e="change">'
                  + _opt("white", _mc, "White") + _opt("gray", _mc, "Gray") + _opt("orange", _mc, "Orange") + '</select></div>')
-    sl_section = ''.join(['<div id="slsection" style="', sl_disp, ';margin-top:10px">',
+    sl_section = ''.join(['<div id="slsection" style="', sl_disp, '">',
         '<div id="metrofilter" style="', ("" if int(stn["METRO"]) else "display:none"), '">',
+        '<div class="sep" style="margin-bottom:10px"></div>',
         '<label class="control-label" style="margin-bottom:6px">Metro line filter</label>',
-        '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:6px">',
+        '<div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:space-between;margin-bottom:6px">',
         '<input type="checkbox" class="btn-check" id="r" name="red" data-u="/?line=red"', rc, '>',
         '<label class="line-chip" for="r"><span class="dot" style="background:#dc2626"></span>Red</label>',
         '<input type="checkbox" class="btn-check" id="g" name="green" data-u="/?line=green"', gc, '>',
         '<label class="line-chip" for="g"><span class="dot" style="background:#16a34a"></span>Green</label>',
         '<input type="checkbox" class="btn-check" id="b" name="blue" data-u="/?line=blue"', bc, '>',
         '<label class="line-chip" for="b"><span class="dot" style="background:#2563eb"></span>Blue</label>',
-        '</div></div>', devs_html, '<div class="sep"></div></div>',])
+        '</div></div></div>',])
 
-    
-    disruptions = devs_html if op_code in ["VT"] else ""
+    # traffic messages (SL and VT): at the bottom of the card, shown or hidden with the operator
+    disruptions = ('<div id="slmsgs" style="' + ("" if op_code in ("SL", "VT") else "display:none") + '">'
+                   + devs_html + '</div>')
 
 
     # bus section
@@ -440,17 +446,15 @@ def html():
     _p.append("</select>")
     dir_html = "".join(_p)
 
-    # scroll section (128 only)
-    scroll_html = ""
-    if if_long == 128:
-        scroll_html = ''.join(['<div class="col"><label for="scroll">', T["scroll"], '</label><select id="scroll" name="scroll" class="form-control" data-p="scroll" data-e="change">', _opt(0, s["scroll"], "Normal"), _opt(1, s["scroll"], T["low"]), '</select></div>'])
+    # scroll speed: the scroll view, and the moving names and messages in the list
+    scroll_html = ''.join(['<div class="col"><label for="scroll">', T["scroll"], '</label><select id="scroll" name="scroll" class="form-control" data-p="scroll" data-e="change">', _opt(0, s["scroll"], "Normal"), _opt(1, s["scroll"], T["low"]), '</select></div>'])
 
     # Multiple stations: side by side (list view, smallest font) or, with "Merged list", all
     # departures as one list sorted by time, which every view and skin can show. The XS is too
     # narrow for columns, so there the stations are always merged and the switch is left out.
-    mult_html = _chk("multiple", s["multiple"], "/?multiple=1", T["multiple"])
+    mult_html = _chk("multiple", s["multiple"], "/?multiple=1", T["multiple"], nb=True)
     _small = '<small style="display:block;color:#888;margin-top:2px">'
-    if if_long <= 64 and not varinit.rotated:
+    if if_long <= 64 or varinit.rotated:
         mult_html += _small + 'The departures of all stations are shown as one list, sorted by time.</small>'
     else:
         mult_html += ('<div id="merged_row" style="' + ("" if int(s["multiple"]) else "display:none;") + '">'
@@ -480,15 +484,23 @@ def html():
     # number of plugin skins, and reuses the generic data-p/data-e wiring
     # below so picking one is a plain background fetch, not a page reload.
     skin_html = ""
-    if functions.skins_allowed() and varinit.display.height <= 64:
+    _rot = bool(varinit.rotated)
+    try: _rot_now = int(varinit.display.rotation) % 360
+    except Exception: _rot_now = 0
+    if (functions.skins_allowed() and varinit.display.height <= 64) or _rot:
         import skinloader
         skin_opts = [("list", T["list_mode"]), ("scroll", T["scroll_mode"])]
         for _sid, _sinfo in skinloader.PLUGIN_SKINS.items():
             skin_opts.append((_sid, _sinfo["label"]))
-        skin_select_opts = "".join(_opt(_sid, cur_skin, _label) for _sid, _label in skin_opts)
-        skin_html = ('<div class="toggle-row"><label for="skin_select" class="toggle-label">' + T["mode_label"] + '</label>'
-                     '<select id="skin_select" class="form-control" style="width:160px;display:inline" data-p="skin" data-e="change" data-dl="' + ",".join(_s for _s in skinloader.PLUGIN_SKINS if skinloader.is_downloaded(_s)) + '">'
+        # Rotated 90 or 270 degrees the board always shows the list: the chosen style is shown
+        # greyed out, and comes back at 0 and 180 degrees.
+        skin_select_opts = "".join(_opt(_sid, (s.get("skin", cur_skin) if _rot else cur_skin), _label) for _sid, _label in skin_opts)
+        skin_html = ('<div class="toggle-row' + (" nb" if (if_long > 64 or _rot) else "") + '"><label for="skin_select" class="toggle-label">' + T["mode_label"].rstrip(":") + '</label>'
+                     '<select id="skin_select" class="form-control" style="width:130px;display:inline" data-p="skin" data-e="change"' + (" disabled" if _rot else "") + ' data-dl="' + ",".join(_s for _s in skinloader.PLUGIN_SKINS if skinloader.is_downloaded(_s)) + '">'
                      + skin_select_opts + '</select></div>')
+        if _rot:
+            skin_html += ('<small style="display:block;color:#888;margin:-4px 0 8px">Rotated 90&deg; or 270&deg;: always the list, '
+                          'in the Small or Mini font. The display style comes back at 0&deg; and 180&deg;.</small>')
 
     # TfL DLR skin's own settings. Always rendered (in their own <tbody>) so
     # switching skins only needs a client-side visibility toggle, not a
@@ -588,7 +600,11 @@ def html():
 
     # clocktime
     # On: minutes left ("3 min"); off: the clock time ("14:05"). The setting stores the opposite (clocktime).
-    clock_html = _chk("clocktime", 1 - int(s["clocktime"]), "/?clocktime=switch", "Countdown<br><small>On: minutes left, as \u201c3 min\u201d. Off: the clock time, as \u201c14:05\u201d.</small>")
+    clock_html = _chk("clocktime", 1 - int(s["clocktime"]), "/?clocktime=switch", "Countdown<br><small>On: minutes left, as \u201c3 min\u201d. Off: the clock time, as \u201c14:05\u201d.</small>", nb=True)
+
+    # vehicle icons in the list (train, metro, tram, bus, ferry); boards wider than 64 px only,
+    # the XS has no small list font
+    list_icons_html = _chk("list_icons", s.get("list_icons", 1), "/?list_icons=switch", "Vehicle icons<br><small>Shows a small train, metro, tram, bus or ferry before the line ID. Shown in the list and scroll display styles.</small>", nb=True)
 
     # deviations (SL only)
     # (the option itself is built once, with the SL section above)
@@ -625,15 +641,16 @@ def html():
         '<button type="button" onclick="setFont(\'large\',this)" class="' + ("on" if _fs == "large" else "") + '">large</button>'
         '</span>'
     )
-    font_size_row = '<div class="toggle-row"><span class="toggle-label">' + T["font_mini"] + '</span>' + font_size_html + '</div>' if if_long > 64 else ""
-    xs_line_id_chk = _chk("XS_LINE_ID", s.get("xs_line_id", 0), "/?xs_line_id=switch", "Show line ID", nb=True) if if_long <= 64 else ""
-    multi_station_line_id_chk = _chk("MULTI_STATION_LINE_ID", s.get("multi_station_line_id", 0), "/?multi_station_line_id=switch", "Show line ID in multi-line list mode", nb=True) if if_long > 64 else ""
+    show_line_id_chk = _chk("SHOW_LINE_ID", s.get("show_line_id", 1), "/?show_line_id=switch", "Show line ID", nb=True)
     _cc = s.get("clock_row_color", "white")
     if _cc == "yellow": _cc = "orange"      # older saved value
     def _selrow(label, sid, opts, disabled=False, nb=False):
         return ('<div class="toggle-row' + (" nb" if nb else "") + '"><label for="' + sid + '" class="toggle-label">' + label + '</label>'
                 '<select id="' + sid + '" class="form-control" style="width:130px" data-p="' + sid + '" data-e="change"'
                 + (" disabled" if disabled else "") + '>' + opts + '</select></div>')
+    # under Mode; only the list mode uses it, so it is greyed out for every other mode
+    font_size_row = _selrow(T["font_mini"], "font_size", _opt("mini", _fs, "Mini") + _opt("small", _fs, "Small") + _opt("large", _fs, "Large"),
+                            disabled=(not varinit.rotated and (cur_skin != "list" or (int(s.get("multiple", 0)) and not int(s.get("merged_list", 0)))))) if (if_long > 64 or varinit.rotated) else ""
     _ca = s.get("clock_row_align", "center")
     clock_row_html = (
         # not for the TfL skin (no clock) or the U-Bahn skin (always has one)
@@ -644,7 +661,11 @@ def html():
         + '</div>'
     )
     # dest_scroll
-    dest_scroll_html = _chk("DEST_SCROLL", s.get("dest_scroll", 1), "/?dest_scroll=switch", "Scroll long destination names")
+    dest_scroll_html = (_chk("DEST_SCROLL", s.get("dest_scroll", 1), "/?dest_scroll=switch", "Scroll long destination names", nb=True)
+                        + '<div class="toggle-row"><label for="dest_color" class="toggle-label">Destination name color</label>'
+                        '<select id="dest_color" class="form-control" style="width:130px" data-p="dest_color" data-e="change">'
+                        + _opt("white", s.get("dest_color", "orange"), "White") + _opt("gray", s.get("dest_color", "orange"), "Gray")
+                        + _opt("orange", s.get("dest_color", "orange"), "Orange") + '</select></div>')
 
     # rt_indicator
     rt_indicator_html = _chk("RT_INDICATOR", s["rt_indicator"], "/?rt_indicator=switch", T["rt_indicator"] + "<br><small>Adds a red dot before the departure time when the time comes from the timetable only, with no live data. Only some traffic operators send this.</small>")
@@ -653,7 +674,9 @@ def html():
     _lc = s.get("line_color") or ("gray" if int(s["listcolor"]) else "orange")
     _tc = s.get("mins_color") or ("gray" if int(s.get("listcolor_time", 0)) else "orange")
     listcolor_html = _selrow("Line color", "line_color", _color_opts(_lc))
-    listcolor_time_html = _selrow("Minutes color", "mins_color", _color_opts(_tc))
+    listcolor_time_html = _selrow("Minutes color", "mins_color", _color_opts(_tc), nb=True)
+    if list_icons_html:
+        list_icons_html += _selrow("Icon color", "icon_color", _color_opts(s.get("icon_color", "orange")))
 
     # navbar led toggle: on_off_counter == 0 means display currently off
     led_off_cls = "" if int(varinit.on_off_counter) else " led-off"
@@ -674,11 +697,12 @@ def html():
         "NET_DIS": net_dis,
         "T_PASSWORD": T["password"],
         "T_CONNECT": T["connect"],
-        "T_ROTATION": T["rotation"],
+        "T_ROTATION": T["rotation"] + '<br><small>Now: ' + str(_rot_now) + '&deg;' + (" (normal)" if _rot_now == 0 else (" (upside down)" if _rot_now == 180 else " (upright, list only)")) + '</small>',
         "T_POWER": T["power"],
         "POWER_VAL": _tx_power(functions, s),
         "DNS_SECTION": dns_html,
         "T_STATION_DISPLAY": T["station_display"],
+        "T_APPEARANCE": T.get("appearance", "Display &amp; appearance"),
         "CURRENT_SKIN": cur_skin,
         "MULTIPLE_SECTION": mult_html,
         "COUNTRY_NAME": country_name, "T_COUNTRY": T.get("country", "Country"), "T_SEARCH_STATION": T.get("search_station", "Search station"), "T_SELECT_STATION": T.get("select_station", "Select station"), "T_EDITING_STATION": T.get("editing_station", "Editing station"), "CUR_CO": co, "CUR_OP": stn["operator"].lower(),
@@ -702,7 +726,7 @@ def html():
         "DIRECTION_SECTION": dir_html,
         "SCROLL_SECTION": scroll_html,
         "T_TRAFFIC_TYPES": T["traffic_types"],
-        "SKIN_SECTION": skin_html, "CLOCKTIME_CHK": clock_html,
+        "SKIN_SECTION": skin_html, "CLOCKTIME_CHK": clock_html, "LIST_ICONS_CHK": list_icons_html,
         "DLR_SETTINGS_SECTION": dlr_settings_html,
         "VBZ_SETTINGS_SECTION": vbz_settings_html,
         "UBAHN_SETTINGS_SECTION": ubahn_settings_html,
@@ -717,8 +741,7 @@ def html():
         "T_DEVELOPER": T["developer"],
         "T_TONE": T["tone"], "TONE_SWATCHES": tone_html,
         "FONT_SIZE_ROW": font_size_row,
-        "XS_LINE_ID_CHK": xs_line_id_chk,
-        "MULTI_STATION_LINE_ID_CHK": multi_station_line_id_chk,
+        "SHOW_LINE_ID_CHK": show_line_id_chk,
         "DEST_SCROLL_CHK": dest_scroll_html,
         "RT_INDICATOR_CHK": rt_indicator_html,
         "LISTCOLOR_CHK": listcolor_html,

@@ -8,6 +8,44 @@ try:
     font_large.update(font_cyrillic.large); font_small.update(font_cyrillic.small); font_mini.update(font_cyrillic.mini)
     del font_cyrillic.large, font_cyrillic.small, font_cyrillic.mini
 except Exception as e: print("Cyrillic letters not loaded:", e)
+# Vehicle icons for the list (setting "list_icons"), one set per list font. Each picture is as
+# high as a capital letter of its font ('#' lit). It becomes a glyph of that font, keyed by a
+# private-use character (LIST_ICONS): an empty column, the picture centred in w columns, and an
+# empty column (the line ID that follows starts with one of its own).
+LIST_ICONS = {"TRAIN": "\ue000", "METRO": "\ue001", "TRAM": "\ue002", "BUS": "\ue003", "SHIP": "\ue004"}
+_LIST_ICON_ART = (
+    (font_mini, 6, 7, {      # mini: 5 px high
+        "TRAIN": [".###.", "#...#", "#####", ".###.", "#.#.#"],
+        "METRO": ["..###..", ".#...#.", "#.###.#", "#.#.#.#", "#.###.#"],
+        "TRAM":  ["..#..", ".###.", "#...#", "#####", ".#.#."],
+        "BUS":   ["#####", "#...#", "#####", "#.#.#", "#...#"],
+        "SHIP":  ["...#...", "..###..", "#######", ".#####.", "..###.."]}),
+    (font_small, 8, 9, {     # small: 7 px high
+        "TRAIN": ["..#####..", ".#.....#.", ".#.....#.", ".#######.", ".#.###.#.", "..#####..", "#.#.#.#.#"],
+        "METRO": ["..#####..", ".#.....#.", "#..###..#", "#.#...#.#", "#.#####.#", "#.#.#.#.#", "#.#####.#"],
+        "TRAM":  ["...###...", "....#....", "..#####..", ".#.....#.", ".#.....#.", ".#.###.#.", "..#####.."],
+        "BUS":   [".#######.", ".#.....#.", ".#.....#.", ".#######.", ".#.###.#.", ".#######.", ".##...##."],
+        "SHIP":  ["....#....", "...###...", ".#######.", ".#.#.#.#.", "#########", ".#######.", "..#####.."]}),
+    (font_large, 14, 13, {   # large: 10 px high, 2 px strokes
+        "TRAIN": ["..#######..", ".#########.", "##.......##", "##.......##", "###########", "###########", "##.#####.##", ".#########.", "...........", "#.#.#.#.#.#"],
+        "METRO": ["...#######...", ".###.....###.", "##..#####..##", "##.##...##.##", "##.##...##.##", "##.#######.##", "##.##.#.##.##", "##.#######.##", "##..#...#..##", "##.........##"],
+        "TRAM":  ["###########", "....#.#....", ".....#.....", ".#########.", "##.......##", "##.......##", "###########", "##.#####.##", "###########", ".##.....##."],
+        "BUS":   ["###########", "###########", "##.......##", "##.......##", "##.......##", "###########", "##.#####.##", "###########", "###.....###", "###.....###"],
+        "SHIP":  ["......#......", ".....###.....", ".....###.....", "..#########..", "..#.#.#.#.#..", "..#########..", "#############", ".###########.", "..#########..", "...#######..."]}),
+)
+def _make_list_icons():
+    for font, rows, w, art in _LIST_ICON_ART:
+        for mode, pic in art.items():
+            pad = (w - len(pic[0])) // 2
+            g = [w + 2]
+            for r in range(rows):
+                line = "." * pad + (pic[r] if r < len(pic) else "")
+                line = line + "." * (w - len(line))
+                g.append(int(line.replace(".", "0").replace("#", "1") + "00", 2))
+            font[LIST_ICONS[mode]] = g
+try: _make_list_icons()
+except Exception as e: print("List icons not made:", e)
+del _LIST_ICON_ART, _make_list_icons
 station_names_dict = {
           'Hässelby strand': 'Hässelby str.', 
           'Skärmarbrink': 'Skärmarbr.',
@@ -124,17 +162,18 @@ settingstxt = {"password": "none",
             "listmode": 0,
             "rotation":0,
             
-            "maxdest": 5,
+            "maxdest": 8,
             "scroll": 0, 
             "ssid": "my_ssid", 
             "offset": 0, 
             "mini":0,
             "large_list":0,
-            "xs_line_id":0,
+            "show_line_id": 1,    # line ID in every list mode and the scroll view (was xs_line_id / multi_station_line_id)
             "show_clock_row":0,
             "clock_row_align":"center",
             "clock_row_color":"white",
             "dest_scroll":1,
+            "dest_color": "orange",   # destination names in the list: white, gray or orange
 
             "dlr_scroll_delay": 15,
             "custom_scroll_show": 0,
@@ -151,6 +190,8 @@ settingstxt = {"password": "none",
             "ubahn_countdown_style": 0,
 
             "clocktime": 0, 
+            "list_icons": 1,    # vehicle icons in the list with the small font
+            "icon_color": "orange",   # their colour: white, gray or orange (the text colour)
 
             "user": "", 
             "data_host": "", 
@@ -182,8 +223,8 @@ settingstxt = {"password": "none",
             "blue":1,
             "operator":"",
             "country":"se",
-            "listcolor":1,
-            "listcolor_time":1,
+            "listcolor":0,        # line ID colour: orange (the text colour) as standard
+            "listcolor_time":0,   # minutes colour: orange as standard
             "language":"en",
             "version":"2.99",
             "color":0,
@@ -261,7 +302,7 @@ language = {
                               "title":"Settings",
                               "network":"Your WIFI",
                               "password":"Your password",
-                              "station_display":"Station &amp; display",
+                              "station_display":"Station &amp; traffic types", "appearance":"Display &amp; appearance",
                               "_search":"Search",
                               "no_departures":"Number of departures",
                               "subway":"Subway",
@@ -277,7 +318,7 @@ language = {
                               "list":"Show departures as a list",
                               "list_mode":"List",
                               "scroll_mode":"SL Scroll (Stockholm)",
-                              "mode_label":"Mode:",
+                              "mode_label":"Display style",
                               "t_info":"Show traffic disruption messages",
                               "turn_off":"Turn off display when no departures",
                               "button_mode":"Button switches view instead of power",
@@ -310,7 +351,7 @@ language = {
                               "countdown":"Countdown",
                               "clock_time":"Clock time",
                               "time_label":"Time",
-                              "rt_indicator":"Real-time indicator",
+                              "rt_indicator":"Timetable indicator",
                               "power":"WiFi TX power (7-20)",
                               "show_lines":"Show only these lines",
                               "line_length":"Line ID length (0-8)",
@@ -333,12 +374,12 @@ language = {
                       "display":{"your_settings":"Your settings:        ",
                                  "no_more_departures":"No departures",
                                  "check_connection":"Check your connection",
-                                 "north_south":"North and southbound",
-                                 "north":"Northbound",
-                                 "south":"Southbound",
-                                 "_north_south":"North and south",
-                                 "_north":"North",
-                                 "_south":"South",
+                                 "north_south":"Both directions",
+                                 "north":"Direction 1",
+                                 "south":"Direction 2",
+                                 "_north_south":"Both directions",
+                                 "_north":"Direction 1",
+                                 "_south":"Direction 2",
                                  "new_version_available":"New version available: ",
                                  "sign":"Departures",
                                  "departures":" departures ",
