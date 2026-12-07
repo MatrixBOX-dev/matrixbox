@@ -193,7 +193,11 @@ document.addEventListener('click',function(e){var dd=document.getElementById('op
 function pickScr(n){fetch('/?screen='+n);var d=STN[n];if(!d)return;document.querySelectorAll('.scr-btn').forEach(function(b){b.classList.toggle('act',b.textContent==String(n));});var co=d.co,op=d.op.toLowerCase();CC=co;CO=op;var el=document.querySelector('.dd-grid a[data-c="'+co+'"]');var f=el?el.textContent+' \u2013 ':'';var nm=d.op?d.op.toUpperCase():'OPERATOR';var ops=OPS[co]||[];for(var i=0;i<ops.length;i++){if(ops[i][0]===op){nm=ops[i][1];break;}}document.getElementById('opbtn').textContent=f+nm;document.getElementById('sstring').placeholder=d.ms||'';var cb={METRO:d.M,BUS:d.B,TRAIN:d.T,TRAM:d.R,SHIP:d.S,r:d.r,g:d.g,b:d.b};for(var k in cb){var e=document.getElementById(k);if(e)e.checked=!!cb[k];}var sl=document.getElementById('slsection');if(sl)sl.style.display=op==='sl'?'':'none';var sm=document.getElementById('slmsgs');if(sm)sm.style.display=(op==='sl'||op==='vt')?'':'none';var dk=document.getElementById('dk_key_section');if(dk)dk.style.display=(co==='dk'&&op==='dk_rt')?'':'none';var nb=document.getElementById('night_buses');if(nb)nb.checked=!!d.bo;var of2=document.getElementById('offset');if(of2)of2.value=d.of;var di=document.getElementById('direction');if(di)di.value=d.di;}
 function pickC(c){var d=document.getElementById('ddops');d.innerHTML='';var ops=OPS[c]||[];for(var i=0;i<ops.length;i++){var a=document.createElement('a');a.href='#';a.textContent=ops[i][1];if(c===CC&&ops[i][0]===CO)a.className='dd-sel';(function(cc,code,name){a.onclick=function(e){e.preventDefault();chCO(cc,code,name);return false;};})(c,ops[i][0],ops[i][1]);d.appendChild(a);}document.querySelectorAll('.dd-grid a').forEach(function(im){im.classList.toggle('dd-sel',im.dataset.c===c);});}
 function chCO(c,o,n){CC=c;CO=o;fetch('/?country='+c+'&operator='+o);var el=document.querySelector('.dd-grid a[data-c="'+c+'"]');var f=el?el.textContent+' \u2013 ':'';document.getElementById('opbtn').textContent=f+n;document.getElementById('opbtn').style.animation='';document.getElementById('sstring').style.animation='guide-pulse 2.5s ease-in-out infinite';var sl=document.getElementById('slsection');if(sl)sl.style.display=o==='sl'?'':'none';var sm=document.getElementById('slmsgs');if(sm)sm.style.display=(o==='sl'||o==='vt')?'':'none';var dk=document.getElementById('dk_key_section');if(dk)dk.style.display=(c==='dk'&&o==='dk_rt')?'':'none';document.getElementById('opdd').classList.remove('open');}
-function doSearch(){var s=document.getElementById('sstring').value;if(!s)return;var b=document.getElementById('searchbtn');b.disabled=true;b.innerHTML='<span class="spin"></span>';fetch('/search?sstring='+encodeURIComponent(s)).then(function(r){return r.text();}).then(function(h){var sel=document.getElementById('newstation');sel.innerHTML=h;sel.disabled=false;sel.style.borderColor='#ff6060';sel.style.animation='guide-pulse 2.5s ease-in-out infinite';document.getElementById('sstring').style.animation='';b.disabled=false;b.textContent='{T_SEARCH}';}).catch(function(){b.disabled=false;b.textContent='{T_SEARCH}';});}
+var DS='{SEARCH_DS}',SSEL='{T_SEL_STN}';
+function _esc(t){return String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+function _boardSearch(s){return fetch('/search?sstring='+encodeURIComponent(s)).then(function(r){return r.text();});}
+function _webSearch(s){return fetch(DS+'/search_stop?country='+encodeURIComponent(CC)+'&operator='+encodeURIComponent(CO)+'&station='+encodeURIComponent(s)).then(function(r){if(!r.ok)throw 0;return r.json();}).then(function(d){var k=Object.keys(d).sort(),h='<option value="0">'+_esc(SSEL)+'</option>';for(var i=0;i<k.length;i++)h+='<option value="'+_esc(d[k[i]])+'">'+_esc(k[i])+'</option>';return h;});}
+function doSearch(){var s=document.getElementById('sstring').value;if(!s)return;var b=document.getElementById('searchbtn');b.disabled=true;b.innerHTML='<span class="spin"></span>';var direct=DS&&currentSkin===SKIN0&&!(CC==='dk'&&CO==='dk_rt');(direct?_webSearch(s).catch(function(){DS='';return _boardSearch(s);}):_boardSearch(s)).then(function(h){var sel=document.getElementById('newstation');sel.innerHTML=h;sel.disabled=false;sel.style.borderColor='#ff6060';sel.style.animation='guide-pulse 2.5s ease-in-out infinite';document.getElementById('sstring').style.animation='';b.disabled=false;b.textContent='{T_SEARCH}';}).catch(function(){b.disabled=false;b.textContent='{T_SEARCH}';});}
 function doScan(){fetch('/checknet').then(function(r){return r.text();}).then(function(h){var sel=document.getElementById('ssid');sel.innerHTML=h;sel.disabled=false;document.getElementById('password').disabled=false;document.getElementById('connect_wifi').disabled=false;}).catch(function(){});}
 
 var signupEmail=document.getElementById('signup-email');
@@ -206,7 +210,7 @@ signupEmail.addEventListener('blur',function(){setSignupCollapsed(isValidSignupE
 brandLockup.addEventListener('click',function(){if(document.body.classList.contains('email-collapsed')){setSignupCollapsed(false);signupEmail.focus();}});
 setSignupCollapsed(isValidSignupEmail());
 
-var currentSkin='{CURRENT_SKIN}';
+var currentSkin='{CURRENT_SKIN}',SKIN0=currentSkin;
 var mc=document.getElementById('multiple');
 function updateMultipleControls(){var enabled=!!(mc&&mc.checked);var sb=document.getElementById('screenbtns');if(sb)sb.style.visibility=enabled?'visible':'hidden';var sc=document.getElementById('stationcount');if(sc)sc.style.display=enabled?'':'none';var mr=document.getElementById('merged_row');if(mr)mr.style.display=enabled?'':'none';var ck=document.getElementById('clock_rows');if(ck)ck.style.display=(currentSkin==='tfl_dlr'||currentSkin==='ubahn')?'none':'';}
 if(mc)mc.addEventListener('change',updateMultipleControls);
@@ -223,6 +227,7 @@ var u=el.dataset.u;
 if(el.id==='METRO'){var mf=document.getElementById('metrofilter');if(mf)mf.style.display=el.checked?'':'none';}
 if(el.id==='DEST_SCROLL')u='/?dest_scroll='+(el.checked?'1':'0');
 if(!u){var v=ev.target.value.replace(/#/g,'%23');if(el.dataset.enc)v=encodeURIComponent(v);u='/?'+el.dataset.p+'='+v;}
+if(el.id==='newstation'){var so=el.options[el.selectedIndex];if(so)u+='&name='+encodeURIComponent(so.text);}
 var p=fetch(u,{method:'GET'});
 if(el.id==='skin_select')_skinBusy(p,el);
 if(el.dataset.reload)p.then(function(){location.reload();});
@@ -605,19 +610,13 @@ def html():
 
     # vehicle icons in the list (train, metro, tram, bus, ferry); boards wider than 64 px only,
     # the XS has no small list font
-    list_icons_html = _chk("list_icons", s.get("list_icons", 1), "/?list_icons=switch", "Vehicle icons<br><small>Shows a small train, metro, tram, bus or ferry before the line ID. Shown in the list and scroll display styles.</small>", nb=True)
+    list_icons_html = _chk("list_icons", s.get("list_icons", 0), "/?list_icons=switch", "Vehicle icons<br><small>Shows a small train, metro, tram, bus or ferry before the line ID. Shown in the list and scroll display styles.</small>", nb=True)
 
     # deviations (SL only)
     # (the option itself is built once, with the SL section above)
 
     # sleep
     sleep_html = _chk("sleep", s["sleep"], "/?sleep=1", T["turn_off"] + "<br><small>The display switches on again by itself when there are departures to show. The board checks every 5 minutes.</small>")
-
-    # button mode
-    button_mode_html = ""
-    if if_long > 64 and varinit.display.height <= 32:
-        button_mode_html = _toggle2("button_mode", s.get("button_mode", 0), "/?button_mode=switch", T["turn_off_short"], T["switch_mode"], T["button_behavior_label"]).replace('<div class="toggle-row">', '<div class="toggle-row nb">', 1)
-        button_mode_html += '<div class="toggle-row" style="padding-top:0"><small>For a short press. A long press always closes the app.</small></div>'
 
     # show station
     _stn_min = max(1, round(varinit.show_station_interval / 60))
@@ -677,7 +676,15 @@ def html():
     listcolor_html = _selrow("Line color", "line_color", _color_opts(_lc))
     listcolor_time_html = _selrow("Minutes color", "mins_color", _color_opts(_tc), nb=True)
     if list_icons_html:
-        list_icons_html += _selrow("Icon color", "icon_color", _color_opts(s.get("icon_color", "orange")))
+        list_icons_html += _selrow("Icon color", "icon_color", _color_opts(s.get("icon_color", "gray")))
+
+    # button mode: what a short press does. Turn off (0) is the standard.
+    button_mode_html = ""
+    if if_long > 64 and varinit.display.height <= 32:
+        _bm = int(s.get("button_mode", 0))
+        button_mode_html = _selrow(T["button_behavior_label"], "button_mode",
+                                   _opt(0, _bm, T["turn_off_short"]) + _opt(1, _bm, T["switch_mode"]), nb=True)
+        button_mode_html += '<div class="toggle-row" style="padding-top:0"><small>For a short press. A long press always closes the app.</small></div>'
 
     # navbar led toggle: on_off_counter == 0 means display currently off
     led_off_cls = "" if int(varinit.on_off_counter) else " led-off"
@@ -760,6 +767,10 @@ def html():
         "HTML_CLASS": _html_cls(),
         "MINS_VAL": str(s["mins"]),
         "OPS_JSON": ops_json, "STN_JSON": stn_json,
+        # Station search runs in the browser, straight against the data server (quicker than
+        # through the board). Empty: the board searches, for skins with their own station search.
+        "SEARCH_DS": "" if (varinit.active_skin_ns and "search_station" in varinit.active_skin_ns) else "http://%s:%d" % functions.data_server(),
+        "T_SEL_STN": varinit.dicts.language[s["language"]]["display"]["select_station"].replace("'", "\\'"),
         
     }
     _out = []

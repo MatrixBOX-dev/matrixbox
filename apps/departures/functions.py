@@ -1267,7 +1267,7 @@ def abbreviate_dest(text, max_px):
 
 def _scroll_icon(row):
     # Vehicle icon in front of the line ID in the scroll view (same colour as the text).
-    if not int(varinit.settings.get("list_icons", 1)) or len(row) <= 10: return ""
+    if not int(varinit.settings.get("list_icons", 0)) or len(row) <= 10: return ""
     _i = dicts.LIST_ICONS.get(row[10], "")
     return _i + BLANK if _i else ""
 
@@ -1664,7 +1664,7 @@ def _list_mode(mini=False, half=False):
     multi_station_line_id = half and varinit.display.width > 64 and _show_line
     # Vehicle icons: in the list in every font (the XS and stations side by side too), not
     # rotated too; they take a column of LIST_ICON_W pixels before the line ID.
-    _icon_w = LIST_ICON_W[2 if mini else (0 if large_list else 1)] if (int(varinit.settings.get("list_icons", 1))
+    _icon_w = LIST_ICON_W[2 if mini else (0 if large_list else 1)] if (int(varinit.settings.get("list_icons", 0))
                                                    ) else 0
     varinit.currentfont = 1
     if mini: varinit.currentfont = 2
@@ -1948,8 +1948,8 @@ def _list_mode(mini=False, half=False):
                 _cmap = {"white": "brightwhite", "gray": "white", "orange": "yellow"}
                 min_color = _cmap.get(varinit.settings.get("mins_color"), "white" if varinit.settings.get("listcolor_time", 0) else "yellow")
                 lin_color = _cmap.get(varinit.settings.get("line_color"), "white" if varinit.settings["listcolor"] else "yellow")
-                # White, grey or orange (the text colour). Older saved values: yellow = orange.
-                icon_color = _cmap.get(varinit.settings.get("icon_color"), "yellow")
+                # White, grey or orange (the text colour). Not set yet: grey, the standard.
+                icon_color = _cmap.get(varinit.settings.get("icon_color"), "white")
                 # Destination name: white, grey or orange (the text colour); not for status texts.
                 dest_color = False if is_msg_row else {"white": "brightwhite", "gray": "white"}.get(varinit.settings.get("dest_color"), False)
                 clock_color = {"gray": "white", "orange": "yellow", "yellow": "yellow"}.get(varinit.settings.get("clock_row_color", "white"), "brightwhite")
