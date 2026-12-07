@@ -181,6 +181,23 @@ screensaver = time.monotonic()
 # It opens by itself at power-on without WiFi, and closes when WiFi connects.
 SETUP_ENTRY = "WiFi setup"
 setup_open = False
+# "Restart" is an entry in the same list: holding the button on it restarts the board
+# (after an update, say, without pulling the USB cable).
+RESTART_ENTRY = "Restart"
+
+def restart_board():
+    clearscreen(lines=True)
+    logo_static()
+    # A button that is still down when the board starts unlocks the drive (boot.py), and the
+    # board could then not save settings or install updates. So the restart waits for the release.
+    pprint("Release button", line=-1, color="orange", clear=True, _refresh=True)
+    _up = time.monotonic()
+    while time.monotonic() - _up < 0.5:           # released, and still released half a second later
+        if time_button(): _up = time.monotonic()
+        time.sleep(0.02)
+    pprint("Restarting...", line=-1, color="orange", clear=True, _refresh=True)
+    time.sleep(0.5)
+    microcontroller.reset()                        # (boot.py clears the web page's "restart needed" mark)
 
 def open_setup():
     global setup_open
@@ -197,13 +214,13 @@ def close_setup():
     render_home_screen()
 
 def _menu(setup_first=False):
-    # The entries of the start page: the installed apps and "WiFi setup". The list is made
+    # The entries of the start page: the installed apps, "WiFi setup" and "Restart". The list is made
     # on first use (and again after an app was installed or removed, which empties it).
     # setup_first turns it so that "WiFi setup" is the entry shown.
     m = getattr(load_settings, "installed_apps_list", None)     # not there before first use
     if m is None: m = []
     if SETUP_ENTRY not in m:
-        m = [a for a in installed_apps() if a != "No apps found"] + [SETUP_ENTRY]
+        m = [a for a in installed_apps() if a != "No apps found"] + [SETUP_ENTRY, RESTART_ENTRY]
         load_settings.installed_apps_list = m
         setup_first = setup_first or not wifi.radio.connected
     if setup_first:
@@ -347,6 +364,7 @@ def next_program_in_list(run=False):
     m = _menu()
     if run:
         if m[0] == SETUP_ENTRY: open_setup()
+        elif m[0] == RESTART_ENTRY: restart_board()
         else: load_settings.app_running = m[0]
         return
     print(m)

@@ -61,7 +61,7 @@ def _app_ver_data(path):
     try:
         for f in os.listdir(path):
             if f[0] == "v" and f[1:2].isdigit():
-                with open(path + "/" + f) as fh:
+                with open((path if path.endswith("/") else path + "/") + f) as fh:
                     return json.loads(fh.read())
     except: pass
     return {}
@@ -599,14 +599,34 @@ def _third_party_app_metadata(app):
         raise ValueError("third-party app version info is not an object")
     return raw, files, prefix, version_file[1:], metadata
 
-def _ver_detail_html(data, ver):
+def _ver_changes(data, ver, since=""):
+    """[(version, [changes])] to show for version `ver`. With `since` (the installed version, when
+    an update is waiting): every version after `since` up to `ver`, newest first."""
+    out = []
+    if since:
+        try:
+            lo, hi = float(since), float(ver)
+            found = []
+            for k in data:
+                if k[:1] == "v" and isinstance(data[k], list) and data[k]:
+                    try: f = float(k[1:])
+                    except ValueError: continue
+                    if lo < f <= hi: found.append((f, k))
+            found.sort()
+            out = [(k[1:], data[k]) for f, k in reversed(found)]
+        except Exception as e:
+            print("version notes:", e)
+            out = []
+    if not out and data.get("v" + ver): out = [(ver, data["v" + ver])]
+    return out
+
+def _ver_detail_html(data, ver, since=""):
     html = ""
     desc = data.get("description", "")
     if desc:
         html += '<div style="font-size:.75rem;color:var(--muted);margin-top:3px">' + desc + '</div>'
-    changes = data.get("v" + ver, [])
-    if changes:
-        lines = "v" + ver + ":<br>" + "<br>".join(["-" + c for c in changes])
+    for _v, changes in _ver_changes(data, ver, since):
+        lines = "v" + _v + ":<br>" + "<br>".join(["-" + c for c in changes])
         html += '<div style="font-size:.71rem;color:#888;margin-top:4px;line-height:1.6">' + lines + '</div>'
     return html
 
@@ -641,15 +661,27 @@ def list_available_apps(apps):
     sys_l = _app_ver("lib") or _app_ver("/")
     sys_r = remote_vers.get("/", "")
     sys_ver = 'v' + sys_l if sys_l else 'system'
-    if sys_r and sys_l and sys_r != sys_l:
+    _sys_update = bool(sys_r and sys_l and sys_r != sys_l)
+    if _sys_update:
         sys_ver += ' &#x2192; v' + sys_r
         sys_btn = '<button class="btn btn-sm" style="background:var(--accent);color:#000" onclick="installsystem(event)">Update</button>'
     else:
         sys_btn = '<button class="btn btn-sm btn-warning" onclick="installsystem(event)">Reinstall</button>'
-    applist = '<div class="download-item"><div><span class="download-name">System</span><div style="font-size:.7rem;color:var(--accent);margin-top:2px">' + sys_ver + '</div></div>' + sys_btn + """\n    <script>function installsystem(e){_busyWait("/?install=system",e.currentTarget)}</script></div>"""
+    # What is new, under the row, as for the apps: with an update waiting the changes of every
+    # version after the installed one, otherwise those of the installed version. The notes are
+    # in the system's version file (v1.xxx in the top folder), fetched by the page like an app's.
+    _rvd = getattr(load_settings, 'remote_ver_data', {})
+    _sys_show = sys_r if _sys_update else (sys_l or sys_r)
+    _sys_since = sys_l if _sys_update else ""
+    _sys_vd = _rvd.get("system", {}) or _app_ver_data("/")
+    applist = ('<div class="download-item" style="flex-direction:column;align-items:stretch"><div style="display:flex;align-items:flex-start;justify-content:space-between">'
+               + '<div><span id="ic-system" style="display:contents"></span><span class="download-name">System</span><div style="font-size:.7rem;color:var(--accent);margin-top:2px">' + sys_ver + '</div></div>'
+               + '<div style="flex-shrink:0;margin-left:8px">' + sys_btn + '</div>'
+               + """<script>function installsystem(e){_busyWait("/?install=system",e.currentTarget)}</script></div>"""
+               + '<div id="dt-system" data-ver="' + _sys_show + '" data-from="' + _sys_since + '">' + _ver_detail_html(_sys_vd, _sys_show, _sys_since) + '</div></div>')
 
     pending = []
-    _rvd = getattr(load_settings, 'remote_ver_data', {})
+    if sys_r and "system" not in _rvd: pending.append(["system", sys_r])
     for dir in apps:
         if dir == "/" or dir == "lib": continue
         r_ver = remote_vers.get(dir, "")
@@ -668,7 +700,10 @@ def list_available_apps(apps):
             else:
                 upd_btn = '<button class="btn btn-sm btn-warning" onclick="install'+dir+'(event)">Reinstall</button>'
             _vd = getattr(load_settings, 'remote_ver_data', {}).get(dir, {}) or _app_ver_data(dir)
-            _vdh = _ver_detail_html(_vd, l_ver or r_ver)
+            # an update is waiting: show what the new version brings (every version after the installed one)
+            _upd = bool(r_ver and l_ver and r_ver != l_ver)
+            _show, _since = (r_ver, l_ver) if _upd else (l_ver or r_ver, "")
+            _vdh = _ver_detail_html(_vd, _show, _since)
             _vn = f'v{l_ver}' if l_ver else ''
             _vn_span = f'<span style="font-size:.75rem;color:var(--accent);font-weight:600;margin-left:6px">{_vn}</span>' if _vn else ''
             _upd_note = f'<div style="font-size:.7rem;color:var(--accent);margin-top:1px">&#x2192; v{r_ver} available</div>' if (r_ver and l_ver and r_ver != l_ver) else ''
@@ -676,7 +711,7 @@ def list_available_apps(apps):
             _vrow = f'<div><span class="download-name">{dir}</span>{_vn_span}</div><div style="font-size:.7rem;color:var(--muted);margin-top:1px">{sz}</div>{_upd_note}'
             applist += f'<div class="download-item" style="flex-direction:column;align-items:stretch"><div style="display:flex;align-items:flex-start;justify-content:space-between"><div style="display:flex;min-width:0;flex:1">{_icon_html}<div style="min-width:0">{_vrow}</div></div><div style="display:flex;gap:6px;flex-shrink:0;margin-left:8px">' + _run_button_html(dir) + upd_btn + """<button class="btn btn-sm" style="background:#000;color:#fff;padding:7px 9px;box-shadow:none" onclick="if(confirm('Delete """+dir+"""?'))del"""+dir+"""(event)">&#x2715;</button>
 <script>function install"""+dir+"""(e){_busyWait("/?install="""+dir+"""",e.currentTarget)}
-function del"""+dir+"""(e){_busyWait("/?delete="""+dir+"""",e.currentTarget)}</script></div></div>""" + '<div id="dt-' + dir + '" data-ver="' + (l_ver or r_ver) + '">' + _vdh + '</div></div>'
+function del"""+dir+"""(e){_busyWait("/?delete="""+dir+"""",e.currentTarget)}</script></div></div>""" + '<div id="dt-' + dir + '" data-ver="' + _show + '" data-from="' + _since + '">' + _vdh + '</div></div>'
         else:
             _vd = getattr(load_settings, 'remote_ver_data', {}).get(dir, {})
             _vdh = _ver_detail_html(_vd, r_ver)
@@ -1369,10 +1404,18 @@ function _sdApply(a,v){
     ic.textContent='';
     dt.textContent='';
     if(v.description){p=document.createElement('div');p.style.cssText='font-size:.75rem;color:var(--muted);margin-top:3px';p.textContent=v.description;dt.appendChild(p);}
-    c=v['v'+dt.getAttribute('data-ver')];
-    if(c&&c.length){
+    // data-from (the installed version, when an update waits): every version after it, newest first
+    var ver=dt.getAttribute('data-ver'),fr=dt.getAttribute('data-from'),list=[],lo,hi,f,j;
+    if(fr){
+        lo=parseFloat(fr);hi=parseFloat(ver);
+        for(k in v){if(k.charAt(0)==='v'&&Array.isArray(v[k])&&v[k].length){f=parseFloat(k.slice(1));if(f>lo&&f<=hi)list.push([f,k.slice(1),v[k]]);}}
+        list.sort(function(a,b){return b[0]-a[0]});
+    }
+    if(!list.length&&v['v'+ver]&&v['v'+ver].length)list=[[0,ver,v['v'+ver]]];
+    for(j=0;j<list.length;j++){
+        c=list[j][2];
         p=document.createElement('div');p.style.cssText='font-size:.71rem;color:#888;margin-top:4px;line-height:1.6';
-        p.appendChild(document.createTextNode('v'+dt.getAttribute('data-ver')+':'));
+        p.appendChild(document.createTextNode('v'+list[j][1]+':'));
         for(k=0;k<c.length;k++){p.appendChild(document.createElement('br'));p.appendChild(document.createTextNode('-'+c[k]));}
         dt.appendChild(p);
     }
@@ -1397,7 +1440,7 @@ function _sdRun(base,apps){
         get('/f/store-detail?app='+encodeURIComponent(miss[i])).then(function(d){_sdApply(miss[i],d)}).catch(function(){}).then(function(){slow(i+1)});
     }
     Promise.all(apps.map(function(x){
-        return get(base+'apps/'+x[0]+'/v'+x[1]).then(function(d){_sdApply(x[0],d)}).catch(function(){miss.push(x[0])});
+        return get(base+(x[0]==='system'?'':'apps/'+x[0]+'/')+'v'+x[1]).then(function(d){_sdApply(x[0],d)}).catch(function(){miss.push(x[0])});
     })).then(function(){slow(0)});
 }
 // GitHub is asked by the browser, not by the board: while the board downloads, it answers nothing
@@ -1522,7 +1565,9 @@ def _f_store_from_browser(request):
 def _f_store_detail(request):
     # Fallback for browsers that cannot reach raw.githubusercontent.com directly
     app = request.params.get("app", "")
-    ver = getattr(load_settings, 'remote_versions', {}).get(app, "")
+    # "system": the system's own version file, which is in the top folder of the repository
+    _path = "" if app == "system" else "apps/" + app + "/"
+    ver = getattr(load_settings, 'remote_versions', {}).get("/" if app == "system" else app, "")
     if not ver or app in ("/", "lib"):
         return (404, {}, "{}")
     cache = getattr(load_settings, 'remote_ver_data', None)
@@ -1530,7 +1575,7 @@ def _f_store_detail(request):
         cache = load_settings.remote_ver_data = {}
     if app not in cache:
         try:
-            vr = requests.get(settings["repository_url"] + "apps/" + app + "/v" + ver, headers={"User-Agent": "MatrixBox"}, timeout=5)
+            vr = requests.get(settings["repository_url"] + _path + "v" + ver, headers={"User-Agent": "MatrixBox"}, timeout=5)
             try:
                 cache[app] = json.loads(vr.text)
             finally:

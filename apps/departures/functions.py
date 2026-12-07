@@ -489,8 +489,15 @@ def sysprint(_string, line, color=True, cls=False, shading=False, _refresh=True,
     refresh() if _refresh else None
     time.sleep(_delay)
 
-def switch(_screen=True, _cls=False, force=False, wifi_screen=False):
+def switch(_screen=True, _cls=False, force=False, wifi_screen=False, animate=True):
     def bounce(direction):
+        if not animate:
+            # In one step, without the slide (the status page when the app starts)
+            varinit.tg1.y += 32 * direction
+            varinit.tg2.y += 32 * direction
+            varinit.tg3.y += 32 * direction
+            refresh()
+            return
         for x in range(32):
             varinit.tg1.y -= -direction
             varinit.tg2.y -= -direction
