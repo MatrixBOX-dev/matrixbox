@@ -193,16 +193,19 @@ _CSS = """<style>
 .term{display:flex;flex-direction:column;min-height:0;font-family:'Cascadia Mono','Fira Code','Consolas',monospace;font-size:.85rem;line-height:1.6;color:var(--text)}
 .term-embed{height:62vh;flex:none;border:1px solid var(--border);border-radius:var(--r);overflow:hidden;margin-bottom:12px;background:var(--surface)}
 #chat-setup{flex-shrink:0;border-bottom:1px solid var(--border);padding:8px 14px;background:var(--surface);font-family:'Segoe UI',system-ui,-apple-system,sans-serif}
-#chat-setup .setup-acts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;text-transform:none;letter-spacing:0}
+#chat-setup .setup-head{display:flex;align-items:center;gap:12px}
+#chat-setup .setup-text{flex:1 1 auto;min-width:0}
+#chat-setup .setup-text[hidden]{display:none}
+#chat-setup .setup-acts{display:flex;gap:6px;flex-wrap:nowrap;flex:none;margin-left:auto;text-transform:none;letter-spacing:0}
 #chat-setup .setup-body{margin-top:8px}
 #chat-setup .setup-body[hidden]{display:none}
 #chat-setup .setup-title{margin:0;color:var(--text);font-size:.85rem;font-weight:600}
-#chat-setup .setup-help{color:var(--muted);font-size:.75rem;margin:2px 0 8px}
+#chat-setup .setup-help{color:var(--muted);font-size:.75rem;margin:2px 0 0}
 #chat-setup .setup-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:8px;align-items:center}
 #chat-setup .setup-row input,#chat-setup .setup-row select{width:100%;height:34px;margin:0;padding:0 10px;font-size:.85rem;background:var(--surface2);border:1.5px solid var(--border);border-radius:var(--r);color:var(--text);box-sizing:border-box;min-width:0}
 #key-in{-webkit-text-security:disc;text-security:disc}
 #key-in:placeholder-shown{-webkit-text-security:none;text-security:none}
-@media (max-width:520px){#chat-setup .setup-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}#key-save{grid-column:1/-1;justify-self:end}#chat-setup .setup-acts{flex-wrap:nowrap}#chat-setup .setup-acts .btn{flex:1 1 0;min-width:0;padding-left:4px;padding-right:4px}}
+@media (max-width:520px){#chat-setup .setup-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}#key-save{grid-column:1/-1;justify-self:end}#chat-setup .setup-head{flex-direction:column;align-items:stretch;gap:8px}#chat-setup .setup-acts{order:-1;margin-left:0}#chat-setup .setup-acts .btn{flex:1 1 0;min-width:0;padding-left:4px;padding-right:4px}}
 #chat-output{flex:1;overflow-y:auto;padding:14px 16px;white-space:pre-wrap;word-break:break-word;min-height:0}
 #chat-output .you{color:var(--accent);margin-top:8px}
 #chat-output .ai{margin:2px 0}
@@ -234,10 +237,14 @@ body{display:flex;flex-direction:column;height:100vh;height:100dvh;min-height:0!
 # and ignores autocomplete="off" there. A text field it leaves alone.
 _BODY = """<div class="__CLS__">
 <div id="chat-setup">
-<div class="setup-acts"><button type="button" class="btn btn-sm" id="chat-clear">New chat</button><button type="button" class="btn btn-sm" id="chat-pull">Pull prompt</button><button type="button" class="btn btn-sm" id="chat-setup-toggle" aria-controls="chat-setup-body" aria-expanded="__SETUP_EXPANDED__">Key &amp; model</button></div>
-<div class="setup-body" id="chat-setup-body"__SETUP_HIDDEN__>
+<div class="setup-head">
+<div class="setup-text" id="chat-setup-text"__SETUP_HIDDEN__>
 <p class="setup-title">Key &amp; model</p>
 <p class="setup-help">Enter a key to load the models. Keys are stored on the device, not encrypted.</p>
+</div>
+<div class="setup-acts"><button type="button" class="btn btn-sm" id="chat-clear">New chat</button><button type="button" class="btn btn-sm" id="chat-pull">Pull prompt</button><button type="button" class="btn btn-sm" id="chat-setup-toggle" aria-controls="chat-setup-body" aria-expanded="__SETUP_EXPANDED__">Key &amp; model</button></div>
+</div>
+<div class="setup-body" id="chat-setup-body"__SETUP_HIDDEN__>
 <div class="setup-row">
 <input type="text" id="key-in" name="mbx-agent-key" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" data-form-type="other" placeholder="Anthropic API key (sk-ant-...)" aria-label="Anthropic API key">
 <select id="model-sel" aria-label="Model"></select>
@@ -426,6 +433,7 @@ keySave.addEventListener('click', function () {
 document.getElementById('chat-setup-toggle').addEventListener('click', function (ev) {
   var body = document.getElementById('chat-setup-body'), show = body.hidden;
   body.hidden = !show;
+  document.getElementById('chat-setup-text').hidden = !show;
   ev.currentTarget.setAttribute('aria-expanded', String(show));
 });
 fillModels(SAVED_MODEL ? [SAVED_MODEL] : [], SAVED_MODEL);
