@@ -1800,7 +1800,7 @@ def _list_mode(mini=False, half=False):
                         _w = strlen(_a[1][:line_len()])
                         if _w > _max_lw: _max_lw = _w
                 if large_list: line_col = (_max_lw + 6) if (_max_lw and line_len()) else 0
-                else: line_col = _max_lw + 2 if _max_lw else 0       # mini: 3 dark columns before the name, as on the XS
+                else: line_col = _max_lw + 1 if _max_lw else 0       # mini: line ID, one free column, then icon/name
             else:
                 line_col = 0
 
@@ -1881,7 +1881,7 @@ def _list_mode(mini=False, half=False):
                     _w = varinit.if_long if varinit.rotated else varinit.display.width
                     _max_px = _w - strlen(all[3])
                     if xs_line_id and not (is_clock_row or is_msg_row):
-                        _max_px -= _xs_max_lw + 2
+                        _max_px -= _xs_max_lw + (1 if mini else 2)
                     _max_px -= _iw
                     all[2] = abbreviate_dest(all[2], _max_px)
                     if (_dest_scroll and not (is_clock_row or is_msg_row)
@@ -1901,7 +1901,7 @@ def _list_mode(mini=False, half=False):
                         while len(all[2]) > 0 and _lw(all[2]) > max(0, _max_px):
                             all[2] = all[2][:-1]
                 elif not half:
-                    _line_col_w = 0 if (is_clock_row or is_msg_row or not line_len()) else _norm_max_lw + (2 if mini else 3)
+                    _line_col_w = 0 if (is_clock_row or is_msg_row or not line_len()) else _norm_max_lw + 1
                     _max_px = varinit.if_long - strlen(all[3]) - _line_col_w - 2 - _iw
                     _full_dest_w = strlen(all[2])
                     if not (_dest_scroll and _full_dest_w > max(0, _max_px)):
@@ -1966,19 +1966,19 @@ def _list_mode(mini=False, half=False):
                     line = ""
                     if xs_line_id:
                         line = all[1][:line_len()]
-                        added_space_w = _xs_max_lw + 2
+                        added_space_w = _xs_max_lw + (1 if mini else 2)
                         _line_w = _xs_max_lw
                 elif mini:
-                    added_space_w = _norm_max_lw + 2
+                    added_space_w = _norm_max_lw + 1
                     _line_w = _norm_max_lw
                     if half:
                         added_space_w = (_col_l - multiple_offset) + (line_col if multi_station_line_id else 0)
-                        _line_w = (line_col - 2) if (multi_station_line_id and line_col) else 0
+                        _line_w = (line_col - 1) if (multi_station_line_id and line_col) else 0
                 elif large_list:
                     added_space_w = line_col
                     _line_w = (line_col - 6) if line_col else 0
                 else:
-                    added_space_w = _norm_max_lw + 3
+                    added_space_w = _norm_max_lw + 1
                     _line_w = _norm_max_lw
                 if not line_len():
                     added_space_w = (_col_l - multiple_offset) if half else 0
