@@ -147,6 +147,7 @@ PAGE_TPL = """<!DOCTYPE html>
 </div><div class="col">{DIRECTION_SECTION}</div></div>
 <small style="display:block;margin-top:6px">Direction works with SL (Stockholm), Vienna and, in Germany, VRR, KVV, VVO, GVH, BSVG, HVV and RMV. With most other operators every direction is shown, whatever is chosen here.</small></div>
 <div class="sep" style="margin-top:14px"></div>
+{LIST_ICONS_CHK}
 {CLOCKTIME_CHK}
 {DISRUPTIONS}
 
@@ -590,6 +591,10 @@ def html():
     # On: minutes left ("3 min"); off: the clock time ("14:05"). The setting stores the opposite (clocktime).
     clock_html = _chk("clocktime", 1 - int(s["clocktime"]), "/?clocktime=switch", "Countdown<br><small>On: minutes left, as \u201c3 min\u201d. Off: the clock time, as \u201c14:05\u201d.</small>")
 
+    # vehicle icons in the list (train, metro, tram, bus, ferry); boards wider than 64 px only,
+    # the XS has no small list font
+    list_icons_html = _chk("list_icons", s.get("list_icons", 1), "/?list_icons=switch", "Vehicle icons<br><small>Shows a small train, metro, tram, bus or ferry before the line ID. Only works in list mode with the small font size.</small>") if if_long > 64 else ""
+
     # deviations (SL only)
     # (the option itself is built once, with the SL section above)
 
@@ -702,7 +707,7 @@ def html():
         "DIRECTION_SECTION": dir_html,
         "SCROLL_SECTION": scroll_html,
         "T_TRAFFIC_TYPES": T["traffic_types"],
-        "SKIN_SECTION": skin_html, "CLOCKTIME_CHK": clock_html,
+        "SKIN_SECTION": skin_html, "CLOCKTIME_CHK": clock_html, "LIST_ICONS_CHK": list_icons_html,
         "DLR_SETTINGS_SECTION": dlr_settings_html,
         "VBZ_SETTINGS_SECTION": vbz_settings_html,
         "UBAHN_SETTINGS_SECTION": ubahn_settings_html,

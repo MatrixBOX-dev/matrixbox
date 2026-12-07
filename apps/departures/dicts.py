@@ -8,6 +8,59 @@ try:
     font_large.update(font_cyrillic.large); font_small.update(font_cyrillic.small); font_mini.update(font_cyrillic.mini)
     del font_cyrillic.large, font_cyrillic.small, font_cyrillic.mini
 except Exception as e: print("Cyrillic letters not loaded:", e)
+# Vehicle icons for the list in the small font (setting "list_icons"). Each is a glyph of
+# font_small, 11 wide: an empty column, 9 columns of picture and an empty column (the line ID
+# that follows starts with one of its own). Keys are private-use characters, by transport mode.
+LIST_ICONS = {"TRAIN": "\ue000", "METRO": "\ue001", "TRAM": "\ue002", "BUS": "\ue003", "SHIP": "\ue004"}
+_list_icon_glyphs = {
+    "\ue000": [11,   # train
+        0b00111110000,
+        0b01000001000,
+        0b01000001000,
+        0b01111111000,
+        0b01011101000,
+        0b00111110000,
+        0b10101010100,
+        0b00000000000],
+    "\ue001": [11,   # metro
+        0b00111110000,
+        0b01000001000,
+        0b10011100100,
+        0b10100010100,
+        0b10111110100,
+        0b10101010100,
+        0b10111110100,
+        0b00000000000],
+    "\ue002": [11,   # tram
+        0b00011100000,
+        0b00001000000,
+        0b00111110000,
+        0b01000001000,
+        0b01000001000,
+        0b01011101000,
+        0b00111110000,
+        0b00000000000],
+    "\ue003": [11,   # bus
+        0b01111111000,
+        0b01000001000,
+        0b01000001000,
+        0b01111111000,
+        0b01011101000,
+        0b01111111000,
+        0b01100011000,
+        0b00000000000],
+    "\ue004": [11,   # ship
+        0b00001000000,
+        0b00011100000,
+        0b01111111000,
+        0b01010101000,
+        0b11111111100,
+        0b01111111000,
+        0b00111110000,
+        0b00000000000],
+}
+font_small.update(_list_icon_glyphs)
+del _list_icon_glyphs
 station_names_dict = {
           'Hässelby strand': 'Hässelby str.', 
           'Skärmarbrink': 'Skärmarbr.',
@@ -151,6 +204,7 @@ settingstxt = {"password": "none",
             "ubahn_countdown_style": 0,
 
             "clocktime": 0, 
+            "list_icons": 1,    # vehicle icons in the list with the small font
 
             "user": "", 
             "data_host": "", 

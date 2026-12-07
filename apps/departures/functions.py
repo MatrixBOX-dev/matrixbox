@@ -31,6 +31,7 @@ def strlen(_string):
 
 LOGO_CHAR = "Ⓜ"
 LOGO_CHAR = "🇹"
+LIST_ICON_W = 11      # width of a vehicle icon glyph in font_small (see dicts.LIST_ICONS)
 
 def temperature_check():
     if round(microcontroller.cpu.temperature) > varinit.temperature_threshold: 
@@ -1073,7 +1074,9 @@ def traffic_parser(data, traffic_type, num="1"):
                 if isinstance(_late, int): _late = ("+" if _late >= 0 else "") + str(_late)
                 dep = ["0", str(line["id"]), all["destination"], _minsleft, str(all["direction_code"]), all.get("color", ""), str(_late), delay,
                        # for skins: the platform (operators that send one) and the departure as clock time
-                       str(all.get("platform") or ""), str(all["expected"].split("T")[1][:5])]
+                       str(all.get("platform") or ""), str(all["expected"].split("T")[1][:5]),
+                       # the transport mode, for the vehicle icon in the list
+                       str(line["transport_mode"])]
                 _strip_dest = varinit.settings.get("strip_dest", [])
                 if isinstance(_strip_dest, list):
                     for _sd in sorted(_strip_dest, key=lambda p: -len(str(p))):
@@ -1607,6 +1610,11 @@ def list_mode(mini=False, half=False):
                     and int(varinit.settings.get("multi_station_line_id", 0)) and int(varinit.settings["line_length"])
     _show_line = not varinit.rotated and (varinit.display.width > 64 or xs_line_id) \
                  and (not half or multi_station_line_id)
+    # Vehicle icons: only in the list with the small font (not mini, not large, one station
+    # across the full width); they take a column of LIST_ICON_W pixels before the line ID.
+    _icon_w = LIST_ICON_W if (int(varinit.settings.get("list_icons", 1)) and not mini and not half
+                              and not large_list and not varinit.rotated
+                              and varinit.display.width > 64) else 0
     varinit.currentfont = 1
     if mini: varinit.currentfont = 2
     elif large_list: varinit.currentfont = 0
@@ -1775,6 +1783,7 @@ def list_mode(mini=False, half=False):
 
                 is_clock_row = len(all) > 4 and all[4] == CLOCK_ROW_MARK
                 is_msg_row = len(all) > 4 and all[4] == MSG_ROW_MARK
+                _iw = 0 if (is_clock_row or is_msg_row) else _icon_w
                 if is_clock_row and int(record) != 1: continue
                 all[2] = all[2].split('(')[0].split(" via")[0]#.lower()
                 _strip_dest = varinit.settings.get("strip_dest", [])
@@ -1835,7 +1844,7 @@ def list_mode(mini=False, half=False):
                             all[2] = all[2][:-1]
                 elif not half:
                     _line_col_w = 0 if (is_clock_row or is_msg_row or not varinit.settings["line_length"]) else _norm_max_lw + (4 if mini else 3)
-                    _max_px = varinit.if_long - strlen(all[3]) - _line_col_w - 2
+                    _max_px = varinit.if_long - strlen(all[3]) - _line_col_w - 2 - _iw
                     _full_dest_w = strlen(all[2])
                     if not (_dest_scroll and _full_dest_w > max(0, _max_px)):
                         all[2] = abbreviate_dest(all[2], _max_px)
@@ -1917,6 +1926,12 @@ def list_mode(mini=False, half=False):
                     added_space_w = (_col_l - multiple_offset) if half else 0
                     line = ""
 
+                _icon = ""
+                if _iw:
+                    _icon = dicts.LIST_ICONS.get(all[10], "") if len(all) > 10 else ""
+                    added_space_w += _iw
+                    _line_x += _iw
+
                 _use_tg = (_dest_scroll and not half and not varinit.rotated
                            and x < len(varinit.dest_tgs)
                            and _full_dest_w > max(0, _max_px))
@@ -1949,6 +1964,9 @@ def list_mode(mini=False, half=False):
                     if _show_line:
                         renderstring(line, 100+x, 0, 0, inv, mini=mini,
                                      sys_msg=lin_color, target_bmp=varinit.overlay_bmp, start_x=_line_x)
+                    if _icon:
+                        renderstring(_icon, 100+x, 0, 0, inv, mini=mini,
+                                     sys_msg=lin_color, target_bmp=varinit.overlay_bmp, start_x=_col_l)
                     _mask_overlay(_clip_r, varinit.display.width if _xs else varinit.if_long, x * _row_step, (x + 1) * _row_step)
                     # One column past the start: every glyph begins with an empty column, so a
                     # name at rest starts there. Without it a moving name shows one pixel further
@@ -1983,6 +2001,8 @@ def list_mode(mini=False, half=False):
                         renderstring(dest, 100+x, 0, 0, inv, mini=mini, sys_msg=(clock_color if is_clock_row else False), start_x=multiple_offset + added_space_w)
                     if _show_line:
                         renderstring(line, 100+x, 0, 0, inv, mini=mini, sys_msg=lin_color, start_x=_line_x)
+                    if _icon:
+                        renderstring(_icon, 100+x, 0, 0, inv, mini=mini, sys_msg=lin_color, start_x=_col_l)
                 if x > varinit.if_tall // 8 - 1: continue
 
     except Exception as e: print("ERROR ", e)
