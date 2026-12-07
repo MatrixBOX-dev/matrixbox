@@ -341,8 +341,7 @@ def _fetch_idle():
 
 def ticker_wanted():
     try:
-        return (not varinit.rotated
-                and int(varinit.settings.get("show_msgs", 0))
+        return (int(varinit.settings.get("show_msgs", 0))
                 and varinit.settings["stations"]["1"]["operator"] in ("sl", "vt")
                 and varinit.shared["nightcount"] < 2
                 and getattr(varinit, "ticker_tg", None) is not None)
@@ -538,6 +537,9 @@ def skins_allowed():
     return varinit.if_long > 64
 
 def get_skin():
+    # Rotated 90 or 270 degrees: always the list. The chosen display style is kept and comes
+    # back at 0 and 180 degrees.
+    if varinit.rotated: return "list"
     _skin = varinit.settings.get("skin", "list" if int(varinit.settings.get("listmode", 0)) else "scroll")
     if _skin == "cyrillic": _skin = "list"       # was a "skin" that only added letters; they are built in now
     if _skin not in ("scroll", "list") and not skins_allowed(): return "list"
@@ -794,7 +796,7 @@ def disp_init():
     varinit.dest_scroll_state = {}  # row_x -> {"overflow": int, "pos": int, "pause_end": float, "start_x": int}
     # Traffic disruption messages: one row high, above the list, black behind the text.
     varinit.ticker_tg = None
-    if not varinit.rotated:
+    if True:      # (also on a rotated display: the row follows the screen's own width and height)
         try:
             varinit.ticker_palette = displayio.Palette(2)
             varinit.ticker_palette[0] = 0x000000

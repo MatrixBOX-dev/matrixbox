@@ -600,7 +600,18 @@ def huvudsidan(request):
         varinit.if_tall = varinit.display.height
         varinit.rotated = new_r in (90, 270)
         if varinit.rotated:
+            # 90 and 270 degrees: only the list. A skin leaves the screen; the chosen display
+            # style stays in the settings for 0 and 180 degrees.
             varinit.settings["listmode"] = 1
+            if varinit.active_skin_ns:
+                try: varinit.active_skin_ns["on_exit"]()
+                except Exception as e: print("Skin on_exit error:", e)
+            varinit.active_skin_id = None
+            varinit.active_skin_ns = None
+            varinit.scroll2_on = False
+        else:
+            # Back at 0 or 180 degrees: the chosen display style again.
+            functions.set_skin(functions.get_skin())
         functions.colors()
         functions.switch(force=True)
         return (200, {}, "")

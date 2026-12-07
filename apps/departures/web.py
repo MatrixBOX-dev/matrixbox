@@ -132,7 +132,7 @@ PAGE_TPL = """<!DOCTYPE html>
 </div>
 <div class="card">
 <div class="section-title">{T_APPEARANCE}</div>
-<div class="toggle-row"><span class="toggle-label">{T_ROTATION}</span><button type="button" class="btn btn-sm btn-dark" data-u="/?rotate=1">Rotate</button></div>
+<div class="toggle-row"><span class="toggle-label">{T_ROTATION}</span><button type="button" class="btn btn-sm btn-dark" data-u="/?rotate=1" data-reload="1">Rotate</button></div>
 {SKIN_SECTION}
 {FONT_SIZE_ROW}
 {VBZ_SETTINGS_SECTION}
@@ -212,7 +212,7 @@ function updateMultipleControls(){var enabled=!!(mc&&mc.checked);var sb=document
 if(mc)mc.addEventListener('change',updateMultipleControls);
 // List font: only for the list, and not with stations side by side (they always use the mini font)
 var ml=document.getElementById('merged_list');
-function updFont(){var fz=document.getElementById('font_size'),s2=document.getElementById('skin_select');if(fz)fz.disabled=(s2&&s2.value!=='list')||!!(mc&&mc.checked&&!(ml&&ml.checked));}
+function updFont(){var fz=document.getElementById('font_size'),s2=document.getElementById('skin_select');if(fz&&s2&&s2.disabled){fz.disabled=false;return;}if(fz)fz.disabled=(s2&&s2.value!=='list')||!!(mc&&mc.checked&&!(ml&&ml.checked));}
 if(mc)mc.addEventListener('change',updFont);if(ml)ml.addEventListener('change',updFont);
 var sk=document.getElementById('skin_select');if(sk)sk.addEventListener('change',function(){currentSkin=sk.value;updFont();updateMultipleControls();var d=document.getElementById('dlr_settings_rows');if(d)d.style.display=sk.value==='tfl_dlr'?'':'none';var vb=document.getElementById('vbz_settings_rows');if(vb)vb.style.display=sk.value==='vbz'?'':'none';var ub=document.getElementById('ubahn_settings_rows');if(ub)ub.style.display=sk.value==='ubahn'?'':'none';var dp=document.getElementById('dsa_provider_picker');if(dp)dp.style.display=sk.value==='dsa'?'':'none';});
 function setFont(v,el){fetch('/?font_size='+v);var bs=el.parentNode.querySelectorAll('button');bs.forEach(function(b){b.classList.remove('on');});el.classList.add('on');}
@@ -225,6 +225,7 @@ if(el.id==='DEST_SCROLL')u='/?dest_scroll='+(el.checked?'1':'0');
 if(!u){var v=ev.target.value.replace(/#/g,'%23');if(el.dataset.enc)v=encodeURIComponent(v);u='/?'+el.dataset.p+'='+v;}
 var p=fetch(u,{method:'GET'});
 if(el.id==='skin_select')_skinBusy(p,el);
+if(el.dataset.reload)p.then(function(){location.reload();});
 });});
 function _skinBusy(p,sel){
 var id=sel.value,dl=(sel.getAttribute('data-dl')||'').split(','),o=sel.options[sel.selectedIndex];
@@ -483,15 +484,21 @@ def html():
     # number of plugin skins, and reuses the generic data-p/data-e wiring
     # below so picking one is a plain background fetch, not a page reload.
     skin_html = ""
-    if functions.skins_allowed() and varinit.display.height <= 64:
+    _rot = bool(varinit.rotated)
+    if functions.skins_allowed() and (varinit.display.height <= 64 or _rot):
         import skinloader
         skin_opts = [("list", T["list_mode"]), ("scroll", T["scroll_mode"])]
         for _sid, _sinfo in skinloader.PLUGIN_SKINS.items():
             skin_opts.append((_sid, _sinfo["label"]))
-        skin_select_opts = "".join(_opt(_sid, cur_skin, _label) for _sid, _label in skin_opts)
-        skin_html = ('<div class="toggle-row' + (" nb" if if_long > 64 else "") + '"><label for="skin_select" class="toggle-label">' + T["mode_label"].rstrip(":") + '</label>'
-                     '<select id="skin_select" class="form-control" style="width:130px;display:inline" data-p="skin" data-e="change" data-dl="' + ",".join(_s for _s in skinloader.PLUGIN_SKINS if skinloader.is_downloaded(_s)) + '">'
+        # Rotated 90 or 270 degrees the board always shows the list: the chosen style is shown
+        # greyed out, and comes back at 0 and 180 degrees.
+        skin_select_opts = "".join(_opt(_sid, (s.get("skin", cur_skin) if _rot else cur_skin), _label) for _sid, _label in skin_opts)
+        skin_html = ('<div class="toggle-row' + (" nb" if (if_long > 64 or _rot) else "") + '"><label for="skin_select" class="toggle-label">' + T["mode_label"].rstrip(":") + '</label>'
+                     '<select id="skin_select" class="form-control" style="width:130px;display:inline" data-p="skin" data-e="change"' + (" disabled" if _rot else "") + ' data-dl="' + ",".join(_s for _s in skinloader.PLUGIN_SKINS if skinloader.is_downloaded(_s)) + '">'
                      + skin_select_opts + '</select></div>')
+        if _rot:
+            skin_html += ('<small style="display:block;color:#888;margin:-4px 0 8px">Rotated 90&deg; or 270&deg;: always the list, '
+                          'in the Small or Mini font. The display style comes back at 0&deg; and 180&deg;.</small>')
 
     # TfL DLR skin's own settings. Always rendered (in their own <tbody>) so
     # switching skins only needs a client-side visibility toggle, not a
@@ -641,7 +648,7 @@ def html():
                 + (" disabled" if disabled else "") + '>' + opts + '</select></div>')
     # under Mode; only the list mode uses it, so it is greyed out for every other mode
     font_size_row = _selrow(T["font_mini"], "font_size", _opt("mini", _fs, "Mini") + _opt("small", _fs, "Small") + _opt("large", _fs, "Large"),
-                            disabled=(cur_skin != "list" or (int(s.get("multiple", 0)) and not int(s.get("merged_list", 0))))) if if_long > 64 else ""
+                            disabled=(not varinit.rotated and (cur_skin != "list" or (int(s.get("multiple", 0)) and not int(s.get("merged_list", 0)))))) if (if_long > 64 or varinit.rotated) else ""
     _ca = s.get("clock_row_align", "center")
     clock_row_html = (
         # not for the TfL skin (no clock) or the U-Bahn skin (always has one)
