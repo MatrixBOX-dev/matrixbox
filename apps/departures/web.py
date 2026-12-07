@@ -120,7 +120,8 @@ PAGE_TPL = """<!DOCTYPE html>
 <span style="font-size:.68rem;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin-right:4px">{T_EDITING_STATION}</span>
 {SCREEN_BUTTONS}
 </div>
-<div class="tt-grid">
+<div class="sep" style="margin-top:14px"></div>
+<div class="tt-grid" style="margin-top:6px">
 {METRO_SECTION}
 {BUS_SECTION}
 {TRAIN_CHK}
@@ -209,7 +210,11 @@ var currentSkin='{CURRENT_SKIN}';
 var mc=document.getElementById('multiple');
 function updateMultipleControls(){var enabled=!!(mc&&mc.checked);var sb=document.getElementById('screenbtns');if(sb)sb.style.visibility=enabled?'visible':'hidden';var sc=document.getElementById('stationcount');if(sc)sc.style.display=enabled?'':'none';var mr=document.getElementById('merged_row');if(mr)mr.style.display=enabled?'':'none';var ck=document.getElementById('clock_rows');if(ck)ck.style.display=(currentSkin==='tfl_dlr'||currentSkin==='ubahn')?'none':'';}
 if(mc)mc.addEventListener('change',updateMultipleControls);
-var sk=document.getElementById('skin_select');if(sk)sk.addEventListener('change',function(){currentSkin=sk.value;var fz=document.getElementById('font_size');if(fz)fz.disabled=sk.value!=='list';updateMultipleControls();var d=document.getElementById('dlr_settings_rows');if(d)d.style.display=sk.value==='tfl_dlr'?'':'none';var vb=document.getElementById('vbz_settings_rows');if(vb)vb.style.display=sk.value==='vbz'?'':'none';var ub=document.getElementById('ubahn_settings_rows');if(ub)ub.style.display=sk.value==='ubahn'?'':'none';var dp=document.getElementById('dsa_provider_picker');if(dp)dp.style.display=sk.value==='dsa'?'':'none';});
+// List font: only for the list, and not with stations side by side (they always use the mini font)
+var ml=document.getElementById('merged_list');
+function updFont(){var fz=document.getElementById('font_size'),s2=document.getElementById('skin_select');if(fz)fz.disabled=(s2&&s2.value!=='list')||!!(mc&&mc.checked&&!(ml&&ml.checked));}
+if(mc)mc.addEventListener('change',updFont);if(ml)ml.addEventListener('change',updFont);
+var sk=document.getElementById('skin_select');if(sk)sk.addEventListener('change',function(){currentSkin=sk.value;updFont();updateMultipleControls();var d=document.getElementById('dlr_settings_rows');if(d)d.style.display=sk.value==='tfl_dlr'?'':'none';var vb=document.getElementById('vbz_settings_rows');if(vb)vb.style.display=sk.value==='vbz'?'':'none';var ub=document.getElementById('ubahn_settings_rows');if(ub)ub.style.display=sk.value==='ubahn'?'':'none';var dp=document.getElementById('dsa_provider_picker');if(dp)dp.style.display=sk.value==='dsa'?'':'none';});
 function setFont(v,el){fetch('/?font_size='+v);var bs=el.parentNode.querySelectorAll('button');bs.forEach(function(b){b.classList.remove('on');});el.classList.add('on');}
 function setColor(v,el){fetch('/?color='+v);el.parentNode.querySelectorAll('.color-swatch-btn').forEach(function(b){b.classList.remove('active');});el.classList.add('active');}
 document.querySelectorAll('[data-u],[data-p]').forEach(function(el){
@@ -636,7 +641,7 @@ def html():
                 + (" disabled" if disabled else "") + '>' + opts + '</select></div>')
     # under Mode; only the list mode uses it, so it is greyed out for every other mode
     font_size_row = _selrow(T["font_mini"], "font_size", _opt("mini", _fs, "Mini") + _opt("small", _fs, "Small") + _opt("large", _fs, "Large"),
-                            disabled=(cur_skin != "list")) if if_long > 64 else ""
+                            disabled=(cur_skin != "list" or (int(s.get("multiple", 0)) and not int(s.get("merged_list", 0))))) if if_long > 64 else ""
     _ca = s.get("clock_row_align", "center")
     clock_row_html = (
         # not for the TfL skin (no clock) or the U-Bahn skin (always has one)

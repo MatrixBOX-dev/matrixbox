@@ -1776,7 +1776,7 @@ def list_mode(mini=False, half=False):
                         _w = strlen(_a[1][:line_len()])
                         if _w > _max_lw: _max_lw = _w
                 if large_list: line_col = (_max_lw + 6) if (_max_lw and line_len()) else 0
-                else: line_col = _max_lw + 3 if _max_lw else 0
+                else: line_col = _max_lw + 2 if _max_lw else 0       # mini: 3 dark columns before the name, as on the XS
             else:
                 line_col = 0
 
@@ -1877,7 +1877,7 @@ def list_mode(mini=False, half=False):
                         while len(all[2]) > 0 and _lw(all[2]) > max(0, _max_px):
                             all[2] = all[2][:-1]
                 elif not half:
-                    _line_col_w = 0 if (is_clock_row or is_msg_row or not line_len()) else _norm_max_lw + (4 if mini else 3)
+                    _line_col_w = 0 if (is_clock_row or is_msg_row or not line_len()) else _norm_max_lw + (2 if mini else 3)
                     _max_px = varinit.if_long - strlen(all[3]) - _line_col_w - 2 - _iw
                     _full_dest_w = strlen(all[2])
                     if not (_dest_scroll and _full_dest_w > max(0, _max_px)):
@@ -1942,7 +1942,7 @@ def list_mode(mini=False, half=False):
                         line = all[1][:line_len()]
                         added_space_w = _xs_max_lw + 2
                 elif mini:
-                    added_space_w = _norm_max_lw + 4
+                    added_space_w = _norm_max_lw + 2
                     if half: added_space_w = (_col_l - multiple_offset) + (line_col if multi_station_line_id else 0)
                 elif large_list: added_space_w = line_col
                 else: added_space_w = _norm_max_lw + 3
