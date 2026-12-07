@@ -484,7 +484,9 @@ def sysprint(_string, line, color=True, cls=False, shading=False, _refresh=True,
     refresh() if _refresh else None
     time.sleep(_delay)
 
-def switch(_screen=True, _cls=False, force=False, wifi_screen=False, animate=True):
+def switch(_screen=True, _cls=False, force=False, wifi_screen=False, animate=False):
+    # (animate: the old 32-step slide between the screens; no longer used anywhere, the screen
+    # changes in one step)
     def bounce(direction):
         if not animate:
             # In one step, without the slide (the status page when the app starts)
@@ -1156,7 +1158,7 @@ def get_departure(num = "1", dataout = [["1", "Data error...","","",""]], _singl
         if "demo" in os.listdir() or int(settings["show_my_station"]):
             _out = varinit.text[4]+ settings["stations"][num]["mystation"]
             if "demo" in os.listdir(): _out = "%-Skylt.se"
-            if not varinit.settings["listmode"]: renderstring(_out, 1,0,1, _cls=top)
+            if not varinit.settings["listmode"]: renderstring(_out, 1, 0, _cls=top, _refresh=True)   # at once, not column by column
             elif "demo" not in os.listdir(): show_station_name()
         varinit.show_station_timer = time.monotonic()
     if varinit.use_cached_data and num in varinit.cached_departure_data:
