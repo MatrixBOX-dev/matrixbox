@@ -591,7 +591,7 @@ def html():
 
     # vehicle icons in the list (train, metro, tram, bus, ferry); boards wider than 64 px only,
     # the XS has no small list font
-    list_icons_html = _chk("list_icons", s.get("list_icons", 1), "/?list_icons=switch", "Vehicle icons<br><small>Shows a small train, metro, tram, bus or ferry before the line ID. Only works in list mode, and not with several stations side by side.</small>", nb=True)
+    list_icons_html = _chk("list_icons", s.get("list_icons", 1), "/?list_icons=switch", "Vehicle icons<br><small>Shows a small train, metro, tram, bus or ferry before the line ID. Only works in the list display style.</small>", nb=True)
 
     # deviations (SL only)
     # (the option itself is built once, with the SL section above)

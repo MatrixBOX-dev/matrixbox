@@ -546,6 +546,12 @@ def get_skin():
 def set_skin(skin_id):
     """Activate a display skin: built-in scroll/list, or a downloadable plugin."""
     varinit.scroll2_on = False       # station 2 of the scroll view goes off the screen; the scroll view turns it on again
+    if skin_id != "list":
+        # The list's own layers (moving destination names, line ID and minutes over them, the
+        # message row) lie above the other views: take them and the list picture away.
+        hide_scroll_layers()
+        varinit.dest_scroll_state = {}
+        cls(topbottom)
     if varinit.active_skin_ns and skin_id != varinit.active_skin_id and "on_exit" in varinit.active_skin_ns:
         try: varinit.active_skin_ns["on_exit"]()
         except Exception as e: print("Skin on_exit error:", e)
@@ -1622,10 +1628,10 @@ def list_mode(mini=False, half=False):
     _show_line = not varinit.rotated and line_len() > 0
     xs_line_id = varinit.display.width <= 64 and _show_line
     multi_station_line_id = half and varinit.display.width > 64 and _show_line
-    # Vehicle icons: in the list in every font (the XS too), not with stations side by side
-    # and not rotated; they take a column of LIST_ICON_W pixels before the line ID.
+    # Vehicle icons: in the list in every font (the XS and stations side by side too), not
+    # rotated; they take a column of LIST_ICON_W pixels before the line ID.
     _icon_w = LIST_ICON_W[2 if mini else (0 if large_list else 1)] if (int(varinit.settings.get("list_icons", 1))
-                                                   and not half and not varinit.rotated) else 0
+                                                   and not varinit.rotated) else 0
     varinit.currentfont = 1
     if mini: varinit.currentfont = 2
     elif large_list: varinit.currentfont = 0
@@ -1872,7 +1878,7 @@ def list_mode(mini=False, half=False):
                     else:
                         # The name ends at least three dark columns before the time of its own column.
                         _lead = line_col if (multi_station_line_id and not is_msg_row) else 0
-                        _max_px = (_col_r - strlen(all[3])) - (_col_l + _lead) - (2 if all[3] else 0)
+                        _max_px = (_col_r - strlen(all[3])) - (_col_l + _lead) - (2 if all[3] else 0) - _iw
                         # A time with one digit starts with an empty place: the name may use it,
                         # so it always ends three dark columns before the first lit pixel of the time.
                         _m = all[3]

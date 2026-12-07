@@ -318,7 +318,7 @@ language = {
                               "list":"Show departures as a list",
                               "list_mode":"List",
                               "scroll_mode":"SL Scroll (Stockholm)",
-                              "mode_label":"Mode:",
+                              "mode_label":"Display style",
                               "t_info":"Show traffic disruption messages",
                               "turn_off":"Turn off display when no departures",
                               "button_mode":"Button switches view instead of power",
