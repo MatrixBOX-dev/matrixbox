@@ -1902,7 +1902,7 @@ def _list_mode(mini=False, half=False):
                             all[2] = all[2][:-1]
                 elif not half:
                     _line_col_w = 0 if (is_clock_row or is_msg_row or not line_len()) else _norm_max_lw + 1
-                    _max_px = varinit.if_long - strlen(all[3]) - _line_col_w - 2 - _iw
+                    _max_px = varinit.if_long - strlen(all[3]) - _line_col_w - 1 - _iw
                     _full_dest_w = strlen(all[2])
                     if not (_dest_scroll and _full_dest_w > max(0, _max_px)):
                         all[2] = abbreviate_dest(all[2], _max_px)
@@ -1916,11 +1916,11 @@ def _list_mode(mini=False, half=False):
                         while len(all[2]) > 0 and strlen(all[2]) > max(0, _max_px):
                             all[2] = all[2][:-1]
                     else:
-                        # The name ends at least three dark columns before the time of its own column.
+                        # The name ends at least two dark columns before the time of its own column.
                         _lead = line_col if (multi_station_line_id and not is_msg_row) else 0
-                        _max_px = (_col_r - strlen(all[3])) - (_col_l + _lead) - (2 if all[3] else 0) - _iw
+                        _max_px = (_col_r - strlen(all[3])) - (_col_l + _lead) - (1 if all[3] else 0) - _iw
                         # A time with one digit starts with an empty place: the name may use it,
-                        # so it always ends three dark columns before the first lit pixel of the time.
+                        # so it always ends two dark columns before the first lit pixel of the time.
                         _m = all[3]
                         if _m: _max_px += strlen(_m[:len(_m) - len(_m.lstrip(" " + BLANK))])
                         if _dest_scroll and not is_msg_row and _max_px >= 10 and strlen(all[2]) > _max_px:
@@ -2014,12 +2014,12 @@ def _list_mode(mini=False, half=False):
                     _row_step = 6 if mini else (13 if large_list else 8)
                     _xs = varinit.display.width <= 64
                     _tg_x = multiple_offset + added_space_w     # where the names of the other rows start
-                    # The name is visible up to three dark columns before the first lit pixel
+                    # The name is visible up to two dark columns (large font: four) before the first lit pixel
                     # of this row's minutes (the minutes text can start with spaces, and every
                     # glyph starts with one empty column).
                     _m = all[3]
                     _mins_lit = mins_start_x + strlen(_m[:len(_m) - len(_m.lstrip(" " + BLANK))]) + 1
-                    _clip_r = max(_tg_x + 1, _mins_lit - (5 if large_list else 3))
+                    _clip_r = max(_tg_x + 1, _mins_lit - (5 if large_list else 2))
                     varinit.dest_bmps[x].fill(0)
                     _dest_px = renderstring(dest, 100+x, 0, 0, inv, mini=mini,
                                  target_bmp=varinit.dest_bmps[x], target_offs=0)
