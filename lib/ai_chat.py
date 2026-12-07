@@ -188,62 +188,67 @@ def _esc(text):
             .replace(">", "&gt;").replace('"', "&quot;"))
 
 
-# Console look, in the theme's colours. Shared by both pages.
+# Console look, in the theme's colours. Shared by both pages. Font and sizes as the Terminal page.
 _CSS = """<style>
-.term{display:flex;flex-direction:column;min-height:0;font-family:ui-monospace,Consolas,"Courier New",monospace;font-size:.88rem;line-height:1.5;color:var(--text)}
+.term{display:flex;flex-direction:column;min-height:0;font-family:'Cascadia Mono','Fira Code','Consolas',monospace;font-size:.85rem;line-height:1.6;color:var(--text)}
 .term-embed{height:62vh;flex:none;border:1px solid var(--border);border-radius:var(--r);overflow:hidden;margin-bottom:12px;background:var(--surface)}
-#chat-meta{padding:6px 12px;font-size:.75rem;color:var(--muted);border-bottom:1px solid var(--border);flex-shrink:0;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
-#chat-meta a{color:var(--accent)}
-#chat-setup{flex-shrink:0;border-bottom:1px solid var(--border);padding:6px 12px;font-size:.82rem}
-#chat-setup summary{cursor:pointer;color:var(--muted)}
-#chat-setup .setup-row{display:flex;gap:8px;margin:6px 0}
-#chat-setup input{flex:1;background:var(--surface2);border:1.5px solid var(--border);border-radius:var(--r);color:var(--text);font:inherit;padding:6px 8px;box-sizing:border-box;min-width:0}
-#chat-setup select{width:100%;box-sizing:border-box;background:var(--surface2);border:1.5px solid var(--border);border-radius:var(--r);color:var(--text);font:inherit;font-size:.85rem;max-height:9em;overflow-y:auto}
-#chat-setup .setup-help{color:var(--muted);font-size:.75rem;margin:4px 0}
-#chat-output{flex:1;overflow-y:auto;padding:8px 12px;white-space:pre-wrap;word-break:break-word;min-height:0}
+#chat-setup{flex-shrink:0;border-bottom:1px solid var(--border);padding:8px 14px;background:var(--surface);font-family:'Segoe UI',system-ui,-apple-system,sans-serif}
+#chat-setup>summary{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0;padding:0;color:var(--muted)}
+#chat-setup[open]>summary{margin-bottom:8px}
+#chat-setup .setup-title{flex:1;min-width:0;white-space:nowrap}
+#chat-setup .setup-acts{display:flex;gap:6px;flex-wrap:wrap;text-transform:none;letter-spacing:0}
+#chat-setup .setup-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:8px;align-items:center}
+#chat-setup .setup-row input,#chat-setup .setup-row select{width:100%;height:34px;margin:0;padding:0 10px;font-size:.85rem;background:var(--surface2);border:1.5px solid var(--border);border-radius:var(--r);color:var(--text);box-sizing:border-box;min-width:0}
+#key-in{-webkit-text-security:disc;text-security:disc}
+#key-in:placeholder-shown{-webkit-text-security:none;text-security:none}
+#chat-setup .setup-help{color:var(--muted);font-size:.75rem;margin:6px 0 0}
+@media (max-width:520px){#chat-setup .setup-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}#key-save{grid-column:1/-1;justify-self:end}#chat-setup .setup-title{display:none}#chat-setup .setup-acts{margin-left:auto}}
+#chat-output{flex:1;overflow-y:auto;padding:14px 16px;white-space:pre-wrap;word-break:break-word;min-height:0}
 #chat-output .you{color:var(--accent);margin-top:8px}
 #chat-output .ai{margin:2px 0}
 #chat-output .tool{color:var(--muted);font-size:.78rem;border-left:2px solid var(--border);padding-left:8px;margin:3px 0}
 #chat-output .err{color:#ff7070;margin:2px 0}
 #chat-output .note{color:var(--muted);font-size:.8rem;margin:2px 0}
-#chat-notes{flex-shrink:0;border-top:1px solid var(--border);padding:4px 12px;font-size:.8rem}
+#chat-notes{flex-shrink:0;border-top:1px solid var(--border);padding:4px 14px;font-size:.8rem}
 #chat-notes summary{cursor:pointer;color:var(--muted)}
 #chat-notes textarea{width:100%;box-sizing:border-box;margin-top:4px;background:var(--surface2);border:1.5px solid var(--border);border-radius:var(--r);color:var(--text);font:inherit;font-size:.85rem;padding:6px;min-height:60px}
-#input-row{display:flex;align-items:flex-start;padding:8px 12px;border-top:1px solid var(--border);background:var(--surface);flex-shrink:0;gap:6px}
-#prompt{color:var(--accent);font-weight:bold;line-height:1.5;padding-top:4px;flex-shrink:0;user-select:none}
-#chat-input{flex:1;background:transparent;border:0;outline:none;color:var(--text);font:inherit;caret-color:var(--accent);padding:4px 0;resize:none;min-height:24px;max-height:30vh;overflow-y:auto;line-height:1.5;box-sizing:border-box}
-#chat-send,#chat-stop,#chat-restart{flex-shrink:0}
+#input-row{display:flex;align-items:stretch;padding:10px 14px;padding-bottom:max(10px,env(safe-area-inset-bottom));border-top:1px solid var(--border);background:var(--surface);flex-shrink:0;gap:8px}
+#chat-input{flex:1;background:var(--surface2);border:1.5px solid var(--border);border-radius:var(--r);outline:none;color:var(--text);font:inherit;font-size:.88rem;caret-color:var(--accent);padding:9px 12px;resize:none;min-height:38px;max-height:30vh;overflow-y:auto;line-height:1.4;box-sizing:border-box}
+#chat-input:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(255,138,31,.2)}
+#chat-send,#chat-stop,#chat-restart{flex-shrink:0;padding-top:0;padding-bottom:0}
 </style>"""
 
-# Full-height layout, used only by the /chat page.
+# Full-height layout, used only by the /chat page. 100dvh: the height that is really visible on a
+# phone, so the input row is not hidden behind the browser's own bottom bar.
 _FULL_CSS = """<style>
-body{display:flex;flex-direction:column;height:100vh;overflow:hidden;padding-bottom:0!important}
+body{display:flex;flex-direction:column;height:100vh;height:100dvh;overflow:hidden;padding-bottom:0!important}
 .page{max-width:none!important;margin:0!important;padding:0!important;flex:1;display:flex;flex-direction:column;min-height:0;overflow:hidden}
 .term{flex:1}
 </style>"""
 
+# The key field is a text field drawn with dots (-webkit-text-security), not type="password":
+# Chrome offers to save a password and to make a "strong password" for every password field,
+# and ignores autocomplete="off" there. A text field it leaves alone.
 _BODY = """<div class="__CLS__">
-<div id="chat-meta"><span>__TITLE__ &middot; <span id="chat-where">__WHERE__</span></span><span><a href="#" id="chat-clear">new chat</a> &middot; <a href="#" id="chat-pull">pull prompt</a> &middot; <a href="#" id="chat-setup-toggle">key &amp; model</a></span></div>
 <details id="chat-setup"__SETUP_OPEN__>
-<summary>API key and model</summary>
+<summary><span class="setup-title">Key &amp; model</span><span class="setup-acts"><button type="button" class="btn btn-sm" id="chat-clear">New chat</button><button type="button" class="btn btn-sm" id="chat-pull">Pull prompt</button><button type="button" class="btn btn-sm" id="chat-setup-toggle">Key &amp; model</button></span></summary>
 <div class="setup-row">
-<input type="password" id="key-in" autocomplete="new-password" placeholder="Anthropic API key (sk-ant-...)">
+<input type="text" id="key-in" name="mbx-agent-key" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" data-form-type="other" placeholder="Anthropic API key (sk-ant-...)" aria-label="Anthropic API key">
+<select id="model-sel" aria-label="Model"></select>
+<button type="button" class="btn btn-sm" id="key-save">Save</button>
 </div>
 <p class="setup-help">Enter a key to load the models. Keys are stored on the device, not encrypted.</p>
-<select id="model-sel" size="6"></select>
-<div class="setup-row"><button class="btn btn-sm" id="key-save">save</button></div>
 </details>
 <div id="chat-output"></div>
 <details id="chat-notes"><summary>memory notes (sent with every message)</summary>
 <textarea id="notes-text" placeholder="Things Claude should always remember, e.g. your preferences, which apps you use."></textarea>
-<div><button class="btn btn-sm" id="notes-save">save notes</button></div>
+<div><button class="btn btn-sm" id="notes-save">Save notes</button></div>
 </details>
 <div id="input-row">
-<span id="prompt">&gt;</span>
-<textarea id="chat-input" rows="1" spellcheck="false" autocomplete="off" placeholder="Message Claude (Enter sends, Shift+Enter for a new line)"></textarea>
-<button class="btn btn-sm" id="chat-send">send</button>
-<button class="btn btn-sm btn-ghost" id="chat-stop" style="display:none">stop</button>
-<button class="btn btn-sm btn-ghost" id="chat-restart" style="display:none">restart device</button>
+<textarea id="chat-input" rows="1" spellcheck="false" autocomplete="off" placeholder="Message Claude" title="Enter sends, Shift+Enter starts a new line"></textarea>
+<button class="btn btn-sm" id="chat-send">Send</button>
+<button class="btn btn-sm btn-ghost" id="chat-stop" style="display:none">Stop</button>
+<button class="btn btn-sm btn-ghost" id="chat-restart" style="display:none">Restart device</button>
 </div>
 </div>
 <script>
@@ -404,7 +409,6 @@ keySave.addEventListener('click', function () {
   post('/chat/settings', JSON.stringify({key: k, model: m})).then(function (d) {
     SAVED_MODEL = d.model;
     keyIn.value = '';
-    document.getElementById('chat-where').textContent = 'Claude / ' + d.model;
     line('note', 'Saved. Model: ' + d.model);
   }).catch(function (e) {
     line('err', 'Save: ' + e.message);
@@ -412,6 +416,7 @@ keySave.addEventListener('click', function () {
     keySave.disabled = false;
   });
 });
+// The three buttons sit in the panel's heading: a click on them must not also fold the panel.
 document.getElementById('chat-setup-toggle').addEventListener('click', function (ev) {
   ev.preventDefault();
   setup.open = !setup.open;
@@ -428,7 +433,7 @@ input.addEventListener('keydown', function (ev) {
   if (ev.key === 'Enter' && !ev.shiftKey) { ev.preventDefault(); send(); }
 });
 document.getElementById('chat-clear').addEventListener('click', function (ev) {
-  ev.preventDefault();
+  ev.preventDefault(); ev.stopPropagation();
   if (busy) { line('err', 'Stop the reply first.'); return; }
   if (!confirm('Start a new chat? The stored conversation is deleted. Memory notes are kept.')) return;
   post('/chat/clear').then(function () {
@@ -437,7 +442,7 @@ document.getElementById('chat-clear').addEventListener('click', function (ev) {
   }).catch(function (e) { line('err', e.message); });
 });
 document.getElementById('chat-pull').addEventListener('click', function (ev) {
-  ev.preventDefault();
+  ev.preventDefault(); ev.stopPropagation();
   if (busy) { line('err', 'Wait for the reply to finish.'); return; }
   line('note', 'Pulling the system prompt from the repository...');
   post('/chat/prompt', '').then(function (d) {
@@ -463,14 +468,9 @@ fetch('/chat/history').then(function (r) { return r.json(); }).then(function (h)
 def console_html(embed=False):
     """The console. embed=True gives a fixed-height block for another page."""
     provider, key, model = _provider()
-    where = _esc("Claude / %s" % (model or "no model"))
-    if not key:
-        where += " (no key yet)"
     # Open the key panel when there is no key yet.
     return (_CSS + ("" if embed else _FULL_CSS)
             + _BODY.replace("__CLS__", "term term-embed" if embed else "term")
-                   .replace("__TITLE__", "MatrixBOX Claude chat")
-                   .replace("__WHERE__", where)
                    .replace("__SETUP_OPEN__", "" if key else " open")
                    .replace("__MODEL__", json.dumps(model or "").replace("<", "\\u003c")))
 
@@ -478,4 +478,12 @@ def console_html(embed=False):
 @ampule.route("/chat", method="GET")
 def _chat_page(request):
     in_app = bool(load_settings.app_running)
-    return (200, {}, web_interface._shell(console_html(), "MatrixBOX Claude chat", "/chat", app=in_app))
+    return (200, {}, web_interface._shell(console_html(), "Agent", "/chat", app=in_app))
+
+
+# The agent page and what it calls answer while an app runs too (an app clears every route
+# that is not a system route, see main.py). Its file paths are absolute, so the app's own
+# working folder does not matter.
+for _p in ("/chat", "/chat/models", "/chat/prompt", "/chat/settings", "/chat/send", "/chat/step",
+           "/chat/cancel", "/chat/clear", "/chat/history", "/chat/notes"):
+    ampule.promote_to_system_route(_p)

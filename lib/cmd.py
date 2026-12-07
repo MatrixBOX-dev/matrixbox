@@ -97,10 +97,10 @@ def _cmd(request):
     # contexts, same as /system/settings -- see web_interface.navbar().
     in_app = bool(load_settings.app_running)
     content = """<style>
-body{display:flex;flex-direction:column;height:100vh;overflow:hidden;padding-bottom:0!important}
+body{display:flex;flex-direction:column;height:100vh;height:100dvh;overflow:hidden;padding-bottom:0!important}
 .page{max-width:none!important;margin:0!important;padding:0!important;flex:1;display:flex;flex-direction:column;min-height:0;overflow:hidden}
 #console-output{flex:1;overflow-y:auto;padding:14px 16px;font-size:.85rem;line-height:1.6;white-space:pre-wrap;word-break:break-all;cursor:text;font-family:'Cascadia Mono','Fira Code','Consolas',monospace;color:var(--text)}
-#input-row{display:flex;align-items:stretch;padding:10px 14px;background:var(--surface);border-top:1px solid var(--border);flex-shrink:0;gap:8px}
+#input-row{display:flex;align-items:stretch;padding:10px 14px;padding-bottom:max(10px,env(safe-area-inset-bottom));background:var(--surface);border-top:1px solid var(--border);flex-shrink:0;gap:8px}
 #command-input{flex:1;background:var(--surface2);border:1.5px solid var(--border);border-radius:var(--r);outline:none;color:var(--text);font-family:'Cascadia Mono','Fira Code','Consolas',monospace;font-size:.88rem;caret-color:var(--accent);padding:9px 12px;resize:none;min-height:38px;max-height:35vh;overflow-y:auto;line-height:1.4;box-sizing:border-box}
 #command-input:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(255,138,31,.2)}
 #command-button{flex-shrink:0;padding-top:0;padding-bottom:0}

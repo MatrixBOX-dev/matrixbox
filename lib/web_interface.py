@@ -417,12 +417,23 @@ def _wifi_nav():
             '<script>' + _WIFI_NAV_JS + '</script>'
             '</details>')
 
-def _size_box():
-    # Which MatrixBOX model the display is set up as; a tap opens the system settings.
+def _model():
+    # Which MatrixBOX model the display is set up as: XS, X, XL, 2X (or WxH for anything else).
     try:
         w, h = int(settings.get("width", 0)), int(settings.get("height", 0))
-        size = {(64, 32): "XS", (128, 32): "X", (192, 32): "XL", (128, 64): "2X"}.get((w, h)) or f"{w}x{h}"
+        return {(64, 32): "XS", (128, 32): "X", (192, 32): "XL", (128, 64): "2X"}.get((w, h)) or f"{w}x{h}"
     except Exception:
+        return ""
+
+def tab_title():
+    # The browser tab says the same on every page of the board: "MatrixBOX XS" and so on.
+    m = _model()
+    return "MatrixBOX " + m if m else "MatrixBOX"
+
+def _size_box():
+    # Which MatrixBOX model the display is set up as; a tap opens the system settings.
+    size = _model()
+    if not size:
         return ""
     return f'<a class="nav-size" href="/system/settings" title="Display size - open settings">{size}</a>'
 
@@ -497,7 +508,8 @@ var _BOOT='{_BOOT_ID}';
 function _state(){{var c=window.AbortController?new AbortController():null,t=setTimeout(function(){{if(c)c.abort()}},2500);return fetch('/system/state',c?{{cache:'no-store',signal:c.signal}}:{{cache:'no-store'}}).then(function(r){{clearTimeout(t);if(!r.ok||r.redirected)throw 0;return r.json()}},function(e){{clearTimeout(t);throw e}})}}
 function _whenHome(cb,fail,say){{_state().then(function(s){{if(!s.app){{cb('');return}}var n=0;if(say)say(s.app);function w(){{_state().then(function(t){{if(!t.app)cb(s.rerun||'');else if(++n<40)setTimeout(w,500);else fail()}},function(){{if(++n<40)setTimeout(w,500);else fail()}})}}fetch('/exit').then(w,w)}},function(){{cb('')}})}}
 function _waitRestart(){{var w=document.createElement('div');w.style.cssText='position:fixed;top:52px;left:0;right:0;background:#ff8a1f;color:#000;text-align:center;font-weight:700;font-size:.86rem;padding:10px;z-index:200';w.textContent='Restarting... this page reloads by itself';document.body.appendChild(w);var n=0;function p(){{_state().then(function(s){{if(s.boot!==_BOOT||++n>=45)location.reload();else setTimeout(p,1500)}},function(){{if(++n>=45)location.reload();else setTimeout(p,1500)}})}}setTimeout(p,3000)}}
-if(location.pathname==='/'){{var _h=document.getElementById('nav-home-item');if(_h)_h.remove();}}</script>
+if(location.pathname==='/'){{var _h=document.getElementById('nav-home-item');if(_h)_h.remove();}}
+document.title='{tab_title()}';</script>
 {_THEME_JS}"""
 
 
@@ -540,9 +552,9 @@ def header(title="Settings", app=False):
 <html lang="en"{_html_cls()}>
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <link rel="icon" type="image/svg+xml" href="/system/favicon.svg?v=3">
-    <title>{title}</title>
+    <title>{tab_title()}</title>
     <style>{css()}</style>
 </head>
 <body>{nav}<div class="page">"""
@@ -557,9 +569,9 @@ def _shell(content, title="MatrixBox", frag="/f/apps", app=False):
     return f"""<!DOCTYPE html>
 <html lang="en"{_html_cls()}><head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <link rel="icon" type="image/svg+xml" href="/system/favicon.svg?v=3">
-<title>{title}</title>
+<title>{tab_title()}</title>
 <style>{css()}</style>
 </head>
 <body>{nav}<div class="page" id="content">{content}</div>
@@ -612,7 +624,7 @@ def _apps_content():
             ver_html = f'<div style="font-size:.7rem;color:var(--muted);margin-top:2px">v{ver}</div>' if ver else ''
             installed_apps += f'<div class="app-item"><div><span class="app-name">{app}</span>{ver_html}</div>' + _run_button_html(app) + """</div>"""
     if not installed_apps:
-        installed_apps = '<p style="color:var(--muted);text-align:center;padding:16px 0 8px;font-size:.9rem">No apps installed yet</p><div style="text-align:center;padding-bottom:8px"><button class="btn btn-sm btn-success" style="animation:store-pulse 2.5s ease-in-out infinite" onclick="nav(\'/f/download\')">&#x2B07; Visit the Store</button></div>'
+        installed_apps = '<p style="color:var(--muted);text-align:center;padding:16px 0 8px;font-size:.9rem">No apps installed yet</p><div style="text-align:center;padding-bottom:8px"><button class="btn btn-sm btn-success" style="animation:store-pulse 2.5s ease-in-out infinite" onclick="nav(\'/f/download\')">Visit the Store</button></div>'
     return top_html + """<div class="logo">
     <h1><span>Matrix</span><span style="color:#ff8a1f;font-weight:900">BOX</span></h1>
     <p>Select an app to launch</p>
@@ -621,7 +633,7 @@ def _apps_content():
     <div class="section-title">Installed Apps</div>
     """ + installed_apps + """
 </div>
-<button class="btn btn-full btn-success" onclick="nav('/f/download')">&#x2B07; Download Apps</button>
+<button class="btn btn-full btn-success" onclick="nav('/f/download')">Download Apps</button>
 """
 
 def select_app():

@@ -264,7 +264,7 @@ _PARTS.append((PAGE_TPL[_tpl_last:], ""))
 
 def html():
     import varinit, functions
-    from web_interface import navbar, css as system_css, _html_cls, _nav_icon
+    from web_interface import navbar, css as system_css, _html_cls, _nav_icon, tab_title
     num = varinit.screen_selector
     s = varinit.settings
     stn = s["stations"][num]
@@ -662,7 +662,7 @@ def html():
     # build page using pre-split template (single pass, no scanning)
     _v = {
         # The system stylesheet (it includes the shared navbar's rules), then this app's own.
-        "CSS": system_css() + css, "TITLE": T["title"],
+        "CSS": system_css() + css, "TITLE": tab_title(),
         "NAVBAR": navbar(T["title"], app=True),
         "CLOSE_ICON": _nav_icon("x"),
         "USER_EMAIL": str(s.get("user", "")).replace("&", "&amp;").replace('"', "&quot;").replace("<", "&lt;").replace(">", "&gt;"),
@@ -750,7 +750,7 @@ def timer(_language, timer):
         try: timer[i][1]
         except: timer[i] = ["00:00", "00:00"]
     T = language[_language]["settings"]
-    from web_interface import css as _system_css, _html_cls
+    from web_interface import css as _system_css, _html_cls, tab_title
     days = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
     rows = ""
     for day in days:
@@ -769,9 +769,10 @@ def timer(_language, timer):
             '<small style="display:block;margin-bottom:12px">For each day: the time the display switches on and the time it switches off. '
             'A day cannot run past midnight: the off time has to be later than the on time, and 00:00 as off time means midnight. '
             'A day with the same time twice (00:00 and 00:00) is on all day.</small>' + rows
-            + '<button type="button" class="btn btn-full" style="margin-top:14px" onclick="location.href=\'/\'">' + T["return"] + '</button>'
-            + '<button type="button" class="btn btn-full btn-dark" style="margin-top:8px" onclick="location.href=\'/?cleartimer=true\'">' + T["clear"] + '</button></div>')
+            + '<div class="tm-btns">'
+            + '<button type="button" class="btn btn-full" onclick="location.href=\'/\'">' + T["return"] + '</button>'
+            + '<button type="button" class="btn btn-full btn-dark" onclick="location.href=\'/?cleartimer=true\'">' + T["clear"] + '</button></div></div>')
     return ('<!DOCTYPE html><html' + _html_cls() + '><head><meta name="viewport" content="width=device-width,initial-scale=1" charset="UTF-8">'
-            '<title>' + T["timer_title"] + '</title><style>' + _system_css() + css + '</style></head>'
+            '<title>' + tab_title() + '</title><style>' + _system_css() + css + '</style></head>'
             '<body><nav class="navbar"><a class="nav-x" href="/" title="Back" style="margin-left:0">&#8592;</a>'
             '<span class="nav-title">' + T["timer_title"] + '</span></nav><div class="page">' + body + '</div></body></html>')

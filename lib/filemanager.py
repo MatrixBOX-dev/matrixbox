@@ -170,7 +170,7 @@ def _fm_page(request):
     # contexts, same as /system/settings -- see web_interface.navbar().
     in_app = bool(load_settings.app_running)
     content = """<style>
-body{display:flex;flex-direction:column;height:100vh;overflow:hidden;padding-bottom:0!important}
+body{display:flex;flex-direction:column;height:100vh;height:100dvh;overflow:hidden;padding-bottom:0!important}
 .page{max-width:none!important;margin:0!important;padding:12px 0 0!important;flex:1;display:flex;flex-direction:column;min-height:0;overflow:hidden}
 #toolbar{background:var(--surface);padding:8px 14px;display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--border);flex-shrink:0}
 #toolbar span{color:var(--text);font-weight:700;font-size:.85rem}
@@ -178,7 +178,7 @@ body{display:flex;flex-direction:column;height:100vh;overflow:hidden;padding-bot
 #path-bar span{cursor:pointer;padding:2px 6px;border-radius:6px}
 #path-bar span:hover{color:var(--text);background:var(--surface2)}
 #listing-wrap{flex:1;min-height:0;position:relative;display:flex;flex-direction:column}
-#listing{flex:1;overflow-y:auto;padding:0;min-height:0}
+#listing{flex:1;overflow-y:auto;padding:0 0 env(safe-area-inset-bottom);min-height:0}
 #listing-wrap.dragover{outline:2px dashed var(--accent);outline-offset:-2px}
 #listing-wrap.dragover #listing{background:var(--surface2)}
 #drop-hint{display:none;position:absolute;inset:0;align-items:center;justify-content:center;pointer-events:none;background:rgba(255,138,31,.12);color:var(--accent);font-size:.9rem;font-weight:700;z-index:5}
@@ -189,16 +189,19 @@ body{display:flex;flex-direction:column;height:100vh;overflow:hidden;padding-bot
 .row{display:flex;align-items:center;padding:9px 14px;border-bottom:1px solid var(--border);cursor:pointer;gap:10px;font-size:.88rem}
 .row:hover{background:var(--surface2)}
 .row .icon{width:20px;text-align:center;flex-shrink:0;font-size:1rem}
+.row .name,.row .size,#path-bar>span{font-family:'Cascadia Mono','Fira Code','Consolas',monospace}
 .row .name{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text)}
 .row .size{color:var(--muted);font-size:.75rem;width:60px;text-align:right;flex-shrink:0}
 .row .acts{display:flex;gap:4px;flex-shrink:0}
 .abtn{background:var(--surface2);border:1px solid var(--border);color:var(--muted);font-size:.7rem;padding:4px 9px;border-radius:6px;cursor:pointer}
 .abtn:hover{color:var(--text);border-color:var(--accent)}
 .abtn.del:hover{color:#ff6060;border-color:#ff6060}
+html.dark .abtn.del{background:#fff;border-color:#fff;color:#000}
+html.dark .abtn.del:hover{background:#ffe1e1;border-color:#ff6060}
 #editor{display:none;flex-direction:column;flex:1;overflow:hidden;min-height:0}
 #path-bar .path-file{color:var(--text);font-weight:700}
 #path-bar .btn{margin-left:6px}
-#editor-area{flex:1;background:var(--bg);color:var(--text);border:none;padding:12px 14px;font-family:'Cascadia Mono','Fira Code','Consolas',monospace;font-size:.84rem;resize:none;outline:none;tab-size:4;line-height:1.5}
+#editor-area{flex:1;padding-bottom:max(12px,env(safe-area-inset-bottom)) !important;background:var(--bg);color:var(--text);border:none;padding:12px 14px;font-family:'Cascadia Mono','Fira Code','Consolas',monospace;font-size:.84rem;resize:none;outline:none;tab-size:4;line-height:1.5}
 #modal-bg{display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:200;align-items:center;justify-content:center}
 #modal{background:var(--surface2);border:1px solid var(--border);border-radius:var(--r-lg);padding:18px;width:280px;box-shadow:var(--shadow)}
 #modal h3{font-size:.9rem;color:var(--text);margin-bottom:12px}
