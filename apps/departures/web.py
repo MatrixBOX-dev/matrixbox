@@ -485,7 +485,7 @@ def html():
     # below so picking one is a plain background fetch, not a page reload.
     skin_html = ""
     _rot = bool(varinit.rotated)
-    if functions.skins_allowed() and (varinit.display.height <= 64 or _rot):
+    if (functions.skins_allowed() and varinit.display.height <= 64) or _rot:
         import skinloader
         skin_opts = [("list", T["list_mode"]), ("scroll", T["scroll_mode"])]
         for _sid, _sinfo in skinloader.PLUGIN_SKINS.items():
