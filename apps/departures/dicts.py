@@ -270,7 +270,7 @@ language = {
                               "trams":"Trams",
                               "ships":"Ships",
                               "traffic_types":"Traffic types",
-                              "hide_departures":"Hide departures within",
+                              "hide_departures":"Hide within",
                               "direction":"Direction",
                               "brightness":"Brightness",
                               "scroll":"Scroll speed",

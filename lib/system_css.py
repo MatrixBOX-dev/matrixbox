@@ -40,6 +40,7 @@ html:not(.dark) .nav-theme .ti-sun,html.dark .nav-theme .ti-moon{display:none}
 .nav-menu-info>span{display:block}
 @media (max-width:480px){
 .nav-info,.nav-perf{display:none}
+.nav-sep,.nav-sep+.nav-title{display:none}
 .nav-menu-info{display:block}
 }
 .wifi-nav{position:relative;flex-shrink:0}
@@ -129,6 +130,8 @@ input[type="color"]::-webkit-color-swatch{border:none;border-radius:5px}
 .seg{display:flex;background:var(--surface2);border-radius:var(--r);padding:3px;gap:2px;border:1px solid var(--border)}
 .seg button{flex:1;padding:6px 10px;border:none;border-radius:8px;font-size:.8rem;font-weight:600;cursor:pointer;background:none;color:var(--muted);transition:all .15s}
 .seg button.on{background:#000;color:#fff}
+.field-help{font-size:.75rem;color:var(--muted);line-height:1.5;margin:6px 0 12px}
+.field-warn{font-size:.75rem;line-height:1.5;margin:0 0 12px;padding:8px 10px;border-left:3px solid #e03c3c;background:rgba(224,60,60,.08);color:var(--text);border-radius:6px}
 .action-row{display:flex;gap:8px;flex-wrap:wrap}.action-row-fill{flex-wrap:nowrap}.action-row-fill .btn{flex:1;min-width:0;padding-left:4px;padding-right:4px;justify-content:center;text-align:center}
 .settings-actions{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,3fr);gap:8px}
 .settings-actions .btn{min-width:0;padding-left:4px;padding-right:4px}

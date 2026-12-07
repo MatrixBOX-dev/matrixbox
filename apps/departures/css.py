@@ -11,6 +11,14 @@ body{font-size:14px;line-height:1.5}
 .brand-name{font-size:1.45rem;font-weight:800;letter-spacing:-.6px;color:var(--text)}
 .brand-name b{color:var(--accent);font-weight:900}
 .brand-name span{font-weight:500;color:var(--text)}
+.page .brand-header a.app-close{width:34px;height:34px;flex-shrink:0;display:flex;align-items:center;justify-content:center;border-radius:9px;background:#000;color:#fff;text-decoration:none}
+.page .brand-header a.app-close:hover{background:#e03c3c;text-decoration:none}
+.app-close .nav-icon{width:18px;height:18px}
+html.dark .page .brand-header a.app-close{background:#22222b;border:1px solid #444}
+.tm-row{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.tm-day{flex:0 0 84px;min-width:0;text-transform:capitalize;font-size:.85rem}
+.tm-row input[type=time]{flex:1 1 0;min-width:0;width:auto;padding:0 8px}
+@media (max-width:400px){.tm-day{flex-basis:74px;font-size:.8rem}.tm-row{gap:6px}}
 .page .brand-header a.signup-link{font-family:Georgia,serif;font-size:1.15rem;font-style:italic;text-decoration:underline;color:var(--text);white-space:nowrap}
 .signup-card input[type=email]{height:42px;font-size:1rem}
 .email-collapsed .signup-link,.email-collapsed .signup-card{display:none}
