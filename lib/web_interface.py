@@ -435,6 +435,13 @@ def _repo_api_base():
     return parts[1], parts[2]
 
 _cached_apps = None
+# The list of what GitHub offers is kept for ten minutes. (Until system 1.008 it was kept until
+# the board restarted: a board that had opened the Apps page once never saw a newer version.)
+_cached_at = 0
+_CACHE_SECS = 600
+
+def _cache_fresh():
+    return _cached_apps is not None and time.monotonic() - _cached_at < _CACHE_SECS
 _THIRD_PARTY_APPS_API = "https://api.github.com/repos/MatrixBOX-dev/3rd_party_apps/git/trees/main?recursive=1"
 _THIRD_PARTY_APPS_RAW = "https://raw.githubusercontent.com/MatrixBOX-dev/3rd_party_apps/refs/heads/main/"
 
@@ -454,7 +461,7 @@ def _catalog_from_paths(paths):
     """Builds the catalogue ({app: [files]}, "/" = the system) from the repository's file paths
     and keeps it in RAM. The paths come from the board's own download (get_updates) or from the
     browser, which fetches them from GitHub itself so the board does not stop answering."""
-    global _cached_apps
+    global _cached_apps, _cached_at
     apps = {}
     root_files = []
     for path in paths:
@@ -497,11 +504,12 @@ def _catalog_from_paths(paths):
     # App metadata (description, icon, changelog) is loaded lazily per app by the page
     load_settings.remote_ver_data = {}
     _cached_apps = apps
+    _cached_at = time.monotonic()
     return apps
 
 def get_updates(force=False):
     global _cached_apps
-    if _cached_apps is not None and not force:
+    if _cache_fresh() and not force:
         return _cached_apps
     print(settings)
     try:
@@ -1377,7 +1385,7 @@ def _download_content(force=False):
     bar = f'<div style="margin-top:8px;height:7px;border-radius:4px;background:var(--surface3);overflow:hidden"><div style="height:100%;width:{used_pct}%;background:var(--accent);border-radius:4px"></div></div><div style="display:flex;justify-content:space-between;font-size:.68rem;color:var(--muted);margin-top:4px"><span>{used_pct}% used</span><span>{free_s} free</span></div>'
     # Render instantly from the in-RAM catalog; otherwise the page loads first and
     # the slow GitHub fetch happens in /f/store while a spinner is shown.
-    if _cached_apps is not None and not force:
+    if _cache_fresh() and not force:
         apps = list_available_apps(_cached_apps)
         # cached list is already in the page; start detail loading once the helpers below exist
         store_js = "_sdStart();"
@@ -1386,7 +1394,7 @@ def _download_content(force=False):
         store_js = "_loadStore(" + ("true" if force else "false") + ");"
     return """<div class="logo"><h1>Apps</h1><p>Install or update apps</p></div>
 <div class="card" style="padding:12px"><span style="font-size:.8rem;color:var(--muted)">Storage</span>""" + bar + """</div>
-<div class="card"><div class="section-title">Available</div><div id="store-list">""" + apps + """</div></div>
+<div class="card"><div class="section-title" style="display:flex;justify-content:space-between;align-items:center">Available<button class="btn btn-sm" title="Ask GitHub again for new versions" onclick="_loadStore(true)">Check for updates</button></div><div id="store-list">""" + apps + """</div></div>
 <div class="card"><div class="section-title">Download 3rd party apps</div>
 <p id="third-party-readme" style="font-size:.85rem;color:var(--muted);line-height:1.6;white-space:pre-line">Loading notice...</p>
 <div id="third-party-content" style="margin-top:12px"><div style="display:flex;justify-content:flex-end"><button class="btn btn-sm" onclick="_loadThirdPartyApps(this)">Load 3rd party apps</button></div></div></div>
