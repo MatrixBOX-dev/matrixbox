@@ -138,6 +138,8 @@ input[type="color"]::-webkit-color-swatch{border:none;border-radius:5px}
 .error-msg{color:#ff7070;font-size:.82rem;margin-top:10px;text-align:center}
 .page a:not(.btn):not(.back-btn){color:var(--accent);font-weight:600}
 @keyframes spin{to{transform:rotate(360deg)}}
+.busy-bar{display:inline-block;width:56px;height:6px;border-radius:3px;vertical-align:middle;background:linear-gradient(90deg,rgba(255,255,255,.25) 0 40%,#fff 40% 60%,rgba(255,255,255,.25) 60%);background-size:250% 100%;animation:busy-slide 1s ease-in-out infinite}
+@keyframes busy-slide{from{background-position:100% 0}to{background-position:0 0}}
 @keyframes store-pulse{0%,100%{box-shadow:0 0 0 0 rgba(255,138,31,0)}60%{box-shadow:0 0 0 5px rgba(255,138,31,.3)}}
 .busy-warn{position:fixed;top:52px;left:0;right:0;background:var(--accent);color:#000;text-align:center;font-weight:700;font-size:.86rem;padding:10px;z-index:200;letter-spacing:.3px}
 """ + _dark_css()

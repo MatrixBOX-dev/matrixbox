@@ -49,13 +49,26 @@ function _busyWait(url,btn){
     function done(){w.remove();var m=/[?&](install|delete)=([^&]+)/.exec(url);if(m&&m[2]!=='system'&&row&&row.parentNode){_rowRefresh(row,decodeURIComponent(m[2]))}else nav('/f/download')}
     // A running app is closed first (installing needs the start page), and started again afterwards.
     // After a system update the board restarts by itself: the page waits for it and reloads.
+    function askRestart(){
+        w.remove();
+        if(confirm('Restart the board now to use the new system?')){fetch('/system/reset',{method:'POST'}).then(function(){},function(){});_waitRestart()}
+        else done();
+    }
     function act(was){
         w.textContent=warn;
-        fetch(url,{method:"POST"}).then(function(){
-            if(url.indexOf('install=system')>=0){
-                _state().then(function(s){if(s.restart){w.remove();_waitRestart()}else done()},function(){w.remove();_waitRestart()});
-            }else if(was&&url.indexOf('delete='+was)<0)fetch('/?run='+encodeURIComponent(was)).then(done,done);
+        var inst=/[?&]install=/.test(url),sep=url.indexOf('?')<0?'?':'&';
+        function after(){
+            if(url.indexOf('install=system')>=0)askRestart();
+            else if(was&&url.indexOf('delete='+was)<0)fetch('/?run='+encodeURIComponent(was)).then(done,done);
             else done();
+        }
+        if(!inst){fetch(url,{method:"POST"}).then(after).catch(fail);return}
+        // Install in two steps: the download (spinner), then the write (bar). A failed download is
+        // already shown on the display, so the page only goes back to the list.
+        fetch(url+sep+'phase=download',{method:"POST"}).then(function(r){return r.text()}).then(function(t){
+            if(t!=='ready'){w.remove();done();return}
+            btn.innerHTML='<span class="busy-bar"></span>';
+            return fetch(url+sep+'phase=write',{method:"POST"}).then(after);
         }).catch(fail);
     }
     if(window._whenHome)_whenHome(act,fail,function(a){w.textContent='Closing '+a+'...'});else act('');}
