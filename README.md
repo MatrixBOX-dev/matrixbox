@@ -6,8 +6,14 @@ all official apps for the device, including the "Departures" app by [T-skylt].
 
 ## Set up the device
 
-There are two ways to set up the device: one remotely over WiFi via the
-device's hotspot, and the other by connecting it to a computer.
+There are a few ways to set up the device: over Bluetooth, WiFi or by connecting 
+it to a computer as a disk drive.
+
+### Bluetooth
+
+1. Power on the device
+2. Go to: https://matrixbox.app/bt
+3. Follow the instructions
 
 ### Wireless setup
 
