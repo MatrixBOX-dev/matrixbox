@@ -1664,6 +1664,7 @@ def _list_mode(mini=False, half=False):
     # rotated too; they take a column of LIST_ICON_W pixels after the line ID.
     _icon_w = LIST_ICON_W[2 if mini else (0 if large_list else 1)] if (int(varinit.settings.get("list_icons", 0))
                                                    ) else 0
+    if _icon_w and large_list: _icon_w += 1      # large font: one more free column between icon and name
     varinit.currentfont = 1
     if mini: varinit.currentfont = 2
     elif large_list: varinit.currentfont = 0
