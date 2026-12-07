@@ -877,6 +877,8 @@ input[type="color"]::-webkit-color-swatch{border:none;border-radius:5px}
 .error-msg{color:#ff7070;font-size:.82rem;margin-top:10px;text-align:center}
 .page a:not(.btn):not(.back-btn){color:var(--accent);font-weight:600}
 @keyframes spin{to{transform:rotate(360deg)}}
+.busy-bar{display:inline-block;width:56px;height:6px;border-radius:3px;vertical-align:middle;background:linear-gradient(90deg,rgba(255,255,255,.25) 0 40%,#fff 40% 60%,rgba(255,255,255,.25) 60%);background-size:250% 100%;animation:busy-slide 1s ease-in-out infinite}
+@keyframes busy-slide{from{background-position:100% 0}to{background-position:0 0}}
 @keyframes store-pulse{0%,100%{box-shadow:0 0 0 0 rgba(255,138,31,0)}60%{box-shadow:0 0 0 5px rgba(255,138,31,.3)}}
 .busy-warn{position:fixed;top:52px;left:0;right:0;background:var(--accent);color:#000;text-align:center;font-weight:700;font-size:.86rem;padding:10px;z-index:200;letter-spacing:.3px}
 """ + _dark_css()
@@ -1407,7 +1409,7 @@ def _download_content(force=False):
 <div id="third-party-content" style="margin-top:12px"><div style="display:flex;justify-content:flex-end"><button class="btn btn-sm" onclick="_loadThirdPartyApps(this)">Load 3rd party apps</button></div></div></div>
 <script>
 function _busyWait(url,btn){
-    var old=btn.innerHTML;btn.disabled=true;btn.innerHTML='<span style="display:inline-block;width:14px;height:14px;border:2px solid #fff;border-top-color:transparent;border-radius:50%;animation:spin .6s linear infinite"></span>';
+    var old=btn.innerHTML;btn.disabled=true;btn.innerHTML='<span class="busy-bar"></span>';
     var w=document.createElement('div');w.className='busy-warn';w.textContent='\\u26A0 Writing to disk \\u2014 do not turn off!';document.body.appendChild(w);
     var warn=w.textContent;
     function fail(){w.remove();btn.innerHTML=old;btn.disabled=false}
