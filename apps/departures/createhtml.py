@@ -582,6 +582,8 @@ def huvudsidan(request):
         varinit.settings["mins"] = str(request.params["mins"])
         for a in html_decode:
             varinit.settings["mins"] = varinit.settings["mins"].replace(a, html_decode[a])
+        # At most 5 characters (" min", " Min."): a longer text pushes the names off the row.
+        varinit.settings["mins"] = varinit.settings["mins"][:5]
         functions.switch(_screen=False)
         return (200, {}, "")
     elif "power" in request.params:
