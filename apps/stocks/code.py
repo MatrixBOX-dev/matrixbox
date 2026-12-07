@@ -657,7 +657,7 @@ def stock_interface(request):
 def exit_interface(request):
     load_settings.app_running = False
     return (302, {"Location": "/"}, "")
-    #return (200, {}, """<meta http-equiv="refresh" content="0; url=../" />""")
+    ##return (200, {}, """<meta http-equiv="refresh" content="0; url=../" />""")
 
 @ampule.route("/settings", method="GET")
 def get_settings(request):
