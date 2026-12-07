@@ -485,6 +485,8 @@ def html():
     # below so picking one is a plain background fetch, not a page reload.
     skin_html = ""
     _rot = bool(varinit.rotated)
+    try: _rot_now = int(varinit.display.rotation) % 360
+    except Exception: _rot_now = 0
     if (functions.skins_allowed() and varinit.display.height <= 64) or _rot:
         import skinloader
         skin_opts = [("list", T["list_mode"]), ("scroll", T["scroll_mode"])]
@@ -695,7 +697,7 @@ def html():
         "NET_DIS": net_dis,
         "T_PASSWORD": T["password"],
         "T_CONNECT": T["connect"],
-        "T_ROTATION": T["rotation"],
+        "T_ROTATION": T["rotation"] + '<br><small>Now: ' + str(_rot_now) + '&deg;' + (" (normal)" if _rot_now == 0 else (" (upside down)" if _rot_now == 180 else " (upright, list only)")) + '</small>',
         "T_POWER": T["power"],
         "POWER_VAL": _tx_power(functions, s),
         "DNS_SECTION": dns_html,
