@@ -93,7 +93,26 @@ def _bootstrapper_urls(app):
     except: return None, None
 
 
-def install_app(app, third_party=False, _retried=False):
+# An install from the Apps page is two requests: the download (every file into memory, nothing
+# written; the page shows the spinner) and the write (the files to disk; the page shows the bar).
+# _staged keeps a download until its write request comes.
+_staged = {}
+
+
+def _key(app):
+    return "/" if app == "system" else app
+
+
+def _leave_download():
+    try: microcontroller.cpu.frequency = 180000000
+    except: pass
+    os.chdir("/")
+
+
+def _download(app, third_party=False, _retried=False):
+    """Step 1 of an install: download every file of the app, each must return 200. Nothing is
+    written. Returns what _write() needs, or None when the install stops here (the failure is
+    shown on the display and the start page comes back)."""
     if app == "system": app = "/"
     _ext_prefix = ""
     if third_party:
@@ -111,58 +130,72 @@ def install_app(app, third_party=False, _retried=False):
         except: pass
         try: os.chdir(app)
         except: pass
+    from load_screen import window
+    try: microcontroller.cpu.frequency = 240000000
+    except: pass
+    clearscreen(False)
+    downloads = []
+    window.fill(0)
+    for x, file in enumerate(_files):
+        if "/" in file:
+            parts = file.split("/")[:-1]
+            path = ""
+            for part in parts:
+                path = path + "/" + part if path else part
+                try: os.mkdir(path)
+                except: pass
+        print("File: ", file)
+        _draw_progress(x, no_of_files, file)
+        _url = (_ext_raw + _ext_prefix + file) if _ext_raw else (settings["repository_url"] + ("apps/" + app + "/" if app != "/" else "") + file)
+        resp = requests.get(_url)
+        print(resp.status_code)
+        if resp.status_code != 200:
+            _draw_progress(x + 1, no_of_files, file, True)
+            try: resp.close()
+            except: pass
+            # A file that is gone (404) usually means the file list in memory is from before
+            # a release (the version file is renamed on every release). Fetch the list again
+            # and, if it changed, start over once with the new one.
+            if resp.status_code == 404 and not _retried and _ext_files is None:
+                downloads = None
+                gc.collect()
+                pprint("Updating file list", color="white", line=-1, _refresh=True)
+                _fresh = get_updates(force=True)
+                if _fresh and _fresh.get(app, []) != _files:
+                    load_settings.latest_available_apps = _fresh
+                    _leave_download()
+                    return _download(app, third_party, _retried=True)
+            pprint("Failed", color="white", line=-1, _refresh=True)
+            _why = "Install of " + ("system" if app == "/" else str(app)) + " failed: " + file + " (http " + str(resp.status_code) + ")"
+            load_settings.notify(_why, "error")
+            load_settings.log_error(_why)
+            time.sleep(2)   # readable before the start page comes back
+            _leave_download()
+            _back_to_home_screen()
+            return None
+        if file.rsplit(".", 1)[-1] in ("mpy", "gif", "bmp", "png", "jpg", "bin", "raw"):
+            downloads.append((file, bytearray(resp.content), "wb"))
+        else:
+            downloads.append((file, resp.text, "w"))
+        _draw_progress(x + 1, no_of_files, file)
+    os.chdir("/")
+    return {"app": app, "downloads": downloads, "ext_raw": _ext_raw}
+
+
+def _write(st):
+    """Step 2 of an install: write the downloaded files, then finish the install."""
+    app = st["app"]
+    downloads = st["downloads"]
+    _ext_raw = st["ext_raw"]
     error_color = "green"
-    _ok = False   # True only when every file was downloaded and written
-    _stale = False   # True when the file list turned out to be older than the repository
     from load_screen import window
     try:
         try: microcontroller.cpu.frequency = 240000000
         except: pass
-        clearscreen(False)
-        # Pass 1: download all files, verify each returns 200
-        downloads = []
-        window.fill(0)
-        for x, file in enumerate(_files):
-            if "/" in file:
-                parts = file.split("/")[:-1]
-                path = ""
-                for part in parts:
-                    path = path + "/" + part if path else part
-                    try: os.mkdir(path)
-                    except: pass
-            print("File: ", file)
-            _draw_progress(x, no_of_files, file)
-            _url = (_ext_raw + _ext_prefix + file) if _ext_raw else (settings["repository_url"] + ("apps/" + app + "/" if app != "/" else "") + file)
-            resp = requests.get(_url)
-            print(resp.status_code)
-            if resp.status_code != 200:
-                _draw_progress(x + 1, no_of_files, file, True)
-                try: resp.close()
-                except: pass
-                # A file that is gone (404) usually means the file list in memory is from before
-                # a release (the version file is renamed on every release). Fetch the list again
-                # and, if it changed, start over once with the new one.
-                if resp.status_code == 404 and not _retried and _ext_files is None:
-                    downloads = None
-                    gc.collect()
-                    pprint("Updating file list", color="white", line=-1, _refresh=True)
-                    _fresh = get_updates(force=True)
-                    if _fresh and _fresh.get(app, []) != _files:
-                        load_settings.latest_available_apps = _fresh
-                        _stale = True
-                        return
-                pprint("Failed", color="white", line=-1, _refresh=True)
-                _why = "Install of " + ("system" if app == "/" else str(app)) + " failed: " + file + " (http " + str(resp.status_code) + ")"
-                load_settings.notify(_why, "error")
-                load_settings.log_error(_why)
-                time.sleep(2)   # readable before the start page comes back
-                return
-            if file.rsplit(".", 1)[-1] in ("mpy", "gif", "bmp", "png", "jpg", "bin", "raw"):
-                downloads.append((file, bytearray(resp.content), "wb"))
-            else:
-                downloads.append((file, resp.text, "w"))
-            _draw_progress(x + 1, no_of_files, file)
-        # Pass 2: all downloads OK, write to disk
+        os.chdir("/")
+        if app != "/":
+            try: os.chdir(app)
+            except: pass
         window.fill(0)
         display.refresh()
         # Not enough storage: stop before the first write. A write that runs out of room leaves
@@ -179,6 +212,7 @@ def install_app(app, third_party=False, _retried=False):
             load_settings.notify(_why, "error")
             load_settings.log_error(_why)
             time.sleep(2)
+            _back_to_home_screen()
             return
         for fname, data, mode in downloads:
             try:
@@ -189,56 +223,82 @@ def install_app(app, third_party=False, _retried=False):
                 load_settings.notify(_why, "error")
                 load_settings.log_error(_why)
         downloads = None
-        _ok = error_color != "red"
-        #gc.collect()
+        ok = error_color != "red"
     finally:
         try: microcontroller.cpu.frequency = 180000000
         except: pass
         os.chdir("/")
-        if _stale:
-            return install_app(app, third_party, _retried=True)
-        if not _ok:
-            # Failed: nothing below applies. The old version marker stays, so the Apps page
-            # still offers the update, and no restart is asked for.
-            _back_to_home_screen()
-            return
-        # Readme and licence files that older versions downloaded: give the storage back
-        for _junk in _REPO_ONLY_FILES:
-            try: os.remove(("/" if app == "/" else "/" + app + "/") + _junk)
-            except OSError: pass
-        # Update cached version: local now matches remote
-        try:
-            r_vers = getattr(load_settings, 'remote_versions', {})
-            if app == "/":
-                r_ver = r_vers.get("/", "")
-                if r_ver:
-                    for _vdir in ("lib", "/"):
-                        try:
-                            for f in os.listdir(_vdir):
-                                if f[0] == "v" and f[1:2].isdigit() and f[1:] != r_ver:
-                                    try: os.remove((_vdir if _vdir == "/" else _vdir + "/") + f)
-                                    except: pass
-                        except: pass
-            else:
-                r_ver = r_vers.get(app, "")
-                if r_ver:
-                    for f in os.listdir(app):
-                        if f[0] == "v" and f[1:2].isdigit() and f[1:] != r_ver:
-                            try: os.remove(app + "/" + f)
-                            except: pass
-        except: pass
-        if _ext_raw:
-            try:
-                with open("/" + app + "/.installed", "w") as f: f.write("")
-            except: pass
-        if app == "/":
-            try:
-                with open("reboot_required", "w") as f: f.write("")
-            except OSError: pass
-            # The new system files are only used after a restart: the main loop restarts the
-            # board as soon as this request is answered (main.py, restart_pending).
-            load_settings.restart_pending = True
+    if not ok:
+        # Failed: the old version marker stays, so the Apps page still offers the update, and
+        # no restart is asked for.
         _back_to_home_screen()
+        return
+    _finish(app, _ext_raw)
+
+
+def _finish(app, _ext_raw):
+    # Readme and licence files that older versions downloaded: give the storage back
+    for _junk in _REPO_ONLY_FILES:
+        try: os.remove(("/" if app == "/" else "/" + app + "/") + _junk)
+        except OSError: pass
+    # Update cached version: local now matches remote
+    try:
+        r_vers = getattr(load_settings, 'remote_versions', {})
+        if app == "/":
+            r_ver = r_vers.get("/", "")
+            if r_ver:
+                for _vdir in ("lib", "/"):
+                    try:
+                        for f in os.listdir(_vdir):
+                            if f[0] == "v" and f[1:2].isdigit() and f[1:] != r_ver:
+                                try: os.remove((_vdir if _vdir == "/" else _vdir + "/") + f)
+                                except: pass
+                    except: pass
+        else:
+            r_ver = r_vers.get(app, "")
+            if r_ver:
+                for f in os.listdir(app):
+                    if f[0] == "v" and f[1:2].isdigit() and f[1:] != r_ver:
+                        try: os.remove(app + "/" + f)
+                        except: pass
+    except: pass
+    if _ext_raw:
+        try:
+            with open("/" + app + "/.installed", "w") as f: f.write("")
+        except: pass
+    if app == "/":
+        # The new system files are used after a restart. The Apps page asks for it; if the
+        # user says no, the Restart entry of the menu blinks until the board restarts.
+        try:
+            with open("reboot_required", "w") as f: f.write("")
+        except OSError: pass
+    _back_to_home_screen()
+
+
+def install_app(app, third_party=False, _retried=False):
+    """Both steps at once (no page in between)."""
+    st = _download(app, third_party, _retried)
+    if st is not None:
+        _write(st)
+
+
+def stage_install(app, third_party=False):
+    """Step 1 for the Apps page. True when every file is downloaded and waiting for commit_install()."""
+    st = _download(app, third_party)
+    _staged.pop(_key(app), None)
+    if st is None:
+        return False
+    _staged[_key(app)] = st
+    return True
+
+
+def commit_install(app):
+    """Step 2 for the Apps page: write what stage_install() downloaded. False when nothing waits."""
+    st = _staged.pop(_key(app), None)
+    if st is None:
+        return False
+    _write(st)
+    return True
 
 
 def _back_to_home_screen():

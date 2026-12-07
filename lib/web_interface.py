@@ -7,7 +7,7 @@ import storage
 from system_css import css
 import installer
 from js_code import _WIFI_NAV_JS, _THEME_JS, DOWNLOAD_JS_0, DOWNLOAD_JS_1, DOWNLOAD_JS_2, DOWNLOAD_JS_3, DOWNLOAD_JS_4, SHELL_JS
-from installer import (_THIRD_PARTY_APPS_API, _THIRD_PARTY_APPS_RAW, _fmt_size, _back_to_home_screen, _bootstrapper_urls, _cache_fresh, _catalog_from_paths, _draw_progress, _free_space, _get_third_party_apps, _repo_api_base, _space_needed, _store_api_url, _third_party_app_metadata, _third_party_bootstrapper_urls, _total_space, get_updates, install_app)
+from installer import (stage_install, commit_install, _THIRD_PARTY_APPS_API, _THIRD_PARTY_APPS_RAW, _fmt_size, _back_to_home_screen, _bootstrapper_urls, _cache_fresh, _catalog_from_paths, _draw_progress, _free_space, _get_third_party_apps, _repo_api_base, _space_needed, _store_api_url, _third_party_app_metadata, _third_party_bootstrapper_urls, _total_space, get_updates, install_app)
 try: _BOOT_ID = "".join(["%02x" % x for x in os.urandom(4)])
 except Exception: _BOOT_ID = str(time.monotonic_ns())
 #from main import connect_to_network
@@ -606,6 +606,15 @@ def select_app():
 def webinterface_post(request):
     global settings
     print("POSTED! ", request.params)
+    # The Apps page installs in two requests: the download, then the write (see installer.py).
+    if "install" in request.params and request.params.get("phase") in ("download", "write"):
+        try:
+            if request.params["phase"] == "download":
+                return (200, {}, "ready" if stage_install(request.params["install"], request.params.get("third_party") == "1") else "failed")
+            return (200, {}, "written" if commit_install(request.params["install"]) else "nothing")
+        except Exception as e:
+            print(e)
+            return (200, {}, "failed")
     # Query actions must not be consumed by the settings-body parser.
     if not any(key in request.params for key in ("unlock", "delete", "install")):
         try:
