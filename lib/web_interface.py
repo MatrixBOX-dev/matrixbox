@@ -105,6 +105,8 @@ def textbox(settings):
         "height": {"min": 32, "max": 320, "step": 32},
     }
     hidden_keys = {"ai_provider", "ai_key", "ai_model", "repository_file", "dark_mode", "keep_setup_network"}
+    # These settings the page explains, so they are not built in the loop below.
+    explained = {"ble_setup", "enable_button"}
     # ssid/password/wifi_power/channel live in their own WiFi card
     # (wlan.config_card()) and rotation in the Quick Actions card
     # (_quick_actions_card()) -- none of them belong in this generic form.
@@ -120,6 +122,7 @@ def textbox(settings):
         if setting in hidden_keys: continue
         if setting in config_card_keys: continue
         if setting == "rotation": continue
+        if setting in explained: continue
         print("Setting: ", setting)
         val = settings[setting]
         is_adv = setting in advanced_keys
@@ -158,16 +161,14 @@ def textbox(settings):
         elif setting == "color_correct":
             _on = str(val).lower() not in ("false", "0", "", "none")
             chunk = '<label>Color correct</label>' + checkbox("color_correct", _on, "Swap G/B LED pins", onchange="fetch('/system/color_correct?v='+this.checked,{method:'POST'})")
-        elif setting == "enable_button":
-            _on = str(val).lower() not in ("false", "0", "", "none")
-            chunk = '<label>Enable button</label>' + checkbox("enable_button", _on, "Enable button", name="enable_button", zero_fallback=True)
         else:
             chunk = f"""<label for="{setting}">{setting}</label>
 <input type="text" id="{setting}" name="{setting}" placeholder="{str(val)}">"""
         if is_adv:
             adv_items[setting] = chunk
         elif setting in ("autostart", "screensaver"):
-            app_group.append(chunk)
+            # Autostart first, then the screensaver (the settings have no fixed order on the board).
+            app_group.insert(0 if setting == "autostart" else len(app_group), chunk)
         else:
             main_html += chunk
     app_html = "".join(app_group)
@@ -175,10 +176,35 @@ def textbox(settings):
         _cv = settings.get("color_correct", False)
         _on = str(_cv).lower() not in ("false", "0", "", "none")
         adv_items["color_correct"] = '<label>Color correct</label>' + checkbox("color_correct", _on, "Swap G/B LED pins", onchange="fetch('/system/color_correct?v='+this.checked,{method:'POST'})")
-    if "enable_button" not in adv_items:
-        _eb = settings.get("enable_button", 1)
-        _on = str(_eb).lower() not in ("false", "0", "", "none")
-        adv_items["enable_button"] = '<label>Enable button</label>' + checkbox("enable_button", _on, "Enable button", name="enable_button", zero_fallback=True)
+    _eb = settings.get("enable_button", 1)
+    _on = str(_eb).lower() not in ("false", "0", "", "none")
+    adv_items["enable_button"] = ('<label>Button on the device</label>'
+        + checkbox("enable_button", _on, "Use the button", name="enable_button", zero_fallback=True,
+                   onchange="document.getElementById('eb_warn').style.display=this.checked?'none':'block'")
+        + '<div class="field-help">The button on the board switches the display off and on, changes mode in some apps '
+          'and opens WiFi setup. Turn it off where people can reach the board, for example in a shop or a waiting room, '
+          'so nobody switches it off or changes it by accident.</div>'
+        + '<div class="field-warn" id="eb_warn"' + ('' if not _on else ' style="display:none"') + '>'
+          'With the button off, pressing or holding it does nothing in any app or on the start screen. The display can then '
+          'only be controlled from this web page, so keep the address of the board at hand. (Holding it while the board '
+          'powers on still unlocks the drive for USB.) Press Save Settings to keep the change.</div>')
+    # Bluetooth setup (lib/ble_setup.py): always on while the board has no WiFi; this keeps it on afterwards too.
+    _bl = str(settings.get("ble_setup", 0)).lower() not in ("false", "0", "", "none")
+    main_html += ('<label>Bluetooth setup</label>'
+        + checkbox("ble_setup", _bl, "Keep Bluetooth setup on", name="ble_setup", zero_fallback=True)
+        + '<div class="field-help">With Bluetooth setup a phone or computer can give the board a WiFi network over Bluetooth, '
+          'from matrixbox.app/bt, without joining the board\'s own setup network. It is always on while the board has no WiFi. '
+          'Turn this on to keep it available on the start screen after the board is connected, for example to move it to '
+          'another network later. It is never on while an app runs.</div>')
+    # The board's own setup network: switches at once (lib/wlan.py, /system/wifi/ap_toggle), not with Save Settings.
+    _ks = str(settings.get("keep_setup_network", 1)).lower() not in ("false", "0", "", "none")
+    main_html += ('<label>Setup network</label>'
+        + checkbox("ap_chk", _ks, "Keep setup network on",
+                   onchange="var c=this;fetch('/system/wifi/ap_toggle',{redirect:'manual'}).catch(function(){c.checked=!c.checked})")
+        + '<div class="field-help">The board has its own WiFi network for setup: join it and browse to 192.168.4.1. '
+          'It is always on while the board has no WiFi. Turn this on to keep it on after the board has joined your WiFi, '
+          'so you can still reach the board there if your network changes. Turn it off to keep the WiFi around the board '
+          'tidy and the setup network out of sight. This switches at once.</div>')
     hardware_html = "".join(adv_items[k] for k in hardware_order if k in adv_items)
     other_html = "".join(adv_items[k] for k in other_advanced_order if k in adv_items)
     adv_html = hardware_html + other_html
@@ -314,8 +340,13 @@ def list_available_apps(apps):
         r_ver = remote_vers.get(dir, "")
         if r_ver and dir not in _rvd: pending.append([dir, r_ver])
 
-    for dir in apps:
-        if dir == "/" or dir == "lib": continue
+    # Under System: the installed apps A-Z, then the apps that are not installed A-Z.
+    _here = os.listdir()
+    def _installed(d):
+        try: return d in _here and "__init__.py" in os.listdir(d)
+        except OSError: return False
+    _names = sorted([d for d in apps if d not in ("/", "lib")], key=lambda d: d.lower())
+    for dir in [d for d in _names if _installed(d)] + [d for d in _names if not _installed(d)]:
         applist += _app_row(dir, remote_vers)
     if pending:
         # in front of the list, so the last app stays the last element and gets no divider line
@@ -386,12 +417,23 @@ def _wifi_nav():
             '<script>' + _WIFI_NAV_JS + '</script>'
             '</details>')
 
-def _size_box():
-    # Which MatrixBOX model the display is set up as; a tap opens the system settings.
+def _model():
+    # Which MatrixBOX model the display is set up as: XS, X, XL, 2X (or WxH for anything else).
     try:
         w, h = int(settings.get("width", 0)), int(settings.get("height", 0))
-        size = {(64, 32): "XS", (128, 32): "X", (192, 32): "XL", (128, 64): "2X"}.get((w, h)) or f"{w}x{h}"
+        return {(64, 32): "XS", (128, 32): "X", (192, 32): "XL", (128, 64): "2X"}.get((w, h)) or f"{w}x{h}"
     except Exception:
+        return ""
+
+def tab_title():
+    # The browser tab says the same on every page of the board: "MatrixBOX XS" and so on.
+    m = _model()
+    return "MatrixBOX " + m if m else "MatrixBOX"
+
+def _size_box():
+    # Which MatrixBOX model the display is set up as; a tap opens the system settings.
+    size = _model()
+    if not size:
         return ""
     return f'<a class="nav-size" href="/system/settings" title="Display size - open settings">{size}</a>'
 
@@ -466,7 +508,8 @@ var _BOOT='{_BOOT_ID}';
 function _state(){{var c=window.AbortController?new AbortController():null,t=setTimeout(function(){{if(c)c.abort()}},2500);return fetch('/system/state',c?{{cache:'no-store',signal:c.signal}}:{{cache:'no-store'}}).then(function(r){{clearTimeout(t);if(!r.ok||r.redirected)throw 0;return r.json()}},function(e){{clearTimeout(t);throw e}})}}
 function _whenHome(cb,fail,say){{_state().then(function(s){{if(!s.app){{cb('');return}}var n=0;if(say)say(s.app);function w(){{_state().then(function(t){{if(!t.app)cb(s.rerun||'');else if(++n<40)setTimeout(w,500);else fail()}},function(){{if(++n<40)setTimeout(w,500);else fail()}})}}fetch('/exit').then(w,w)}},function(){{cb('')}})}}
 function _waitRestart(){{var w=document.createElement('div');w.style.cssText='position:fixed;top:52px;left:0;right:0;background:#ff8a1f;color:#000;text-align:center;font-weight:700;font-size:.86rem;padding:10px;z-index:200';w.textContent='Restarting... this page reloads by itself';document.body.appendChild(w);var n=0;function p(){{_state().then(function(s){{if(s.boot!==_BOOT||++n>=45)location.reload();else setTimeout(p,1500)}},function(){{if(++n>=45)location.reload();else setTimeout(p,1500)}})}}setTimeout(p,3000)}}
-if(location.pathname==='/'){{var _h=document.getElementById('nav-home-item');if(_h)_h.remove();}}</script>
+if(location.pathname==='/'){{var _h=document.getElementById('nav-home-item');if(_h)_h.remove();}}
+document.title='{tab_title()}';</script>
 {_THEME_JS}"""
 
 
@@ -486,22 +529,21 @@ def _html_cls():
     return ' class="dark"' if _dark_enabled() else ""
 
 
-def _darkmode_card():
-    label = "On" if _dark_enabled() else "Off"
-    return ('<div class="card"><div class="section-title">Display Theme</div>'
-            '<button type="button" class="btn btn-full" '
-            'onclick="fetch(\'/system/darkmode\').then(function(){location.reload()})">'
-            'Dark mode: ' + label + '</button></div>')
 
 @ampule.route("/system/darkmode", method="GET")
 def darkmode_toggle(request):
-    settings["dark_mode"] = 0 if _dark_enabled() else 1
+    # ?set=0/1 sets the skin the page already shows (a double click cannot get out of step);
+    # without it the skin flips. The page asks in the background and changes the skin itself.
+    v = request.params.get("set") if request.params else None
+    settings["dark_mode"] = (1 if v == "1" else 0) if v in ("0", "1") else (0 if _dark_enabled() else 1)
     savesettings(settings)
     try:
         import os
         os.remove("/dark_mode.txt")   # the old flag file is no longer used
     except OSError:
         pass
+    if v in ("0", "1"):
+        return (200, {"Content-Type": "text/plain"}, "ok")
     return (302, {"Location": "/system/settings"}, "")
 
 def header(title="Settings", app=False):
@@ -510,9 +552,9 @@ def header(title="Settings", app=False):
 <html lang="en"{_html_cls()}>
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
     <link rel="icon" type="image/svg+xml" href="/system/favicon.svg?v=3">
-    <title>{title}</title>
+    <title>{tab_title()}</title>
     <style>{css()}</style>
 </head>
 <body>{nav}<div class="page">"""
@@ -527,9 +569,9 @@ def _shell(content, title="MatrixBox", frag="/f/apps", app=False):
     return f"""<!DOCTYPE html>
 <html lang="en"{_html_cls()}><head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
 <link rel="icon" type="image/svg+xml" href="/system/favicon.svg?v=3">
-<title>{title}</title>
+<title>{tab_title()}</title>
 <style>{css()}</style>
 </head>
 <body>{nav}<div class="page" id="content">{content}</div>
@@ -546,21 +588,16 @@ def _preset_buttons():
         _pbtn('2X','2x',128,64,'<svg width="24" height="18" viewBox="0 0 24 18"><rect x="2" y="1" width="20" height="16" rx="1" fill="black" stroke="currentColor" stroke-width="1.5"/></svg>'),
     ])
 
-def _dark_button():
-    label = "On" if _dark_enabled() else "Off"
-    return ('<button type="button" class="btn btn-sm" '
-            'onclick="_theme()" data-dark="1">'
-            'Dark mode: ' + label + '</button>')
-
 def _quick_actions_card():
     # Rotate + screen-size presets, shared between the home page's
     # disconnected-state card and /system/settings' own -- previously
     # duplicated with different headings ("Screen Size" vs "Quick
     # Actions") and home missing the rotate button entirely.
-    rotate_btn = '<button class="btn btn-sm" onclick="fetch(\'/system/rotate\',{method:\'POST\'}).then(()=>{{var v=document.getElementById(\'v_rotation\');if(v){{var c=parseInt(v.textContent)||0;c=(c+90)%360;v.textContent=c;var s=document.getElementById(\'rotation\');if(s)s.value=c;}}}});">90&deg;</button>'
+    rotate_btn = '<button class="btn btn-sm" title="Rotate 90 degrees" onclick="fetch(\'/system/rotate\',{method:\'POST\'}).then(()=>{{var v=document.getElementById(\'v_rotation\');if(v){{var c=parseInt(v.textContent)||0;c=(c+90)%360;v.textContent=c;var s=document.getElementById(\'rotation\');if(s)s.value=c;}}}});"><svg width="20" height="16" viewBox="0 0 20 16"><path d="M14 4.5A5 5 0 1 0 15 9" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M15 1.5v3.5h-3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg><br><span style="font-size:.6rem">90&deg;</span></button>'
+    # Light/dark: the sun/moon button in the navbar. The setup network keeps its saved
+    # value (settings "keep_setup_network"); its switch is in Device settings.
     return ('<div class="card"><div class="section-title">Quick Actions</div>'
-            '<div class="action-row action-row-fill">' + _preset_buttons() + '</div>'
-            '<div class="action-row action-row-fill" style="margin-top:8px">' + rotate_btn + _dark_button() + wlan.ap_button() + '</div></div>')
+            '<div class="action-row action-row-fill">' + _preset_buttons() + rotate_btn + '</div></div>')
 
 def _apps_content():
     # Same Quick Actions + WiFi cards as /system/settings (not the separate
@@ -587,7 +624,7 @@ def _apps_content():
             ver_html = f'<div style="font-size:.7rem;color:var(--muted);margin-top:2px">v{ver}</div>' if ver else ''
             installed_apps += f'<div class="app-item"><div><span class="app-name">{app}</span>{ver_html}</div>' + _run_button_html(app) + """</div>"""
     if not installed_apps:
-        installed_apps = '<p style="color:var(--muted);text-align:center;padding:16px 0 8px;font-size:.9rem">No apps installed yet</p><div style="text-align:center;padding-bottom:8px"><button class="btn btn-sm btn-success" style="animation:store-pulse 2.5s ease-in-out infinite" onclick="nav(\'/f/download\')">&#x2B07; Visit the Store</button></div>'
+        installed_apps = '<p style="color:var(--muted);text-align:center;padding:16px 0 8px;font-size:.9rem">No apps installed yet</p><div style="text-align:center;padding-bottom:8px"><button class="btn btn-sm btn-success" style="animation:store-pulse 2.5s ease-in-out infinite" onclick="nav(\'/f/download\')">Visit the Store</button></div>'
     return top_html + """<div class="logo">
     <h1><span>Matrix</span><span style="color:#ff8a1f;font-weight:900">BOX</span></h1>
     <p>Select an app to launch</p>
@@ -596,7 +633,7 @@ def _apps_content():
     <div class="section-title">Installed Apps</div>
     """ + installed_apps + """
 </div>
-<button class="btn btn-full btn-success" onclick="nav('/f/download')">&#x2B07; Download Apps</button>
+<button class="btn btn-full btn-success" onclick="nav('/f/download')">Download Apps</button>
 """
 
 def select_app():
@@ -811,7 +848,7 @@ def _download_content(force=False):
 <div class="card"><div class="section-title" style="display:flex;justify-content:space-between;align-items:center">Available<button class="btn btn-sm" title="Ask GitHub again for new versions" onclick="_loadStore(true)">Check for updates</button></div><div id="store-list">""" + apps + """</div></div>
 <div class="card"><div class="section-title">Download 3rd party apps</div>
 <p id="third-party-readme" style="font-size:.85rem;color:var(--muted);line-height:1.6;white-space:pre-line">Loading notice...</p>
-<div id="third-party-content" style="margin-top:12px"><div style="display:flex;justify-content:flex-end"><button class="btn btn-sm" onclick="_loadThirdPartyApps(this)">Load 3rd party apps</button></div></div></div>
+<div id="third-party-content" style="margin-top:12px"><div style="display:flex;justify-content:flex-end"><button class="btn btn-sm" onclick="_loadThirdPartyApps(this)">Show</button></div></div></div>
 <script>""" + DOWNLOAD_JS_0 + json.dumps(_store_api_url()) + DOWNLOAD_JS_1 + json.dumps(_THIRD_PARTY_APPS_API) + DOWNLOAD_JS_2 + json.dumps(_THIRD_PARTY_APPS_RAW) + DOWNLOAD_JS_3 + store_js + DOWNLOAD_JS_4 + """</script>"""
 
 @ampule.route('/download')

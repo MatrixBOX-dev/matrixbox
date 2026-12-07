@@ -30,7 +30,7 @@ _WIFI_NAV_JS = """
 })();
 """
 
-_THEME_JS = """<script>function _apToggle(b){var on=b.getAttribute('data-on')!=='1';b.setAttribute('data-on',on?'1':'0');b.textContent='Setup network: '+(on?'On':'Off');fetch('/system/wifi/ap_toggle',{redirect:'manual'}).catch(function(){location.reload()})}function _theme(){var h=document.documentElement,on=!h.classList.contains('dark'),b=document.getElementById('themebtn');h.classList.toggle('dark',on);var t='Switch to the '+(on?'light':'dark')+' skin';if(b){b.title=t;b.setAttribute('aria-label',t)}document.querySelectorAll('[data-dark]').forEach(function(e){e.textContent='Dark mode: '+(on?'On':'Off')});fetch('/system/darkmode',{redirect:'manual'}).catch(function(){location.reload()})}</script>"""
+_THEME_JS = """<script>function _theme(){var h=document.documentElement,on=!h.classList.contains('dark'),b=document.getElementById('themebtn');h.classList.toggle('dark',on);var t='Switch to the '+(on?'light':'dark')+' skin';if(b){b.title=t;b.setAttribute('aria-label',t)}fetch('/system/darkmode?set='+(on?'1':'0'),{redirect:'manual'}).catch(function(){})}</script>"""
 
 DOWNLOAD_JS_0 = """
 function _rowRefresh(row,app){
@@ -210,7 +210,7 @@ function _loadThirdPartyReadme(){
         return fetch('/f/third-party-readme').then(function(r){
             return r.text().then(function(text){if(!r.ok)throw new Error(text);return text;});
         });
-    }).then(function(text){notice.textContent=text;})
+    }).then(function(text){notice.textContent=text.trim().split(/\\n\\s*\\n/).map(function(p){return p.replace(/\\s+/g,' ')}).join('\\n\\n');})
     .catch(function(){
         notice.innerHTML='Notice could not be loaded. <button class="btn btn-sm btn-warning" onclick="_loadThirdPartyReadme()">Try again</button>';
     });

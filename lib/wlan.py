@@ -70,13 +70,6 @@ def ap_clients():
         return False
 
 
-def ap_button():
-    label = "On" if keep_setup_network() else "Off"
-    return ('<button type="button" class="btn btn-sm" data-on="' + ('1' if keep_setup_network() else '0') + '" '
-            'onclick="_apToggle(this)">'
-            'Setup network: ' + label + '</button>')
-
-
 def connect_to_network(timeout=False, silent=False, save=False):
     # Never draws. save=True only for an explicit user-initiated connect --
     # boot/retry reuse stored settings and have nothing new to persist.

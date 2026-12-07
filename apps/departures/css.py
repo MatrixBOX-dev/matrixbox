@@ -11,6 +11,17 @@ body{font-size:14px;line-height:1.5}
 .brand-name{font-size:1.45rem;font-weight:800;letter-spacing:-.6px;color:var(--text)}
 .brand-name b{color:var(--accent);font-weight:900}
 .brand-name span{font-weight:500;color:var(--text)}
+.page .brand-header a.app-close{width:34px;height:34px;flex-shrink:0;display:flex;align-items:center;justify-content:center;border-radius:9px;background:#000;color:#fff;text-decoration:none}
+.page .brand-header a.app-close:hover{background:#e03c3c;text-decoration:none}
+.app-close .nav-icon{width:18px;height:18px}
+html.dark .page .brand-header a.app-close{background:#fff;color:#000;border:0}
+html.dark .page .brand-header a.app-close:hover{background:#e03c3c;color:#fff}
+.tm-row{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.tm-btns{display:flex;gap:8px;margin-top:14px}
+.tm-btns .btn{flex:1;min-width:0;margin-top:0}
+.tm-day{flex:0 0 84px;min-width:0;text-transform:capitalize;font-size:.85rem}
+.tm-row input[type=time]{flex:1 1 0;min-width:0;width:auto;padding:0 8px}
+@media (max-width:400px){.tm-day{flex-basis:74px;font-size:.8rem}.tm-row{gap:6px}}
 .page .brand-header a.signup-link{font-family:Georgia,serif;font-size:1.15rem;font-style:italic;text-decoration:underline;color:var(--text);white-space:nowrap}
 .signup-card input[type=email]{height:42px;font-size:1rem}
 .email-collapsed .signup-link,.email-collapsed .signup-card{display:none}
@@ -60,6 +71,10 @@ button:disabled,.btn:disabled{opacity:.3;cursor:not-allowed;transform:none;box-s
 .form-check{padding:2px 0 2px 24px;position:relative}
 .form-check-input{position:absolute;left:0;top:3px;accent-color:#000}
 .form-check-label{font-size:.83rem;color:var(--text)}
+html.dark .seg-toggle-cb+.seg-toggle div:first-child,html.dark .seg-toggle-cb:checked+.seg-toggle div:last-child{background:#fff;color:#000}
+html.dark .seg-toggle-cb:checked+.seg-toggle div:first-child{background:none;color:var(--muted)}
+html.dark .page .dropdown .dd-grid a.dd-sel,html.dark .page .dropdown .dd-ops a.dd-sel,html.dark .scr-btn.act{background:#fff;color:#000}
+html.dark .form-check-input{accent-color:#fff}
 table{width:100%;border-collapse:collapse;table-layout:fixed}
 td{padding:9px 6px;border-bottom:1px solid var(--border);color:var(--text);font-size:.8rem;vertical-align:middle}
 td:first-child{width:44%;color:var(--muted);font-size:.72rem;text-transform:uppercase;letter-spacing:.5px}

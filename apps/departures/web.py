@@ -86,6 +86,7 @@ PAGE_TPL = """<!DOCTYPE html>
 <button type="button" class="brand-lockup" id="brand-lockup" aria-label="Edit email address" aria-controls="signup-card" aria-expanded="true">
 <span class="brand-name">Matrix<b>BOX</b> <span>Departures</span></span>
 </button>
+<a class="app-close" href="/exit" title="Close Departures" aria-label="Close Departures">{CLOSE_ICON}</a>
 </header>
 <div class="card signup-card" id="signup-card">
 <div class="form-row" style="align-items:center">
@@ -172,7 +173,7 @@ PAGE_TPL = """<!DOCTYPE html>
 <div class="toggle-row" style="align-items:flex-start"><span class="toggle-label">{T_SHOW_LINES}<br><small>Line numbers separated by commas. All other lines are hidden. Typing here replaces the saved list; leave it empty to show every line again. Example: 4, 17, 55</small></span><input type="text" id="show_lines" class="form-control" style="width:160px;flex:none" placeholder="{SHOW_LINES_VAL}" data-p="show_lines" data-e="blur"></div>
 <div class="toggle-row" style="align-items:flex-start"><span class="toggle-label">Remove from destination names<br><small>Text to cut from destination names. Separate several with commas, no quote marks. Upper and lower case must match. Typing here replaces the saved list. Example: Brandenburg an der Havel, Brandenburg</small></span><input type="text" id="strip_dest" class="form-control" style="width:160px;flex:none" placeholder="{STRIP_DEST_VAL}" data-p="strip_dest" data-e="blur" data-enc="1"></div>
 <div class="toggle-row" style="align-items:flex-start"><span class="toggle-label">Destination abbreviations<br><small>Short forms used only when a name is too long to fit. Write Long=Short, separated by commas. Upper and lower case must match. Typing here replaces the saved list. Example: Hauptbahnhof=Hbf, Flughafen=Flugh.</small></span><input type="text" id="dest_abbrev" class="form-control" style="width:160px;flex:none" placeholder="{DEST_ABBREV_VAL}" data-p="dest_abbrev" data-e="blur" data-enc="1"></div>
-<div class="toggle-row"><span class="toggle-label">{T_MINS}</span><input type="text" id="mins" class="form-control" style="width:160px" placeholder="{MINS_VAL}" data-p="mins" data-e="blur" data-enc="1"></div>
+<div class="toggle-row"><span class="toggle-label">{T_MINS}<br><small>The text after the number of minutes. "min" is standard on the bigger boards; on the XS, leave it empty so only the number shows.</small></span><input type="text" id="mins" class="form-control" style="width:160px" placeholder="{MINS_VAL}" data-p="mins" data-e="blur" data-enc="1"></div>
 <table style="width:100%">{SKIN_DELETE_SECTION}</table>
 {DNS_SECTION}
 </details></div>
@@ -263,7 +264,7 @@ _PARTS.append((PAGE_TPL[_tpl_last:], ""))
 
 def html():
     import varinit, functions
-    from web_interface import navbar, css as system_css, _html_cls
+    from web_interface import navbar, css as system_css, _html_cls, _nav_icon, tab_title
     num = varinit.screen_selector
     s = varinit.settings
     stn = s["stations"][num]
@@ -586,7 +587,8 @@ def html():
     skin_delete_html = ('<tr><td colspan="2"><b>Downloaded skins</b></td></tr>' + _skin_rows) if _skin_rows else ""
 
     # clocktime
-    clock_html = _toggle2("clocktime", s["clocktime"], "/?clocktime=switch", T["countdown"], T["clock_time"], T["time_label"])
+    # On: minutes left ("3 min"); off: the clock time ("14:05"). The setting stores the opposite (clocktime).
+    clock_html = _chk("clocktime", 1 - int(s["clocktime"]), "/?clocktime=switch", "Countdown<br><small>On: minutes left, as \u201c3 min\u201d. Off: the clock time, as \u201c14:05\u201d.</small>")
 
     # deviations (SL only)
     # (the option itself is built once, with the SL section above)
@@ -597,7 +599,8 @@ def html():
     # button mode
     button_mode_html = ""
     if if_long > 64 and varinit.display.height <= 32:
-        button_mode_html = _toggle2("button_mode", s.get("button_mode", 0), "/?button_mode=switch", T["turn_off_short"], T["switch_mode"], T["button_behavior_label"])
+        button_mode_html = _toggle2("button_mode", s.get("button_mode", 0), "/?button_mode=switch", T["turn_off_short"], T["switch_mode"], T["button_behavior_label"]).replace('<div class="toggle-row">', '<div class="toggle-row nb">', 1)
+        button_mode_html += '<div class="toggle-row" style="padding-top:0"><small>For a short press. A long press always closes the app.</small></div>'
 
     # show station
     _stn_min = max(1, round(varinit.show_station_interval / 60))
@@ -659,8 +662,9 @@ def html():
     # build page using pre-split template (single pass, no scanning)
     _v = {
         # The system stylesheet (it includes the shared navbar's rules), then this app's own.
-        "CSS": system_css() + css, "TITLE": T["title"],
+        "CSS": system_css() + css, "TITLE": tab_title(),
         "NAVBAR": navbar(T["title"], app=True),
+        "CLOSE_ICON": _nav_icon("x"),
         "USER_EMAIL": str(s.get("user", "")).replace("&", "&amp;").replace('"', "&quot;").replace("<", "&lt;").replace(">", "&gt;"),
         "LED_OFF_CLS": led_off_cls,
         "SIG_BARS": sig_bars,
@@ -746,16 +750,16 @@ def timer(_language, timer):
         try: timer[i][1]
         except: timer[i] = ["00:00", "00:00"]
     T = language[_language]["settings"]
-    from web_interface import css as _system_css, _html_cls
+    from web_interface import css as _system_css, _html_cls, tab_title
     days = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
     rows = ""
     for day in days:
         label = T[day.lower()]
         did = day.lower()
-        rows += ('<div class="form-row" style="align-items:center;margin-bottom:8px">'
-                 '<div class="col" style="flex:0 0 90px;text-transform:capitalize;font-size:.85rem">' + label + '</div>'
-                 '<div class="col"><input type="time" id="' + did + 'S" class="form-control" value="' + timer[day][0] + '"></div>'
-                 '<div class="col"><input type="time" id="' + did + 'E" class="form-control" value="' + timer[day][1] + '"></div>'
+        rows += ('<div class="tm-row">'
+                 '<div class="tm-day">' + label + '</div>'
+                 '<input type="time" id="' + did + 'S" class="form-control" value="' + timer[day][0] + '">'
+                 '<input type="time" id="' + did + 'E" class="form-control" value="' + timer[day][1] + '">'
                  '</div>'
                  '<small id="' + did + 'X" style="display:none;color:#e03c3c;margin:-4px 0 8px">The off time has to be later than the on time. Not saved.</small>'
                  '<script>(function(){var s=document.getElementById("' + did + 'S"),e=document.getElementById("' + did + 'E"),x=document.getElementById("' + did + 'X");'
@@ -765,9 +769,10 @@ def timer(_language, timer):
             '<small style="display:block;margin-bottom:12px">For each day: the time the display switches on and the time it switches off. '
             'A day cannot run past midnight: the off time has to be later than the on time, and 00:00 as off time means midnight. '
             'A day with the same time twice (00:00 and 00:00) is on all day.</small>' + rows
-            + '<button type="button" class="btn btn-full" style="margin-top:14px" onclick="location.href=\'/\'">' + T["return"] + '</button>'
-            + '<button type="button" class="btn btn-full btn-dark" style="margin-top:8px" onclick="location.href=\'/?cleartimer=true\'">' + T["clear"] + '</button></div>')
+            + '<div class="tm-btns">'
+            + '<button type="button" class="btn btn-full" onclick="location.href=\'/\'">' + T["return"] + '</button>'
+            + '<button type="button" class="btn btn-full btn-dark" onclick="location.href=\'/?cleartimer=true\'">' + T["clear"] + '</button></div></div>')
     return ('<!DOCTYPE html><html' + _html_cls() + '><head><meta name="viewport" content="width=device-width,initial-scale=1" charset="UTF-8">'
-            '<title>' + T["timer_title"] + '</title><style>' + _system_css() + css + '</style></head>'
+            '<title>' + tab_title() + '</title><style>' + _system_css() + css + '</style></head>'
             '<body><nav class="navbar"><a class="nav-x" href="/" title="Back" style="margin-left:0">&#8592;</a>'
             '<span class="nav-title">' + T["timer_title"] + '</span></nav><div class="page">' + body + '</div></body></html>')

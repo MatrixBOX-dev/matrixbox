@@ -40,6 +40,7 @@ html:not(.dark) .nav-theme .ti-sun,html.dark .nav-theme .ti-moon{display:none}
 .nav-menu-info>span{display:block}
 @media (max-width:480px){
 .nav-info,.nav-perf{display:none}
+.nav-sep,.nav-sep+.nav-title{display:none}
 .nav-menu-info{display:block}
 }
 .wifi-nav{position:relative;flex-shrink:0}
@@ -129,6 +130,8 @@ input[type="color"]::-webkit-color-swatch{border:none;border-radius:5px}
 .seg{display:flex;background:var(--surface2);border-radius:var(--r);padding:3px;gap:2px;border:1px solid var(--border)}
 .seg button{flex:1;padding:6px 10px;border:none;border-radius:8px;font-size:.8rem;font-weight:600;cursor:pointer;background:none;color:var(--muted);transition:all .15s}
 .seg button.on{background:#000;color:#fff}
+.field-help{font-size:.75rem;color:var(--muted);line-height:1.5;margin:6px 0 12px}
+.field-warn{font-size:.75rem;line-height:1.5;margin:0 0 12px;padding:8px 10px;border-left:3px solid #e03c3c;background:rgba(224,60,60,.08);color:var(--text);border-radius:6px}
 .action-row{display:flex;gap:8px;flex-wrap:wrap}.action-row-fill{flex-wrap:nowrap}.action-row-fill .btn{flex:1;min-width:0;padding-left:4px;padding-right:4px;justify-content:center;text-align:center}
 .settings-actions{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,3fr);gap:8px}
 .settings-actions .btn{min-width:0;padding-left:4px;padding-right:4px}
@@ -146,14 +149,21 @@ input[type="color"]::-webkit-color-swatch{border:none;border-radius:5px}
 
 def _dark_css():
     return """
-html.dark{--bg:#0f0f14;--surface:#18181f;--surface2:#22222b;--surface3:#2c2c2c;--text:#f5f5f5;--muted:#a8a8b3;--border:#333}
+html.dark{color-scheme:dark;--bg:#0f0f14;--surface:#18181f;--surface2:#22222b;--surface3:#2c2c2c;--text:#f5f5f5;--muted:#a8a8b3;--border:#333}
 html.dark .wifi-nav-panel{--text:#f5f5f5;--muted:#a8a8b3;--surface:#18181f;--surface2:#22222b;--surface3:#2c2c2c;--border:#333}
 html.dark body, html.dark .page { background:#0f0f14 !important; color:#f5f5f5 !important; }
 html.dark .card { background:#18181f !important; color:#f5f5f5 !important; border-color:#333 !important; }
 html.dark .section-title, html.dark h1, html.dark h2, html.dark h3, html.dark label, html.dark p, html.dark span:not([style]), html.dark td, html.dark th, html.dark summary { color:#f5f5f5 !important; }
 html.dark input, html.dark select, html.dark textarea { background:#22222b !important; color:#ffffff !important; border-color:#555 !important; }
 html.dark .switch .slider{background:#3a3a44}
-html.dark .switch input:checked+.slider{background:#000;border-color:#9a9aa5}
-html.dark .btn:not(.btn-ghost):not(.btn-danger):not(.btn-outline-secondary){background:#ff8a1f !important;color:#000 !important;box-shadow:none}
+html.dark .switch input:checked+.slider{background:#fff;border-color:#fff}
+html.dark .switch input:checked+.slider:before{background:#000;box-shadow:none}
+html.dark .btn:not(.btn-ghost):not(.btn-danger):not(.btn-outline-secondary){background:#fff !important;color:#000 !important;box-shadow:none}
 html.dark .btn:not(.btn-ghost):not(.btn-danger):not(.btn-outline-secondary) span,html.dark .btn:not(.btn-ghost):not(.btn-danger):not(.btn-outline-secondary) svg{color:#000 !important}
+html.dark .seg button.on{background:#fff;color:#000}
+html.dark .range-wrap input[type="range"]::-webkit-slider-thumb{background:#fff;border-color:#000;box-shadow:0 0 0 1px #fff}
+html.dark .range-wrap input[type="range"]::-moz-range-thumb{background:#fff;border:2px solid #000}
+html.dark .range-val{background:#22222b}
+html.dark input[type="radio"],html.dark input[type="checkbox"]{accent-color:#fff}
+html.dark .wifi-nav-connect{background:#fff;color:#000}
 """
