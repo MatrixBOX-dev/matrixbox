@@ -190,8 +190,8 @@ settingstxt = {"password": "none",
             "ubahn_countdown_style": 0,
 
             "clocktime": 0, 
-            "list_icons": 0,    # vehicle icons in the list (off as standard)
-            "icon_color": "gray",     # their colour: white, gray or orange (gray as standard)
+            "list_icons": 0,    # vehicle icons in the list modes, not the scroll view (off as standard)
+            "icon_color": "orange",   # their colour: white, gray, orange or amber (orange as standard)
 
             "user": "", 
             "data_host": "", 

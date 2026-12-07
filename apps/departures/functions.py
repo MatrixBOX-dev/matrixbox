@@ -1269,19 +1269,12 @@ def abbreviate_dest(text, max_px):
             if strlen(text) <= max_px: return text
     return text
 
-def _scroll_icon(row):
-    # Vehicle icon in front of the line ID in the scroll view (same colour as the text).
-    if not int(varinit.settings.get("list_icons", 0)) or len(row) <= 10: return ""
-    _i = dicts.LIST_ICONS.get(row[10], "")
-    return _i + BLANK if _i else ""
-
 def reformat_data(trainlist):
     def top_screen_filter(tlist):
         try: tlist[1] = tlist[1][:line_len()]
         except: pass
         if not varinit.settings["clocktime"]: tlist[3] += varinit.settings["mins"]
         if len(tlist) > 7 and tlist[7]: tlist[3] = tlist[7] + tlist[3]      # timetable-only dot before the time
-        tlist[1] = _scroll_icon(tlist) + tlist[1]
         spacing = BLANK * 9
         if varinit.if_long == 128:
             spacing = BLANK * 3
@@ -1340,7 +1333,7 @@ def reformat_data(trainlist):
         if not trainlist[0][2]: return trainlist[0][1]      # status text: nothing after it
         return trainlist[0][1] + "  " + trainlist[0][2] + "  " + trainlist[0][3]
     elif int(varinit.settings["listmode"]): return trainlist
-    else: return long_buffer + "         ".join(["  ".join([_scroll_icon(a) + a[1][:line_len()] + (spacing * 2), a[2] + (6 * spacing), (a[7] if len(a) > 7 else "") + a[3] + (varinit.settings["mins"] if not varinit.settings["clocktime"] else "") + (spacing * 10)]) for a in top_screen_filter(trainlist[0])])
+    else: return long_buffer + "         ".join(["  ".join([a[1][:line_len()] + (spacing * 2), a[2] + (6 * spacing), (a[7] if len(a) > 7 else "") + a[3] + (varinit.settings["mins"] if not varinit.settings["clocktime"] else "") + (spacing * 10)]) for a in top_screen_filter(trainlist[0])])
 
 def renderstring(_string, screen_partition = 0, min = 0, slow = 0, invertcolor = 0, shading=False, smallfont=False, sys_msg=False, shade=False, large=False, _cls=False, _refresh=False, ontop=False, block=False, logo=False, mini=False, start_x=0, clip_x=None, target_bmp=None, target_offs=None):
     
@@ -1668,9 +1661,12 @@ def _list_mode(mini=False, half=False):
     xs_line_id = varinit.display.width <= 64 and _show_line
     multi_station_line_id = half and varinit.display.width > 64 and _show_line
     # Vehicle icons: in the list in every font (the XS and stations side by side too), not
-    # rotated too; they take a column of LIST_ICON_W pixels before the line ID.
+    # rotated too; they take a column of LIST_ICON_W pixels after the line ID.
     _icon_w = LIST_ICON_W[2 if mini else (0 if large_list else 1)] if (int(varinit.settings.get("list_icons", 0))
                                                    ) else 0
+    if _icon_w and large_list: _icon_w += 1      # large font: one more free column between icon and name
+    # Small font list without icons: two free columns between line ID and name (one before the icon).
+    _small_gap = 2 if not (mini or large_list or half or _icon_w) else 1
     varinit.currentfont = 1
     if mini: varinit.currentfont = 2
     elif large_list: varinit.currentfont = 0
@@ -1799,8 +1795,8 @@ def _list_mode(mini=False, half=False):
                     if isinstance(_a, list) and len(_a) > 1:
                         _w = strlen(_a[1][:line_len()])
                         if _w > _max_lw: _max_lw = _w
-                if large_list: line_col = (_max_lw + 6) if (_max_lw and line_len()) else 0
-                else: line_col = _max_lw + 2 if _max_lw else 0       # mini: 3 dark columns before the name, as on the XS
+                if large_list: line_col = (_max_lw + 2) if (_max_lw and line_len()) else 0
+                else: line_col = _max_lw + 1 if _max_lw else 0       # mini: line ID, one free column, then icon/name
             else:
                 line_col = 0
 
@@ -1881,7 +1877,7 @@ def _list_mode(mini=False, half=False):
                     _w = varinit.if_long if varinit.rotated else varinit.display.width
                     _max_px = _w - strlen(all[3])
                     if xs_line_id and not (is_clock_row or is_msg_row):
-                        _max_px -= _xs_max_lw + 2
+                        _max_px -= _xs_max_lw + (1 if mini else 2)
                     _max_px -= _iw
                     all[2] = abbreviate_dest(all[2], _max_px)
                     if (_dest_scroll and not (is_clock_row or is_msg_row)
@@ -1901,8 +1897,8 @@ def _list_mode(mini=False, half=False):
                         while len(all[2]) > 0 and _lw(all[2]) > max(0, _max_px):
                             all[2] = all[2][:-1]
                 elif not half:
-                    _line_col_w = 0 if (is_clock_row or is_msg_row or not line_len()) else _norm_max_lw + (2 if mini else 3)
-                    _max_px = varinit.if_long - strlen(all[3]) - _line_col_w - 2 - _iw
+                    _line_col_w = 0 if (is_clock_row or is_msg_row or not line_len()) else _norm_max_lw + _small_gap
+                    _max_px = varinit.if_long - strlen(all[3]) - _line_col_w - 1 - _iw
                     _full_dest_w = strlen(all[2])
                     if not (_dest_scroll and _full_dest_w > max(0, _max_px)):
                         all[2] = abbreviate_dest(all[2], _max_px)
@@ -1916,11 +1912,11 @@ def _list_mode(mini=False, half=False):
                         while len(all[2]) > 0 and strlen(all[2]) > max(0, _max_px):
                             all[2] = all[2][:-1]
                     else:
-                        # The name ends at least three dark columns before the time of its own column.
+                        # The name ends at least two dark columns before the time of its own column.
                         _lead = line_col if (multi_station_line_id and not is_msg_row) else 0
-                        _max_px = (_col_r - strlen(all[3])) - (_col_l + _lead) - (2 if all[3] else 0) - _iw
+                        _max_px = (_col_r - strlen(all[3])) - (_col_l + _lead) - (1 if all[3] else 0) - _iw
                         # A time with one digit starts with an empty place: the name may use it,
-                        # so it always ends three dark columns before the first lit pixel of the time.
+                        # so it always ends two dark columns before the first lit pixel of the time.
                         _m = all[3]
                         if _m: _max_px += strlen(_m[:len(_m) - len(_m.lstrip(" " + BLANK))])
                         if _dest_scroll and not is_msg_row and _max_px >= 10 and strlen(all[2]) > _max_px:
@@ -1953,26 +1949,38 @@ def _list_mode(mini=False, half=False):
                 _cmap = {"white": "brightwhite", "gray": "white", "orange": "yellow", "amber": "amber"}
                 min_color = _cmap.get(varinit.settings.get("mins_color"), "white" if varinit.settings.get("listcolor_time", 0) else "yellow")
                 lin_color = _cmap.get(varinit.settings.get("line_color"), "white" if varinit.settings["listcolor"] else "yellow")
-                # White, grey or orange (the text colour). Not set yet: grey, the standard.
-                icon_color = _cmap.get(varinit.settings.get("icon_color"), "white")
+                # White, grey, orange or amber. Not set yet: orange, the standard.
+                icon_color = _cmap.get(varinit.settings.get("icon_color"), "yellow")
                 # Destination name: white, grey or orange (the text colour); not for status texts.
                 dest_color = False if is_msg_row else {"white": "brightwhite", "gray": "white", "amber": "amber"}.get(varinit.settings.get("dest_color"), False)
                 clock_color = {"gray": "white", "orange": "yellow", "yellow": "yellow", "amber": "amber"}.get(varinit.settings.get("clock_row_color", "white"), "brightwhite")
+                # _line_w: width of the line ID column (the widest line ID on the screen); the
+                # line IDs are right-aligned in it.
                 if varinit.rotated or varinit.display.width <= 64:
                     added_space_w = 0
+                    _line_w = 0
                     line = ""
                     if xs_line_id:
                         line = all[1][:line_len()]
-                        added_space_w = _xs_max_lw + 2
+                        added_space_w = _xs_max_lw + (1 if mini else 2)
+                        _line_w = _xs_max_lw
                 elif mini:
-                    added_space_w = _norm_max_lw + 2
-                    if half: added_space_w = (_col_l - multiple_offset) + (line_col if multi_station_line_id else 0)
-                elif large_list: added_space_w = line_col
-                else: added_space_w = _norm_max_lw + 3
-                _line_x = _col_l
+                    added_space_w = _norm_max_lw + 1
+                    _line_w = _norm_max_lw
+                    if half:
+                        added_space_w = (_col_l - multiple_offset) + (line_col if multi_station_line_id else 0)
+                        _line_w = (line_col - 1) if (multi_station_line_id and line_col) else 0
+                elif large_list:
+                    added_space_w = line_col
+                    _line_w = (line_col - 2) if line_col else 0
+                else:
+                    added_space_w = _norm_max_lw + _small_gap
+                    _line_w = _norm_max_lw
                 if not line_len():
                     added_space_w = (_col_l - multiple_offset) if half else 0
+                    _line_w = 0
                     line = ""
+                _line_x = _col_l + max(0, _line_w - strlen(line))
 
                 if is_clock_row:
                     _clock_align = varinit.settings.get("clock_row_align", "center")
@@ -1986,11 +1994,12 @@ def _list_mode(mini=False, half=False):
                     added_space_w = (_col_l - multiple_offset) if half else 0
                     line = ""
 
+                # Order on the row: line ID (right-aligned), vehicle icon, destination, time.
                 _icon = ""
+                _icon_x = multiple_offset + added_space_w
                 if _iw:
                     _icon = dicts.LIST_ICONS.get(all[10], "") if len(all) > 10 else ""
                     added_space_w += _iw
-                    _line_x += _iw
 
                 _use_tg = (_dest_scroll and not half
                            and x < len(varinit.dest_tgs)
@@ -2001,12 +2010,12 @@ def _list_mode(mini=False, half=False):
                     _row_step = 6 if mini else (13 if large_list else 8)
                     _xs = varinit.display.width <= 64
                     _tg_x = multiple_offset + added_space_w     # where the names of the other rows start
-                    # The name is visible up to three dark columns before the first lit pixel
+                    # The name is visible up to two dark columns (large font: three) before the first lit pixel
                     # of this row's minutes (the minutes text can start with spaces, and every
                     # glyph starts with one empty column).
                     _m = all[3]
                     _mins_lit = mins_start_x + strlen(_m[:len(_m) - len(_m.lstrip(" " + BLANK))]) + 1
-                    _clip_r = max(_tg_x + 1, _mins_lit - (5 if large_list else 3))
+                    _clip_r = max(_tg_x + 1, _mins_lit - (3 if large_list else 2))
                     varinit.dest_bmps[x].fill(0)
                     _dest_px = renderstring(dest, 100+x, 0, 0, inv, mini=mini,
                                  target_bmp=varinit.dest_bmps[x], target_offs=0)
@@ -2026,7 +2035,7 @@ def _list_mode(mini=False, half=False):
                                      sys_msg=lin_color, target_bmp=varinit.overlay_bmp, start_x=_line_x)
                     if _icon:
                         renderstring(_icon, 100+x, 0, 0, inv, mini=mini,
-                                     sys_msg=icon_color, target_bmp=varinit.overlay_bmp, start_x=_col_l)
+                                     sys_msg=icon_color, target_bmp=varinit.overlay_bmp, start_x=_icon_x)
                     _mask_overlay(_clip_r, varinit.display.width if _xs else varinit.if_long, x * _row_step, (x + 1) * _row_step)
                     # One column past the start: every glyph begins with an empty column, so a
                     # name at rest starts there. Without it a moving name shows one pixel further
@@ -2062,7 +2071,7 @@ def _list_mode(mini=False, half=False):
                     if _show_line:
                         renderstring(line, 100+x, 0, 0, inv, mini=mini, sys_msg=lin_color, start_x=_line_x)
                     if _icon:
-                        renderstring(_icon, 100+x, 0, 0, inv, mini=mini, sys_msg=icon_color, start_x=_col_l)
+                        renderstring(_icon, 100+x, 0, 0, inv, mini=mini, sys_msg=icon_color, start_x=_icon_x)
                 if x > varinit.if_tall // 8 - 1: continue
 
     except Exception as e: print("ERROR ", e)
