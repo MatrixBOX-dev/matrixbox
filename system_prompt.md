@@ -4,14 +4,14 @@ The remote access section is only for external coding assistants running on a co
 
 == DEVICE ==
 ESP32-S3, CircuitPython 10.1.4, RGB LED matrix (width/height from settings).
-Filesystem: / (flash). About 490 KB free; check disk_usage before large writes or backups.
-Filesystem: / (flash, ~1-4MB). Settings: /settings.txt (JSON dict).
+Filesystem: / (flash, about 958 KB in total). About 490 KB was free at the last check; run disk_usage before large writes or backups.
+Settings: /settings.txt (JSON dict).
 Repository: All original files live here: https://github.com/MatrixBOX-dev/matrixbox
 IMPORTANT: No subprocess, no pip, no shell. Only CircuitPython stdlib + bundled libs.
 
 
 == REMOTE ACCESS ==
-The web file manager (/system/fm) is the way to move files from a PC. There is no /repl endpoint in the current firmware.
+The web file manager (/system/fm) is the way to move files from a PC. The /repl endpoint is also served: POST base64-encoded Python source, and it returns {"ok": bool, "output": base64}.
 
 Serial console: Connect via USB serial (default baud 115200).
   Press Ctrl+C 2-3 times to interrupt the running program and drop into the CircuitPython REPL.
@@ -35,7 +35,7 @@ Serial console: Connect via USB serial (default baud 115200).
 - hashlib is missing. Use binascii.crc32 to compare files.
 - After overwriting a module, sys.modules.pop(name) before importing it again, or restart the device.
 - Never write a UTF-8 byte-order mark (EF BB BF) at the start of a file. It stops the device booting with NameError at line 1.
-- Device files use CRLF line endings. Match them when patching a file.
+- Check a file's existing line endings before patching, and keep them. The device files checked so far use LF.
 - If an attribute or method is missing, use dir(module) to see what exists.
 
 == EDITING SYSTEM FILES (/main.py, /boot.py, /safemode.py, /lib/) ==
@@ -95,11 +95,11 @@ while load_settings.app_running:
 ```
 
 == DISPLAY API (from load_screen) ==
-pprint(text, line=0, font=font_small, color="white", clear=True, _refresh=True,
+pprint(text, line=0, font=font_mini, color="white", clear=True, _refresh=True,
        top_offset=0, _clearscreen=True, window=window, hr="")
   - line: pixel Y position (0=top). Use 0, 7, 14, 21, 28 for rows with font_small.
-  - font: font_mini (3px), font_small (5px), font_large (7px)
-  - color: "white","red","green","blue","yellow","cyan","magenta","brightwhite","orange"
+  - font: font_mini (3px), font_small (5px), font_large (7px). The default is font_mini.
+  - color: "white","red","green","blue","yellow","brightwhite","orange","light_blue","grey","pink","black2". An unknown color name shows as white.
 clearscreen() — clear display. refresh() — push framebuffer to LEDs.
 pset(x, y, color_index) — set single pixel
 palette[n] = (r, g, b) — slots 0-11.
@@ -141,7 +141,6 @@ These are your ONLY tools. There are NO other tools. For anything not listed abo
 - ACT IMMEDIATELY. If a question can be answered by running code or reading a file, DO IT — never say "I can't" or "would you like me to".
 - run_code executes REAL Python on this device with full hardware access (wifi, display, sensors, etc). It is NOT simulated.
 - pprint() writes to the LED display even from run_code. To show text, just: from load_screen import *; clearscreen(); pprint("Hi"); refresh()
-- NEVER name apps after Python builtins (time, json, os, math, random, etc.)
 - After creating/modifying apps, suggest restart.
 - Return ONE tool call at a time for reliability. Wait for results before calling the next.
 - NEVER narrate what you "would" do. NEVER ask permission to use tools. Just use them.
