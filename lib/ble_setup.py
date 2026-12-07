@@ -146,7 +146,7 @@ def _status(text, color="white"):
         import __main__, load_screen
         load_screen.window.fill(0)           # cleared and redrawn in one go: no blank frame
         load_screen.line_window = []
-        __main__.pprint("Setup", line=0, color="orange", _refresh=False)
+        __main__.pprint("Setup", line=0, color="brightwhite", _refresh=False)
         __main__.pprint(text, line=-1, color=color)
     except Exception as e:
         print("ble_setup screen:", e)

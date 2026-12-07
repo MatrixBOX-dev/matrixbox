@@ -401,7 +401,7 @@ def html():
     devs_html = (_chk("show_msgs", s["show_msgs"], "/?show_msgs=1", T["t_info"] + "<br><small>Only some traffic operators send these messages: at the moment SL (Stockholm) and VT (V&auml;sttrafik).</small>", nb=True)
                  + '<div class="toggle-row"><label for="msgs_color" class="toggle-label">Message color</label>'
                  '<select id="msgs_color" class="form-control" style="width:130px" data-p="msgs_color" data-e="change">'
-                 + _opt("white", _mc, "White") + _opt("gray", _mc, "Gray") + _opt("orange", _mc, "Orange") + '</select></div>')
+                 + _opt("white", _mc, "White") + _opt("gray", _mc, "Gray") + _opt("orange", _mc, "Orange") + _opt("amber", _mc, "Amber") + '</select></div>')
     sl_section = ''.join(['<div id="slsection" style="', sl_disp, '">',
         '<div id="metrofilter" style="', ("" if int(stn["METRO"]) else "display:none"), '">',
         '<div class="sep" style="margin-bottom:10px"></div>',
@@ -657,7 +657,7 @@ def html():
         '<div id="clock_rows" style="' + ("display:none" if cur_skin in ("tfl_dlr", "ubahn") else "") + '">'
         + _chk("SHOW_CLOCK_ROW", s.get("show_clock_row", 0), "/?show_clock_row=switch", "Show clock", nb=True)
         + _selrow("Clock align", "clock_row_align", _opt("left", _ca, "Left") + _opt("center", _ca, "Center") + _opt("right", _ca, "Right"), nb=True)
-        + _selrow("Clock color", "clock_row_color", _opt("white", _cc, "White") + _opt("gray", _cc, "Gray") + _opt("orange", _cc, "Orange"))
+        + _selrow("Clock color", "clock_row_color", _opt("white", _cc, "White") + _opt("gray", _cc, "Gray") + _opt("orange", _cc, "Orange") + _opt("amber", _cc, "Amber"))
         + '</div>'
     )
     # dest_scroll
@@ -665,12 +665,12 @@ def html():
                         + '<div class="toggle-row"><label for="dest_color" class="toggle-label">Destination name color</label>'
                         '<select id="dest_color" class="form-control" style="width:130px" data-p="dest_color" data-e="change">'
                         + _opt("white", s.get("dest_color", "orange"), "White") + _opt("gray", s.get("dest_color", "orange"), "Gray")
-                        + _opt("orange", s.get("dest_color", "orange"), "Orange") + '</select></div>')
+                        + _opt("orange", s.get("dest_color", "orange"), "Orange") + _opt("amber", s.get("dest_color", "orange"), "Amber") + '</select></div>')
 
     # rt_indicator
     rt_indicator_html = _chk("RT_INDICATOR", s["rt_indicator"], "/?rt_indicator=switch", T["rt_indicator"] + "<br><small>Adds a red dot before the departure time when the time comes from the timetable only, with no live data. Only some traffic operators send this.</small>")
     def _color_opts(cur):
-        return _opt("white", cur, "White") + _opt("gray", cur, "Gray") + _opt("orange", cur, "Orange")
+        return _opt("white", cur, "White") + _opt("gray", cur, "Gray") + _opt("orange", cur, "Orange") + _opt("amber", cur, "Amber")
     _lc = s.get("line_color") or ("gray" if int(s["listcolor"]) else "orange")
     _tc = s.get("mins_color") or ("gray" if int(s.get("listcolor_time", 0)) else "orange")
     listcolor_html = _selrow("Line color", "line_color", _color_opts(_lc))

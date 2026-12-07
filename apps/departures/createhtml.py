@@ -461,14 +461,14 @@ def huvudsidan(request):
         return (200, {}, "")
     elif "dest_color" in request.params:
         v = request.params["dest_color"]
-        if v not in ("white", "gray", "orange"): v = "orange"
+        if v not in ("white", "gray", "orange", "amber"): v = "orange"
         varinit.settings["dest_color"] = v
         functions.colors()
         functions.switch(_screen=False)
         return (200, {}, "")
     elif "icon_color" in request.params:
         v = request.params["icon_color"]
-        if v not in ("white", "gray", "orange"): v = "gray"
+        if v not in ("white", "gray", "orange", "amber"): v = "gray"
         varinit.settings["icon_color"] = v
         functions.switch(_screen=False)
         return (200, {}, "")
@@ -485,7 +485,7 @@ def huvudsidan(request):
         # because other parts of the app still read them.
         k = "mins_color" if "mins_color" in request.params else "line_color"
         v = request.params[k]
-        if v not in ("white", "gray", "orange"): v = "gray"
+        if v not in ("white", "gray", "orange", "amber"): v = "gray"
         varinit.settings[k] = v
         varinit.settings["listcolor_time" if k == "mins_color" else "listcolor"] = 0 if v == "orange" else 1
         functions.switch(_screen=False)
@@ -516,7 +516,7 @@ def huvudsidan(request):
         return (200, {}, "")
     elif "msgs_color" in request.params:
         v = request.params["msgs_color"]
-        varinit.settings["msgs_color"] = v if v in ("white", "gray", "orange") else "white"
+        varinit.settings["msgs_color"] = v if v in ("white", "gray", "orange", "amber") else "white"
         functions.ticker_color()
         functions.switch(_screen=False)
         return (200, {}, "")
@@ -527,7 +527,7 @@ def huvudsidan(request):
         return (200, {}, "")
     elif "clock_row_color" in request.params:
         v = request.params["clock_row_color"]
-        varinit.settings["clock_row_color"] = v if v in ("white", "gray", "orange") else "white"
+        varinit.settings["clock_row_color"] = v if v in ("white", "gray", "orange", "amber") else "white"
         functions.switch(_screen=False)
         return (200, {}, "")
     elif "dest_scroll" in request.params:
