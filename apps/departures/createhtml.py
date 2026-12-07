@@ -446,6 +446,12 @@ def huvudsidan(request):
         varinit.settings["ubahn_countdown_style"] = 1 - int(varinit.settings.get("ubahn_countdown_style", 0))
         functions.switch(_screen=False)
         return (200, {}, "")
+    elif "icon_color" in request.params:
+        v = request.params["icon_color"]
+        if v not in ("white", "gray", "orange"): v = "orange"
+        varinit.settings["icon_color"] = v
+        functions.switch(_screen=False)
+        return (200, {}, "")
     elif "list_icons" in request.params:
         varinit.settings["list_icons"] = 1 - int(varinit.settings.get("list_icons", 1))
         functions.switch(_screen=False)

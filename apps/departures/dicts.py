@@ -205,6 +205,7 @@ settingstxt = {"password": "none",
 
             "clocktime": 0, 
             "list_icons": 1,    # vehicle icons in the list with the small font
+            "icon_color": "orange",   # their colour: white, gray or orange (the text colour)
 
             "user": "", 
             "data_host": "", 

@@ -593,7 +593,7 @@ def html():
 
     # vehicle icons in the list (train, metro, tram, bus, ferry); boards wider than 64 px only,
     # the XS has no small list font
-    list_icons_html = _chk("list_icons", s.get("list_icons", 1), "/?list_icons=switch", "Vehicle icons<br><small>Shows a small train, metro, tram, bus or ferry before the line ID. Only works in list mode with the small font size.</small>") if if_long > 64 else ""
+    list_icons_html = _chk("list_icons", s.get("list_icons", 1), "/?list_icons=switch", "Vehicle icons<br><small>Shows a small train, metro, tram, bus or ferry before the line ID. Only works in list mode with the small font size.</small>", nb=True) if if_long > 64 else ""
 
     # deviations (SL only)
     # (the option itself is built once, with the SL section above)
@@ -659,6 +659,8 @@ def html():
     _tc = s.get("mins_color") or ("gray" if int(s.get("listcolor_time", 0)) else "orange")
     listcolor_html = _selrow("Line color", "line_color", _color_opts(_lc))
     listcolor_time_html = _selrow("Minutes color", "mins_color", _color_opts(_tc))
+    if list_icons_html:
+        list_icons_html += _selrow("Icon color", "icon_color", _color_opts(s.get("icon_color", "orange")))
 
     # navbar led toggle: on_off_counter == 0 means display currently off
     led_off_cls = "" if int(varinit.on_off_counter) else " led-off"

@@ -1897,6 +1897,7 @@ def list_mode(mini=False, half=False):
                 if varinit.rotated: min_color = "white"
                 lin_color = _cmap.get(varinit.settings.get("line_color"), "white" if varinit.settings["listcolor"] else "yellow")
                 # White, grey or orange (the text colour). Older saved values: yellow = orange.
+                icon_color = _cmap.get(varinit.settings.get("icon_color"), "yellow")
                 clock_color = {"gray": "white", "orange": "yellow", "yellow": "yellow"}.get(varinit.settings.get("clock_row_color", "white"), "brightwhite")
                 if varinit.rotated or varinit.display.width <= 64:
                     added_space_w = 0
@@ -1966,7 +1967,7 @@ def list_mode(mini=False, half=False):
                                      sys_msg=lin_color, target_bmp=varinit.overlay_bmp, start_x=_line_x)
                     if _icon:
                         renderstring(_icon, 100+x, 0, 0, inv, mini=mini,
-                                     sys_msg=lin_color, target_bmp=varinit.overlay_bmp, start_x=_col_l)
+                                     sys_msg=icon_color, target_bmp=varinit.overlay_bmp, start_x=_col_l)
                     _mask_overlay(_clip_r, varinit.display.width if _xs else varinit.if_long, x * _row_step, (x + 1) * _row_step)
                     # One column past the start: every glyph begins with an empty column, so a
                     # name at rest starts there. Without it a moving name shows one pixel further
@@ -2002,7 +2003,7 @@ def list_mode(mini=False, half=False):
                     if _show_line:
                         renderstring(line, 100+x, 0, 0, inv, mini=mini, sys_msg=lin_color, start_x=_line_x)
                     if _icon:
-                        renderstring(_icon, 100+x, 0, 0, inv, mini=mini, sys_msg=lin_color, start_x=_col_l)
+                        renderstring(_icon, 100+x, 0, 0, inv, mini=mini, sys_msg=icon_color, start_x=_col_l)
                 if x > varinit.if_tall // 8 - 1: continue
 
     except Exception as e: print("ERROR ", e)
