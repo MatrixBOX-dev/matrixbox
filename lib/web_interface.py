@@ -97,6 +97,66 @@ def _run_button_html(app):
     });}
     if(window._whenHome)_whenHome(go,go);else go();}</script>"""
 
+_ONLINE_INIT = """# Runs online: the app's files are fetched from the repository and run from RAM (nothing is installed).
+from __main__ import *
+ampule.routes.clear()
+import gc, io
+_name = "APPNAME"
+_base = BASEURL
+_names = FILELIST
+_files = {}
+for _n in _names:
+    _r = requests.get(_base + "apps/" + _name + "/" + _n, timeout=10)
+    if _r.status_code != 200:
+        _status = _r.status_code
+        _r.close()
+        raise OSError("download failed: " + _n + " (http " + str(_status) + ")")
+    _files[_n] = _r.content
+    _r.close()
+gc.collect()
+_real_open = open
+def _open(path, mode="r", *a, **k):
+    # reads of the app's own files come from RAM; other files (its settings) go to the folder
+    _p = path[2:] if path.startswith("./") else path
+    if _p in _files and not ("w" in mode or "a" in mode or "+" in mode or "x" in mode):
+        if "b" in mode: return io.BytesIO(_files[_p])
+        return io.StringIO(_files[_p].decode("utf-8"))
+    return _real_open(path, mode, *a, **k)
+_ns = {"__name__": "online_" + _name, "open": _open}
+exec(compile(_files["code.py"].decode("utf-8"), _name + "/code.py", "exec"), _ns)
+"""
+
+def _make_online_app(app):
+    # "Run online": a folder with a stub __init__.py. The stub fetches the app's files when it starts.
+    # An installed app (its own __init__.py, not a stub) is never overwritten.
+    if not app or "/" in app or "." in app or app.startswith("lib"): return
+    names = [f for f in (installer.get_updates() or {}).get(app, []) if f != "__init__.py"]
+    if "code.py" not in names:
+        load_settings.notify(app + " is not in the repository", "error")
+        return
+    stub = _ONLINE_INIT.replace("APPNAME", app).replace("BASEURL", repr(installer.repo_base())).replace("FILELIST", repr(names))
+    try: os.stat("/" + app)
+    except OSError: os.mkdir("/" + app)
+    try:
+        with open("/" + app + "/__init__.py") as f: old = f.read()
+    except OSError:
+        old = None
+    # only a stub (made here before) is rewritten; an installed app's __init__.py is left alone
+    if old is not None and (old == stub or not old.startswith("# Runs online:")): return
+    with open("/" + app + "/__init__.py", "w") as f:
+        f.write(stub)
+
+def _online_button_html(app):
+    # A play button next to Install: runs the app without installing it (see _make_online_app).
+    return """<button class="btn btn-sm" style="flex-shrink:0;margin-left:8px" title="Run online" onclick="runonline"""+app+"""()">&#x25B6;</button>
+<script>function runonline"""+app+"""() {
+    function go(){fetch("/?online="""+app+"""", { method: "POST" }).then(() => {
+        fetch("/?run="""+app+"""", { method: "GET" }).then(() => {
+            setTimeout(() => { window.location.href = "/"; }, 10);
+        });
+    });}
+    if(window._whenHome)_whenHome(go,go);else go();}</script>"""
+
 def textbox(settings):
     """Builds settings fields as (main_html, app_html, adv_html) -- one
     group per card: plain settings, app behavior, and collapsed Advanced."""
@@ -298,7 +358,7 @@ function del"""+dir+"""(e){_busyWait("/?delete="""+dir+"""",e.currentTarget)}</s
         _vn_span = f'<span style="font-size:.75rem;color:var(--accent);font-weight:600;margin-left:6px">v{r_ver}</span>' if r_ver else ''
         _icon_html = '<span id="ic-' + dir + '" style="display:contents">' + _app_icon_html(_vd) + '</span>'
         _vrow = f'<div><span class="download-name not-installed">{dir}</span>{_vn_span}</div>'
-        return f'<div class="download-item" style="flex-direction:column;align-items:stretch"><div style="display:flex;align-items:flex-start;justify-content:space-between"><div style="display:flex;min-width:0;flex:1">{_icon_html}<div style="min-width:0">{_vrow}</div></div>' + """<button class="btn btn-sm btn-success" style="flex-shrink:0;margin-left:8px" onclick="install"""+dir+"""(event)">Install</button>
+        return f'<div class="download-item" style="flex-direction:column;align-items:stretch"><div style="display:flex;align-items:flex-start;justify-content:space-between"><div style="display:flex;min-width:0;flex:1">{_icon_html}<div style="min-width:0">{_vrow}</div></div>' + _online_button_html(dir) + """<button class="btn btn-sm btn-success" style="flex-shrink:0;margin-left:8px" onclick="install"""+dir+"""(event)">Install</button>
 <script>function install"""+dir+"""(e){_busyWait("/?install="""+dir+"""",e.currentTarget)}</script></div>""" + '<div id="dt-' + dir + '" data-ver="' + r_ver + '">' + _vdh + '</div></div>'
 
 
@@ -653,7 +713,7 @@ def webinterface_post(request):
             print(e)
             return (200, {}, "failed")
     # Query actions must not be consumed by the settings-body parser.
-    if not any(key in request.params for key in ("unlock", "delete", "install")):
+    if not any(key in request.params for key in ("unlock", "delete", "install", "online")):
         try:
             parsed_data = ampule.parse_qs(request.body)
             request.params = parsed_data
@@ -740,6 +800,8 @@ def webinterface_post(request):
         if "install" in request.params:
             print(request.params["install"])
             install_app(request.params["install"], request.params.get("third_party") == "1")
+        if "online" in request.params:
+            _make_online_app(request.params["online"])
     except Exception as e: print(e)
     return (200, {}, """<meta http-equiv="refresh" content="0; url=../" />""")
 
