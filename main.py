@@ -190,7 +190,7 @@ def restart_board():
     logo_static()
     # A button that is still down when the board starts unlocks the drive (boot.py), and the
     # board could then not save settings or install updates. So the restart waits for the release.
-    pprint("Release button", line=-1, color="orange", clear=True, _refresh=True)
+    if time_button(): pprint("Release button", line=-1, color="orange", clear=True, _refresh=True)
     _up = time.monotonic()
     while time.monotonic() - _up < 0.5:           # released, and still released half a second later
         if time_button(): _up = time.monotonic()
@@ -373,6 +373,9 @@ def next_program_in_list(run=False):
 
 def check_for_button_next_program():
     global screensaver
+    # A system update was installed (lib/web_interface.py, install_app): the page has its
+    # answer by now, so restart to run the new files.
+    if getattr(load_settings, "restart_pending", False): restart_board()
     b = check_if_button_pressed()
     if setup_open:
         # "WiFi setup" is open: a hold leaves it, a short press does nothing

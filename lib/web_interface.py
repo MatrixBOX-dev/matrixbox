@@ -4,6 +4,8 @@ from __main__ import *
 import __main__
 from web_components import checkbox, save_button, password_field
 import storage
+try: _BOOT_ID = "".join(["%02x" % x for x in os.urandom(4)])
+except Exception: _BOOT_ID = str(time.monotonic_ns())
 #from main import connect_to_network
 #import __main__
 #print(dir(__main__))
@@ -108,11 +110,13 @@ def _total_space():
     return s[0] * s[2]  # block size * total blocks
 
 def _run_button_html(app):
+    # (when another app is running it is closed first: only the start page takes "run")
     return """<button class="btn btn-sm" onclick="run"""+app+"""()">Run</button>
 <script>function run"""+app+"""() {
-    fetch("/?run="""+app+"""", { method: "GET" }).then(() => {
+    function go(){fetch("/?run="""+app+"""", { method: "GET" }).then(() => {
         setTimeout(() => { window.location.href = "/"; }, 10);
-    });}</script>"""
+    });}
+    if(window._whenHome)_whenHome(go,go);else go();}</script>"""
 
 def textbox(settings):
     """Builds settings fields as (main_html, app_html, adv_html) -- one
@@ -404,6 +408,9 @@ def install_app(app, third_party=False, _retried=False):
             try:
                 with open("reboot_required", "w") as f: f.write("")
             except OSError: pass
+            # The new system files are only used after a restart: the main loop restarts the
+            # board as soon as this request is answered (main.py, restart_pending).
+            load_settings.restart_pending = True
         _back_to_home_screen()
         
 
@@ -974,7 +981,8 @@ def navbar(title=None, app=False):
         with open("/reboot_required"): _reboot_cls = " reboot-needed"
     except OSError: _reboot_cls = ""
     # /system/reset also answers while an app runs (an app only keeps the /system/ routes).
-    action_item = f'<button class="nav-menu-item{_reboot_cls}" onclick="if(confirm(\'Restart?\'))fetch(\'/system/reset\',{{method:\'POST\'}})">{_nav_icon("refresh")} Restart Device</button>'
+    # (the page then waits for the board and reloads by itself, see _waitRestart below)
+    action_item = f'<button class="nav-menu-item{_reboot_cls}" onclick="if(confirm(\'Restart?\')){{var z=function(){{}};fetch(\'/system/reset\',{{method:\'POST\'}}).then(z,z);_waitRestart()}}">{_nav_icon("refresh")} Restart Device</button>'
     burger_cls = _reboot_cls
     if app:
         action_item = f'<a class="nav-menu-item" href="/exit">{_nav_icon("x")} Exit App</a>' + action_item
@@ -983,14 +991,9 @@ def navbar(title=None, app=False):
     # that's the true home page when idle, or an app's own root page when one
     # is running, and either way "Home" there would just reload the same page.
     home_item = f'<a class="nav-menu-item" id="nav-home-item" href="/">{_nav_icon("home")} Home</a>'
-    if app:
-        # The Apps page and its install/delete calls only exist while no app runs (an app
-        # owns "/" and the route table). So from inside an app this item closes the app
-        # through its own /exit, waits until the Apps page answers, and opens it.
-        # (A running app answers unknown addresses with a redirect to "/", hence r.redirected.)
-        download_item = f'<a class="nav-menu-item" href="/download" title="Closes this app and opens Apps" onclick="event.preventDefault();var a=this,n=0;a.style.opacity=.5;function go(){{fetch(\'/download\',{{cache:\'no-store\'}}).then(function(r){{if(r.ok&&!r.redirected)location.href=\'/download\';else if(++n<40)setTimeout(go,500);else location.href=\'/\'}}).catch(function(){{if(++n<40)setTimeout(go,500);else location.href=\'/\'}})}}fetch(\'/exit\').then(go,go)">{_nav_icon("download")} Apps</a>'
-    else:
-        download_item = f'<a class="nav-menu-item" href="/download">{_nav_icon("download")} Apps</a>'
+    # The Apps page also answers while an app runs (its addresses are system routes, see the
+    # end of this file). Its buttons close the app first, see _whenHome below.
+    download_item = f'<a class="nav-menu-item" href="/download">{_nav_icon("download")} Apps</a>'
     # Light/dark skin of the web pages, on every page and app. The icon shows the skin a
     # click switches to. (The route answers with a redirect to the settings page, which
     # the board should not have to build here: "manual" leaves it unfollowed.)
@@ -1032,6 +1035,10 @@ function _toast(t,k){{var b=document.getElementById('toasts');if(!b){{b=document
 function _notes(a){{if(!a||!a.length)return;var s=[];try{{s=JSON.parse(sessionStorage.getItem('mbx_notes')||'[]')}}catch(e){{}}a.forEach(function(n){{if(s.indexOf(n[0])<0){{s.push(n[0]);_toast(n[1],n[2])}}}});try{{sessionStorage.setItem('mbx_notes',JSON.stringify(s.slice(-30)))}}catch(e){{}}}}
 function _pf(){{fetch('/system/perf').then(function(r){{return r.json()}}).then(function(j){{_notes(j.notes);var l=document.getElementById('perf-loop'),m=document.getElementById('perf-mem'),l2=document.getElementById('perf-loop2'),m2=document.getElementById('perf-mem2');if(l)l.textContent=j.loop_ms+'ms';if(m)m.textContent=j.mem_pct+'% ('+j.mem_free+' free)';if(l2)l2.textContent=j.loop_ms+'ms';if(m2)m2.textContent=j.mem_pct+'%';}}).catch(function(){{}});}}_pf();setInterval(_pf,3000);
 document.addEventListener('click',function(){{document.querySelectorAll('.nav-menu-list.open').forEach(function(e){{e.classList.remove('open')}})}});
+var _BOOT='{_BOOT_ID}';
+function _state(){{var c=window.AbortController?new AbortController():null,t=setTimeout(function(){{if(c)c.abort()}},2500);return fetch('/system/state',c?{{cache:'no-store',signal:c.signal}}:{{cache:'no-store'}}).then(function(r){{clearTimeout(t);if(!r.ok||r.redirected)throw 0;return r.json()}},function(e){{clearTimeout(t);throw e}})}}
+function _whenHome(cb,fail,say){{_state().then(function(s){{if(!s.app){{cb('');return}}var n=0;if(say)say(s.app);function w(){{_state().then(function(t){{if(!t.app)cb(s.rerun||'');else if(++n<40)setTimeout(w,500);else fail()}},function(){{if(++n<40)setTimeout(w,500);else fail()}})}}fetch('/exit').then(w,w)}},function(){{cb('')}})}}
+function _waitRestart(){{var w=document.createElement('div');w.style.cssText='position:fixed;top:52px;left:0;right:0;background:#ff8a1f;color:#000;text-align:center;font-weight:700;font-size:.86rem;padding:10px;z-index:200';w.textContent='Restarting... this page reloads by itself';document.body.appendChild(w);var n=0;function p(){{_state().then(function(s){{if(s.boot!==_BOOT||++n>=45)location.reload();else setTimeout(p,1500)}},function(){{if(++n>=45)location.reload();else setTimeout(p,1500)}})}}setTimeout(p,3000)}}
 if(location.pathname==='/'){{var _h=document.getElementById('nav-home-item');if(_h)_h.remove();}}</script>"""
 
 def _dark_enabled():
@@ -1387,7 +1394,21 @@ def _download_content(force=False):
 function _busyWait(url,btn){
     var old=btn.innerHTML;btn.disabled=true;btn.innerHTML='<span style="display:inline-block;width:14px;height:14px;border:2px solid #fff;border-top-color:transparent;border-radius:50%;animation:spin .6s linear infinite"></span>';
     var w=document.createElement('div');w.className='busy-warn';w.textContent='\\u26A0 Writing to disk \\u2014 do not turn off!';document.body.appendChild(w);
-    fetch(url,{method:"POST"}).then(function(){w.remove();nav('/f/download')}).catch(function(){w.remove();btn.innerHTML=old;btn.disabled=false});}
+    var warn=w.textContent;
+    function fail(){w.remove();btn.innerHTML=old;btn.disabled=false}
+    function done(){w.remove();nav('/f/download')}
+    // A running app is closed first (installing needs the start page), and started again afterwards.
+    // After a system update the board restarts by itself: the page waits for it and reloads.
+    function act(was){
+        w.textContent=warn;
+        fetch(url,{method:"POST"}).then(function(){
+            if(url.indexOf('install=system')>=0){
+                _state().then(function(s){if(s.restart){w.remove();_waitRestart()}else done()},function(){w.remove();_waitRestart()});
+            }else if(was&&url.indexOf('delete='+was)<0)fetch('/?run='+encodeURIComponent(was)).then(done,done);
+            else done();
+        }).catch(fail);
+    }
+    if(window._whenHome)_whenHome(act,fail,function(a){w.textContent='Closing '+a+'...'});else act('');}
 function installthirdparty(app,e){_busyWait("/?install="+encodeURIComponent(app)+"&third_party=1",e.currentTarget)}
 function _sdIcon(v){
     var e=v.emoji||'',i=v.icon,n;
@@ -1531,7 +1552,8 @@ function _loadThirdPartyReadme(){
 @ampule.route('/download')
 def download(request):
     force = request.params.get("reload") == "1"
-    return (200, {}, _shell(_download_content(force), "Apps", "/f/download"))
+    # (also answered while an app runs: the menu then offers "Exit App")
+    return (200, {}, _shell(_download_content(force), "Apps", "/f/download", app=bool(load_settings.app_running)))
 
 @ampule.route("/f/apps")
 def _f_apps(request):
@@ -1697,6 +1719,44 @@ def _f_third_party_readme(request):
 
 # Under /system/, so it stays reachable from every navbar, app or not --
 # polled every 30s.
+@ampule.route("/system/state")
+def _system_state(request):
+    # For the pages: which app runs ("" on the start page), which app to start again after an
+    # install ("" for the screensaver), whether a restart is about to happen, and a mark that
+    # changes with every start of the board (so a page can tell that the restart is over).
+    a = load_settings.app_running
+    a = a if isinstance(a, str) else ""
+    rerun = "" if a == str(settings.get("screensaver", "")) else a
+    return (200, {"Content-Type": "application/json"}, json.dumps({
+        "app": a, "rerun": rerun, "boot": _BOOT_ID,
+        "restart": bool(getattr(load_settings, "restart_pending", False))}))
+
+# The Apps page and what it loads are system routes: they answer while an app runs too. (An app
+# clears every other route. Installing, deleting and "Run" still need the start page: the page's
+# buttons close the app first, see _whenHome in navbar().)
+def _from_top_folder(fn):
+    # While an app runs, the working folder is the app's own. The Apps page looks for the
+    # installed apps by bare folder name, so it is built from the top folder.
+    def run(request, *a):
+        try: cwd = os.getcwd()
+        except Exception: cwd = "/"
+        if cwd == "/": return fn(request, *a)
+        os.chdir("/")
+        try: return fn(request, *a)
+        finally:
+            try: os.chdir(cwd)
+            except Exception as e: print("back to the app's folder:", e)
+    return run
+
+_APPS_PAGE_ROUTES = ("/download", "/f/download", "/f/store", "/f/store-detail", "/f/third-party", "/f/third-party-readme")
+for _p in _APPS_PAGE_ROUTES:
+    ampule.promote_to_system_route(_p)
+for _r in ampule.system_routes:
+    for _p in _APPS_PAGE_ROUTES:
+        if _r[0].match(_p):
+            _r[1]["func"] = _from_top_folder(_r[1]["func"])
+            break
+
 @ampule.route("/system/rssi")
 def _system_rssi(request):
     try:
