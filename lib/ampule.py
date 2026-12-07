@@ -247,7 +247,8 @@ def listen(socket):
     except BaseException as e:
         print("Error with request:", e)
         try:
-            __send_response(client, 500, {}, "Error")
+            __send_response(client, 500, {}, str(e) + ": Error - reflash device at: <a href='https://matrixbox.app/pages/flash'>https://matrixbox.app/pages/flash</a>")
+            #__send_response(client, 500, {}, "Error")
         except:
             pass
     finally:
