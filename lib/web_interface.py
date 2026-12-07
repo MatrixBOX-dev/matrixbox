@@ -126,10 +126,19 @@ _ns = {"__name__": "online_" + _name, "open": _open}
 exec(compile(_files["code.py"].decode("utf-8"), _name + "/code.py", "exec"), _ns)
 """
 
+def _can_run_online(app):
+    # An app with helper modules (any .py besides code.py) cannot run from RAM: a sibling module
+    # cannot be imported there on this firmware. Such an app is only offered for install.
+    names = (installer.get_updates() or {}).get(app, [])
+    return not any(f.endswith(".py") and f not in ("code.py", "__init__.py") for f in names)
+
 def _make_online_app(app):
     # "Run online": a folder with a stub __init__.py. The stub fetches the app's files when it starts.
     # An installed app (its own __init__.py, not a stub) is never overwritten.
     if not app or "/" in app or "." in app or app.startswith("lib"): return
+    if not _can_run_online(app):
+        load_settings.notify(app + " has helper files: install it instead", "error")
+        return
     names = [f for f in (installer.get_updates() or {}).get(app, []) if f != "__init__.py"]
     if "code.py" not in names:
         load_settings.notify(app + " is not in the repository", "error")
@@ -358,7 +367,7 @@ function del"""+dir+"""(e){_busyWait("/?delete="""+dir+"""",e.currentTarget)}</s
         _vn_span = f'<span style="font-size:.75rem;color:var(--accent);font-weight:600;margin-left:6px">v{r_ver}</span>' if r_ver else ''
         _icon_html = '<span id="ic-' + dir + '" style="display:contents">' + _app_icon_html(_vd) + '</span>'
         _vrow = f'<div><span class="download-name not-installed">{dir}</span>{_vn_span}</div>'
-        return f'<div class="download-item" style="flex-direction:column;align-items:stretch"><div style="display:flex;align-items:flex-start;justify-content:space-between"><div style="display:flex;min-width:0;flex:1">{_icon_html}<div style="min-width:0">{_vrow}</div></div>' + _online_button_html(dir) + """<button class="btn btn-sm btn-success" style="flex-shrink:0;margin-left:8px" onclick="install"""+dir+"""(event)">Install</button>
+        return f'<div class="download-item" style="flex-direction:column;align-items:stretch"><div style="display:flex;align-items:flex-start;justify-content:space-between"><div style="display:flex;min-width:0;flex:1">{_icon_html}<div style="min-width:0">{_vrow}</div></div>' + (_online_button_html(dir) if _can_run_online(dir) else "") + """<button class="btn btn-sm btn-success" style="flex-shrink:0;margin-left:8px" onclick="install"""+dir+"""(event)">Install</button>
 <script>function install"""+dir+"""(e){_busyWait("/?install="""+dir+"""",e.currentTarget)}</script></div>""" + '<div id="dt-' + dir + '" data-ver="' + r_ver + '">' + _vdh + '</div></div>'
 
 
