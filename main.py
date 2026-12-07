@@ -21,8 +21,7 @@ if "apps" in os.listdir():
 # blank rows in the glyph cells don't push the logo out of its band.
 # _LOGO_STYLE 0: "Matrix" in font_small, "BOX" in font_large, left-aligned.
 # _LOGO_STYLE 1: "BOX" in the same font as "Matrix", left-aligned as well.
-# _LOGO_STYLE 2: "Matrix" and "BOX" both in font_large, left-aligned.
-_LOGO_STYLE = 2
+_LOGO_STYLE = 0
 _LOGO_GAP = 0                       # pixels between "Matrix" and "BOX" in style 0
 _LOGO_BAND_TOP = 1
 _LOGO_BAND_H = 12
@@ -49,9 +48,6 @@ def _logo_ink(font, text):
                 if h > bottom: bottom = h
     return top, bottom
 
-def _logo_matrix_font():
-    return load_screen.font_large if _LOGO_STYLE == 2 else load_screen.font_small
-
 def _logo_box_font():
     return load_screen.font_small if _LOGO_STYLE == 1 else load_screen.font_large
 
@@ -59,14 +55,14 @@ def _logo_layout():
     """Origins for 'Matrix' and 'BOX' (BOX right after Matrix), their ink
     bottom-aligned and the pair centred vertically in the band. Both styles
     start at x=0."""
-    fs, fb = _logo_matrix_font(), _logo_box_font()
+    fs, fb = load_screen.font_large, _logo_box_font()
     mat_w = load_screen.strlen("Matrix", fs)
     mat_top, mat_bot = _logo_ink(fs, "Matrix")
     box_top, box_bot = _logo_ink(fb, "BOX")
     ink_h = box_bot - box_top + 1
     box_y = _LOGO_BAND_TOP + (_LOGO_BAND_H - ink_h) // 2 - box_top - _LOGO_UP
     mat_y = box_y + box_bot - mat_bot
-    if _LOGO_STYLE in (1, 2):
+    if _LOGO_STYLE == 1:
         x0 = 0          # left-aligned on every board
         return (x0, mat_y), (x0 + mat_w, box_y)
     return (0, mat_y), (mat_w + _LOGO_GAP, box_y)
@@ -121,7 +117,7 @@ def logo_static():
     """The logo as it sits on rows 1-2 once the intro is over."""
     _logo_clear()
     (mx, my), (bx, by) = _logo_layout()
-    _logo_text("Matrix", mx, my, _logo_matrix_font(), _LOGO_MATRIX_COLOR)
+    _logo_text("Matrix", mx, my, load_screen.font_large, _LOGO_MATRIX_COLOR)
     _logo_text("BOX", bx, by, _logo_box_font(), _logo_box_color())
     _logo_dot()
 
@@ -131,7 +127,7 @@ def logo_intro():
     """Startup intro: 'Matrix' slides in from the left first, then the letters of
     BOX drop into place one after another. A button press skips to the final logo."""
     load_screen.window.fill(0)  # also clears the boot text
-    fs, fl = _logo_matrix_font(), _logo_box_font()
+    fs, fl = load_screen.font_large, _logo_box_font()
     (mx, my), (bx, by) = _logo_layout()
     color = _logo_box_color()
     mat_w = load_screen.strlen("Matrix", fs)
