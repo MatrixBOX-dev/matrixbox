@@ -72,8 +72,8 @@ def ap_clients():
 
 def ap_button():
     label = "On" if keep_setup_network() else "Off"
-    return ('<button type="button" class="btn btn-sm" '
-            'onclick="fetch(&quot;/system/wifi/ap_toggle&quot;).then(function(){location.reload()})">'
+    return ('<button type="button" class="btn btn-sm" data-on="' + ('1' if keep_setup_network() else '0') + '" '
+            'onclick="_apToggle(this)">'
             'Setup network: ' + label + '</button>')
 
 

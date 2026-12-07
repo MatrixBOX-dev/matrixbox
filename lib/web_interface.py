@@ -765,6 +765,7 @@ NAV_CSS = """
 .nav-x{color:var(--muted);font-size:1rem;font-weight:700;text-decoration:none;width:32px;height:32px;display:flex;align-items:center;justify-content:center;border-radius:8px;border:1px solid var(--border);background:none;cursor:pointer;transition:color .15s,border-color .15s,background .15s;margin-left:4px;flex-shrink:0}
 .nav-x:hover{color:#ff6060;border-color:rgba(255,96,96,.4);background:rgba(255,96,96,.08)}
 .nav-theme:hover{color:#fff;border-color:rgba(255,255,255,.5);background:rgba(255,255,255,.08)}
+html:not(.dark) .nav-theme .ti-sun,html.dark .nav-theme .ti-moon{display:none}
 .nav-menu{position:relative;flex-shrink:0}
 .nav-menu-list{display:none;position:absolute;top:46px;right:0;background:var(--surface2);border:1px solid var(--border);border-radius:var(--r);box-shadow:var(--shadow);min-width:170px;padding:6px;flex-direction:column;gap:2px;z-index:101}
 .nav-menu-list.open{display:flex}
@@ -1005,9 +1006,10 @@ def navbar(title=None, app=False):
     # Light/dark skin of the web pages, on every page and app. The icon shows the skin a
     # click switches to. (The route answers with a redirect to the settings page, which
     # the board should not have to build here: "manual" leaves it unfollowed.)
-    _dark = _dark_enabled()
-    theme_btn = (f'<button class="nav-x nav-theme" id="themebtn" title="Switch to the {"light" if _dark else "dark"} skin" aria-label="Switch to the {"light" if _dark else "dark"} skin" '
-                 f'onclick="var b=this;b.disabled=true;function r(){{location.reload()}}fetch(\'/system/darkmode\',{{redirect:\'manual\'}}).then(r,r)">{_nav_icon("sun" if _dark else "moon")}</button>')
+    # Both icons are in the button; html.dark decides which one shows. _theme() (below) flips the skin in place.
+    _to = "light" if _dark_enabled() else "dark"
+    theme_btn = (f'<button class="nav-x nav-theme" id="themebtn" title="Switch to the {_to} skin" aria-label="Switch to the {_to} skin" onclick="_theme()">'
+                 f'<span class="ti ti-sun">{_nav_icon("sun")}</span><span class="ti ti-moon">{_nav_icon("moon")}</span></button>')
     # Plain link, not SPA nav() -- that only swaps #content, leaving this navbar stale.
     logo = '<a class="nav-brand" href="/">Matrix<span style="color:#ff8a1f;font-weight:900">BOX</span></a>' + _size_box()
     left = f'{logo}<span class="nav-sep">/</span><span class="nav-title">{title}</span>' if has_page_title else logo
@@ -1047,7 +1049,10 @@ var _BOOT='{_BOOT_ID}';
 function _state(){{var c=window.AbortController?new AbortController():null,t=setTimeout(function(){{if(c)c.abort()}},2500);return fetch('/system/state',c?{{cache:'no-store',signal:c.signal}}:{{cache:'no-store'}}).then(function(r){{clearTimeout(t);if(!r.ok||r.redirected)throw 0;return r.json()}},function(e){{clearTimeout(t);throw e}})}}
 function _whenHome(cb,fail,say){{_state().then(function(s){{if(!s.app){{cb('');return}}var n=0;if(say)say(s.app);function w(){{_state().then(function(t){{if(!t.app)cb(s.rerun||'');else if(++n<40)setTimeout(w,500);else fail()}},function(){{if(++n<40)setTimeout(w,500);else fail()}})}}fetch('/exit').then(w,w)}},function(){{cb('')}})}}
 function _waitRestart(){{var w=document.createElement('div');w.style.cssText='position:fixed;top:52px;left:0;right:0;background:#ff8a1f;color:#000;text-align:center;font-weight:700;font-size:.86rem;padding:10px;z-index:200';w.textContent='Restarting... this page reloads by itself';document.body.appendChild(w);var n=0;function p(){{_state().then(function(s){{if(s.boot!==_BOOT||++n>=45)location.reload();else setTimeout(p,1500)}},function(){{if(++n>=45)location.reload();else setTimeout(p,1500)}})}}setTimeout(p,3000)}}
-if(location.pathname==='/'){{var _h=document.getElementById('nav-home-item');if(_h)_h.remove();}}</script>"""
+if(location.pathname==='/'){{var _h=document.getElementById('nav-home-item');if(_h)_h.remove();}}</script>
+{_THEME_JS}"""
+
+_THEME_JS = """<script>function _apToggle(b){var on=b.getAttribute('data-on')!=='1';b.setAttribute('data-on',on?'1':'0');b.textContent='Setup network: '+(on?'On':'Off');fetch('/system/wifi/ap_toggle',{redirect:'manual'}).catch(function(){location.reload()})}function _theme(){var h=document.documentElement,on=!h.classList.contains('dark'),b=document.getElementById('themebtn');h.classList.toggle('dark',on);var t='Switch to the '+(on?'light':'dark')+' skin';if(b){b.title=t;b.setAttribute('aria-label',t)}document.querySelectorAll('[data-dark]').forEach(function(e){e.textContent='Dark mode: '+(on?'On':'Off')});fetch('/system/darkmode',{redirect:'manual'}).catch(function(){location.reload()})}</script>"""
 
 def _dark_enabled():
     # Stored in settings.txt. -1 (not chosen yet) falls back to /dark_mode.txt from before.
@@ -1060,20 +1065,22 @@ def _dark_enabled():
     except OSError:
         return False
 
+def _html_cls():
+    # The dark skin is always in the CSS, scoped to html.dark; the class is what switches it.
+    return ' class="dark"' if _dark_enabled() else ""
+
 def _dark_css():
-    if not _dark_enabled():
-        return ""
     return """
-:root{--bg:#0f0f14;--surface:#18181f;--surface2:#22222b;--surface3:#2c2c2c;--text:#f5f5f5;--muted:#a8a8b3;--border:#333}
-.wifi-nav-panel{--text:#f5f5f5;--muted:#a8a8b3;--surface:#18181f;--surface2:#22222b;--surface3:#2c2c2c;--border:#333}
-body, .page { background:#0f0f14 !important; color:#f5f5f5 !important; }
-.card { background:#18181f !important; color:#f5f5f5 !important; border-color:#333 !important; }
-.section-title, h1, h2, h3, label, p, span:not([style]), td, th, summary { color:#f5f5f5 !important; }
-input, select, textarea { background:#22222b !important; color:#ffffff !important; border-color:#555 !important; }
-.switch .slider{background:#3a3a44}
-.switch input:checked+.slider{background:#000;border-color:#9a9aa5}
-.btn:not(.btn-ghost):not(.btn-danger):not(.btn-outline-secondary){background:#ff8a1f !important;color:#000 !important;box-shadow:none}
-.btn:not(.btn-ghost):not(.btn-danger):not(.btn-outline-secondary) span,.btn:not(.btn-ghost):not(.btn-danger):not(.btn-outline-secondary) svg{color:#000 !important}
+html.dark{--bg:#0f0f14;--surface:#18181f;--surface2:#22222b;--surface3:#2c2c2c;--text:#f5f5f5;--muted:#a8a8b3;--border:#333}
+html.dark .wifi-nav-panel{--text:#f5f5f5;--muted:#a8a8b3;--surface:#18181f;--surface2:#22222b;--surface3:#2c2c2c;--border:#333}
+html.dark body, html.dark .page { background:#0f0f14 !important; color:#f5f5f5 !important; }
+html.dark .card { background:#18181f !important; color:#f5f5f5 !important; border-color:#333 !important; }
+html.dark .section-title, html.dark h1, html.dark h2, html.dark h3, html.dark label, html.dark p, html.dark span:not([style]), html.dark td, html.dark th, html.dark summary { color:#f5f5f5 !important; }
+html.dark input, html.dark select, html.dark textarea { background:#22222b !important; color:#ffffff !important; border-color:#555 !important; }
+html.dark .switch .slider{background:#3a3a44}
+html.dark .switch input:checked+.slider{background:#000;border-color:#9a9aa5}
+html.dark .btn:not(.btn-ghost):not(.btn-danger):not(.btn-outline-secondary){background:#ff8a1f !important;color:#000 !important;box-shadow:none}
+html.dark .btn:not(.btn-ghost):not(.btn-danger):not(.btn-outline-secondary) span,html.dark .btn:not(.btn-ghost):not(.btn-danger):not(.btn-outline-secondary) svg{color:#000 !important}
 """
 
 def _darkmode_card():
@@ -1097,7 +1104,7 @@ def darkmode_toggle(request):
 def header(title="Settings", app=False):
     nav = navbar(title, app)
     return f"""<!DOCTYPE html>
-<html lang="en">
+<html lang="en"{_html_cls()}>
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -1114,7 +1121,7 @@ def footer(back=False):
 def _shell(content, title="MatrixBox", frag="/f/apps", app=False):
     nav = navbar(title, app)
     return f"""<!DOCTYPE html>
-<html lang="en"><head>
+<html lang="en"{_html_cls()}><head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <link rel="icon" type="image/svg+xml" href="/system/favicon.svg?v=3">
@@ -1144,7 +1151,7 @@ def _preset_buttons():
 def _dark_button():
     label = "On" if _dark_enabled() else "Off"
     return ('<button type="button" class="btn btn-sm" '
-            'onclick="fetch(&quot;/system/darkmode&quot;).then(function(){location.reload()})">'
+            'onclick="_theme()" data-dark="1">'
             'Dark mode: ' + label + '</button>')
 
 def _quick_actions_card():
@@ -1335,7 +1342,7 @@ def rotate(request):
     settings["rotation"] = new_r
     display.rotation = new_r
     clearscreen(lines=True)
-    try: __main__.show_logo()
+    try: __main__.render_home_screen()
     except:
         pprint("Rotated: " + str(new_r), line=0)
         pprint("Size: " + str(display.width) + "x" + str(display.height))
