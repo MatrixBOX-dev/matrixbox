@@ -42,7 +42,7 @@ function _rowRefresh(row,app){
 }
 function _busyWait(url,btn){
     var row=btn.closest?btn.closest('.download-item'):null;
-    var old=btn.innerHTML;btn.disabled=true;btn.innerHTML='<span style="display:inline-block;width:14px;height:14px;border:2px solid #fff;border-top-color:transparent;border-radius:50%;animation:spin .6s linear infinite"></span>';
+    var old=btn.innerHTML;btn.disabled=true;btn.innerHTML='<span style="display:inline-block;width:14px;height:14px;border:2px solid var(--accent);border-top-color:transparent;border-radius:50%;animation:spin .6s linear infinite"></span>';
     var w=document.createElement('div');w.className='busy-warn';w.textContent='\\u26A0 Writing to disk \\u2014 do not turn off!';document.body.appendChild(w);
     var warn=w.textContent;
     function fail(){w.remove();btn.innerHTML=old;btn.disabled=false}
