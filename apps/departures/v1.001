@@ -13,5 +13,6 @@
 "v0.998" : ["New boards start with white traffic disruption messages and the orange text tone", "XS: the minutes abbreviation is empty as standard, so only the number shows", "The station name shows about every 2 minutes (was 7)", "Settings page: \"Timer\" is now \"Display on/off schedule\", with an explanation on its page", "Settings page: explanations for Show only these lines, WiFi TX power, Real-time indicator, Turn off display when no departures, traffic disruption messages and Direction", "Show only these lines: capital letters in a line name (U2, S1) now match", "WiFi TX power: the saved value is applied when the app starts (17 until one is chosen and saved)", "Display on/off schedule: an off time earlier than the on time is refused, a day cannot run past midnight", "Direction: the page lists the operators it works with"],
 "v0.999" : ["Without WiFi: holding the button leaves Departures for the start page, where WiFi setup is"],
 "v1.000" : ["New operator under Germany: \"DB (all of Germany, trains and buses)\", every stop in Germany with its trains, trams and buses on one board"],
+"v1.001" : ["The status page at start (station, direction, address) stands still for a moment; it no longer slides up"],
 "icon":0,
 "emoji":"🚉"}
