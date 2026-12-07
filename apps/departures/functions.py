@@ -552,6 +552,15 @@ def set_skin(skin_id):
         hide_scroll_layers()
         varinit.dest_scroll_state = {}
         cls(topbottom)
+    if skin_id == "scroll":
+        # Put back what the scroll view draws with: the list leaves its own font (small or
+        # mini) and row positions behind, and then the large top line came out in the small
+        # font on the bottom half until the next fetch. Show the last departures right away.
+        varinit.currentfont = 0
+        varinit.font = varinit.fonts[0]
+        varinit.tg1.y, varinit.tg2.y, varinit.tg3.y = 0, 16, 32
+        varinit.tg2.x = varinit.if_long
+        varinit.use_cached_data = True
     if varinit.active_skin_ns and skin_id != varinit.active_skin_id and "on_exit" in varinit.active_skin_ns:
         try: varinit.active_skin_ns["on_exit"]()
         except Exception as e: print("Skin on_exit error:", e)
@@ -1248,12 +1257,19 @@ def abbreviate_dest(text, max_px):
             if strlen(text) <= max_px: return text
     return text
 
+def _scroll_icon(row):
+    # Vehicle icon in front of the line ID in the scroll view (same colour as the text).
+    if not int(varinit.settings.get("list_icons", 1)) or varinit.rotated or len(row) <= 10: return ""
+    _i = dicts.LIST_ICONS.get(row[10], "")
+    return _i + BLANK if _i else ""
+
 def reformat_data(trainlist):
     def top_screen_filter(tlist):
         try: tlist[1] = tlist[1][:line_len()]
         except: pass
         if not varinit.settings["clocktime"]: tlist[3] += varinit.settings["mins"]
         if len(tlist) > 7 and tlist[7]: tlist[3] = tlist[7] + tlist[3]      # timetable-only dot before the time
+        tlist[1] = _scroll_icon(tlist) + tlist[1]
         spacing = BLANK * 9
         if varinit.if_long == 128:
             spacing = BLANK * 3
@@ -1312,7 +1328,7 @@ def reformat_data(trainlist):
         if not trainlist[0][2]: return trainlist[0][1]      # status text: nothing after it
         return trainlist[0][1] + "  " + trainlist[0][2] + "  " + trainlist[0][3]
     elif int(varinit.settings["listmode"]): return trainlist
-    else: return long_buffer + "         ".join(["  ".join([a[1][:line_len()] + (spacing * 2), a[2] + (6 * spacing), (a[7] if len(a) > 7 else "") + a[3] + (varinit.settings["mins"] if not varinit.settings["clocktime"] else "") + (spacing * 10)]) for a in top_screen_filter(trainlist[0])])
+    else: return long_buffer + "         ".join(["  ".join([_scroll_icon(a) + a[1][:line_len()] + (spacing * 2), a[2] + (6 * spacing), (a[7] if len(a) > 7 else "") + a[3] + (varinit.settings["mins"] if not varinit.settings["clocktime"] else "") + (spacing * 10)]) for a in top_screen_filter(trainlist[0])])
 
 def renderstring(_string, screen_partition = 0, min = 0, slow = 0, invertcolor = 0, shading=False, smallfont=False, sys_msg=False, shade=False, large=False, _cls=False, _refresh=False, ontop=False, block=False, logo=False, mini=False, start_x=0, clip_x=None, target_bmp=None, target_offs=None):
     

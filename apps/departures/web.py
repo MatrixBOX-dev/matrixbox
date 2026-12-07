@@ -120,8 +120,6 @@ PAGE_TPL = """<!DOCTYPE html>
 <span style="font-size:.68rem;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin-right:4px">{T_EDITING_STATION}</span>
 {SCREEN_BUTTONS}
 </div>
-<div class="sep" style="margin-top:14px"></div>
-<div class="grp-title">{T_TRAFFIC_TYPES}</div>
 <div class="tt-grid">
 {METRO_SECTION}
 {BUS_SECTION}
@@ -132,6 +130,7 @@ PAGE_TPL = """<!DOCTYPE html>
 {SL_SECTION}
 </div>
 <div class="card">
+<div class="section-title">{T_APPEARANCE}</div>
 <div class="toggle-row"><span class="toggle-label">{T_ROTATION}</span><button type="button" class="btn btn-sm btn-dark" data-u="/?rotate=1">Rotate</button></div>
 {SKIN_SECTION}
 {FONT_SIZE_ROW}
@@ -591,7 +590,7 @@ def html():
 
     # vehicle icons in the list (train, metro, tram, bus, ferry); boards wider than 64 px only,
     # the XS has no small list font
-    list_icons_html = _chk("list_icons", s.get("list_icons", 1), "/?list_icons=switch", "Vehicle icons<br><small>Shows a small train, metro, tram, bus or ferry before the line ID. Only works in the list display style.</small>", nb=True)
+    list_icons_html = _chk("list_icons", s.get("list_icons", 1), "/?list_icons=switch", "Vehicle icons<br><small>Shows a small train, metro, tram, bus or ferry before the line ID. Shown in the list and scroll display styles.</small>", nb=True)
 
     # deviations (SL only)
     # (the option itself is built once, with the SL section above)
@@ -689,6 +688,7 @@ def html():
         "POWER_VAL": _tx_power(functions, s),
         "DNS_SECTION": dns_html,
         "T_STATION_DISPLAY": T["station_display"],
+        "T_APPEARANCE": T.get("appearance", "Display &amp; appearance"),
         "CURRENT_SKIN": cur_skin,
         "MULTIPLE_SECTION": mult_html,
         "COUNTRY_NAME": country_name, "T_COUNTRY": T.get("country", "Country"), "T_SEARCH_STATION": T.get("search_station", "Search station"), "T_SELECT_STATION": T.get("select_station", "Select station"), "T_EDITING_STATION": T.get("editing_station", "Editing station"), "CUR_CO": co, "CUR_OP": stn["operator"].lower(),
