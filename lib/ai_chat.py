@@ -193,16 +193,16 @@ _CSS = """<style>
 .term{display:flex;flex-direction:column;min-height:0;font-family:'Cascadia Mono','Fira Code','Consolas',monospace;font-size:.85rem;line-height:1.6;color:var(--text)}
 .term-embed{height:62vh;flex:none;border:1px solid var(--border);border-radius:var(--r);overflow:hidden;margin-bottom:12px;background:var(--surface)}
 #chat-setup{flex-shrink:0;border-bottom:1px solid var(--border);padding:8px 14px;background:var(--surface);font-family:'Segoe UI',system-ui,-apple-system,sans-serif}
-#chat-setup>summary{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0;padding:0;color:var(--muted)}
-#chat-setup[open]>summary{margin-bottom:8px}
-#chat-setup .setup-title{flex:1;min-width:0;white-space:nowrap}
-#chat-setup .setup-acts{display:flex;gap:6px;flex-wrap:wrap;text-transform:none;letter-spacing:0}
+#chat-setup .setup-acts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;text-transform:none;letter-spacing:0}
+#chat-setup .setup-body{margin-top:8px}
+#chat-setup .setup-body[hidden]{display:none}
+#chat-setup .setup-title{margin:0;color:var(--text);font-size:.85rem;font-weight:600}
+#chat-setup .setup-help{color:var(--muted);font-size:.75rem;margin:2px 0 8px}
 #chat-setup .setup-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:8px;align-items:center}
 #chat-setup .setup-row input,#chat-setup .setup-row select{width:100%;height:34px;margin:0;padding:0 10px;font-size:.85rem;background:var(--surface2);border:1.5px solid var(--border);border-radius:var(--r);color:var(--text);box-sizing:border-box;min-width:0}
 #key-in{-webkit-text-security:disc;text-security:disc}
 #key-in:placeholder-shown{-webkit-text-security:none;text-security:none}
-#chat-setup .setup-help{color:var(--muted);font-size:.75rem;margin:6px 0 0}
-@media (max-width:520px){#chat-setup .setup-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}#key-save{grid-column:1/-1;justify-self:end}#chat-setup .setup-title{display:none}#chat-setup .setup-acts{margin-left:auto}}
+@media (max-width:520px){#chat-setup .setup-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}#key-save{grid-column:1/-1;justify-self:end}#chat-setup .setup-acts{justify-content:center}}
 #chat-output{flex:1;overflow-y:auto;padding:14px 16px;white-space:pre-wrap;word-break:break-word;min-height:0}
 #chat-output .you{color:var(--accent);margin-top:8px}
 #chat-output .ai{margin:2px 0}
@@ -220,8 +220,11 @@ _CSS = """<style>
 
 # Full-height layout, used only by the /chat page. 100dvh: the height that is really visible on a
 # phone, so the input row is not hidden behind the browser's own bottom bar.
+# min-height:0 is needed: the shared page style sets body{min-height:100vh}, and a minimum height
+# beats height, so without it the page stays as tall as the screen with the browser bars hidden.
 _FULL_CSS = """<style>
-body{display:flex;flex-direction:column;height:100vh;height:100dvh;overflow:hidden;padding-bottom:0!important}
+html{height:100%;overflow:hidden}
+body{display:flex;flex-direction:column;height:100vh;height:100dvh;min-height:0!important;overflow:hidden;padding-bottom:0!important}
 .page{max-width:none!important;margin:0!important;padding:0!important;flex:1;display:flex;flex-direction:column;min-height:0;overflow:hidden}
 .term{flex:1}
 </style>"""
@@ -230,15 +233,18 @@ body{display:flex;flex-direction:column;height:100vh;height:100dvh;overflow:hidd
 # Chrome offers to save a password and to make a "strong password" for every password field,
 # and ignores autocomplete="off" there. A text field it leaves alone.
 _BODY = """<div class="__CLS__">
-<details id="chat-setup"__SETUP_OPEN__>
-<summary><span class="setup-title">Key &amp; model</span><span class="setup-acts"><button type="button" class="btn btn-sm" id="chat-clear">New chat</button><button type="button" class="btn btn-sm" id="chat-pull">Pull prompt</button><button type="button" class="btn btn-sm" id="chat-setup-toggle">Key &amp; model</button></span></summary>
+<div id="chat-setup">
+<div class="setup-acts"><button type="button" class="btn btn-sm" id="chat-clear">New chat</button><button type="button" class="btn btn-sm" id="chat-pull">Pull prompt</button><button type="button" class="btn btn-sm" id="chat-setup-toggle" aria-controls="chat-setup-body" aria-expanded="__SETUP_EXPANDED__">Key &amp; model</button></div>
+<div class="setup-body" id="chat-setup-body"__SETUP_HIDDEN__>
+<p class="setup-title">Key &amp; model</p>
+<p class="setup-help">Enter a key to load the models. Keys are stored on the device, not encrypted.</p>
 <div class="setup-row">
 <input type="text" id="key-in" name="mbx-agent-key" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" data-form-type="other" placeholder="Anthropic API key (sk-ant-...)" aria-label="Anthropic API key">
 <select id="model-sel" aria-label="Model"></select>
 <button type="button" class="btn btn-sm" id="key-save">Save</button>
 </div>
-<p class="setup-help">Enter a key to load the models. Keys are stored on the device, not encrypted.</p>
-</details>
+</div>
+</div>
 <div id="chat-output"></div>
 <details id="chat-notes"><summary>memory notes (sent with every message)</summary>
 <textarea id="notes-text" placeholder="Things Claude should always remember, e.g. your preferences, which apps you use."></textarea>
@@ -416,10 +422,11 @@ keySave.addEventListener('click', function () {
     keySave.disabled = false;
   });
 });
-// The three buttons sit in the panel's heading: a click on them must not also fold the panel.
+// "Key & model" opens and closes the panel with the key, the model and Save.
 document.getElementById('chat-setup-toggle').addEventListener('click', function (ev) {
-  ev.preventDefault();
-  setup.open = !setup.open;
+  var body = document.getElementById('chat-setup-body'), show = body.hidden;
+  body.hidden = !show;
+  ev.currentTarget.setAttribute('aria-expanded', String(show));
 });
 fillModels(SAVED_MODEL ? [SAVED_MODEL] : [], SAVED_MODEL);
 
@@ -471,7 +478,7 @@ def console_html(embed=False):
     # Open the key panel when there is no key yet.
     return (_CSS + ("" if embed else _FULL_CSS)
             + _BODY.replace("__CLS__", "term term-embed" if embed else "term")
-                   .replace("__SETUP_OPEN__", "" if key else " open")
+                   .replace("__SETUP_HIDDEN__", " hidden" if key else "").replace("__SETUP_EXPANDED__", "false" if key else "true")
                    .replace("__MODEL__", json.dumps(model or "").replace("<", "\\u003c")))
 
 

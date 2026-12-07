@@ -14,7 +14,8 @@ body{font-size:14px;line-height:1.5}
 .page .brand-header a.app-close{width:34px;height:34px;flex-shrink:0;display:flex;align-items:center;justify-content:center;border-radius:9px;background:#000;color:#fff;text-decoration:none}
 .page .brand-header a.app-close:hover{background:#e03c3c;text-decoration:none}
 .app-close .nav-icon{width:18px;height:18px}
-html.dark .page .brand-header a.app-close{background:#22222b;border:1px solid #444}
+html.dark .page .brand-header a.app-close{background:#fff;color:#000;border:0}
+html.dark .page .brand-header a.app-close:hover{background:#e03c3c;color:#fff}
 .tm-row{display:flex;align-items:center;gap:8px;margin-bottom:8px}
 .tm-btns{display:flex;gap:8px;margin-top:14px}
 .tm-btns .btn{flex:1;min-width:0;margin-top:0}

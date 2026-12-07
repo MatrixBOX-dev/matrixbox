@@ -170,7 +170,8 @@ def _fm_page(request):
     # contexts, same as /system/settings -- see web_interface.navbar().
     in_app = bool(load_settings.app_running)
     content = """<style>
-body{display:flex;flex-direction:column;height:100vh;height:100dvh;overflow:hidden;padding-bottom:0!important}
+html{height:100%;overflow:hidden}
+body{display:flex;flex-direction:column;height:100vh;height:100dvh;min-height:0!important;overflow:hidden;padding-bottom:0!important}
 .page{max-width:none!important;margin:0!important;padding:12px 0 0!important;flex:1;display:flex;flex-direction:column;min-height:0;overflow:hidden}
 #toolbar{background:var(--surface);padding:8px 14px;display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--border);flex-shrink:0}
 #toolbar span{color:var(--text);font-weight:700;font-size:.85rem}

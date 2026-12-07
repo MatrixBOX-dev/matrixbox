@@ -552,7 +552,7 @@ def header(title="Settings", app=False):
 <html lang="en"{_html_cls()}>
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
     <link rel="icon" type="image/svg+xml" href="/system/favicon.svg?v=3">
     <title>{tab_title()}</title>
     <style>{css()}</style>
@@ -569,7 +569,7 @@ def _shell(content, title="MatrixBox", frag="/f/apps", app=False):
     return f"""<!DOCTYPE html>
 <html lang="en"{_html_cls()}><head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
 <link rel="icon" type="image/svg+xml" href="/system/favicon.svg?v=3">
 <title>{tab_title()}</title>
 <style>{css()}</style>
