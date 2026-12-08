@@ -439,13 +439,59 @@ def ticker_tick(_hold=True):
         refresh()
     except Exception as e: print("ticker tick:", e)
 
+def _msg_font():
+    # The font of a message on the screen: mini on the XS, rotated and the mini setting, else small.
+    mini = varinit.settings["long"] == -1 or varinit.rotated or varinit.display.width <= 64
+    return mini, (fonts[2] if (mini and len(fonts) > 2) else fonts[1])
+
+def _msg_lines(text, mini, font, width):
+    # The words of a text over as many rows as it needs for the width.
+    def _w(t):
+        if mini: t = t.lower()
+        return sum(font[c][0] if c in font else font["_"][0] for c in t)
+    # "No departures" drives the night count in renderstring(), which looks for the whole
+    # phrase in one row: never split it.
+    if _D()["no_more_departures"] in str(text): return [str(text)]
+    lines, cur = [], ""
+    for word in str(text).split():
+        trial = (cur + " " + word) if cur else word
+        if cur and _w(trial) > width:
+            lines.append(cur); cur = word
+        else: cur = trial
+    if cur: lines.append(cur)
+    return lines or [""]
+
+def draw_centered(texts, colors=None, top_min=0, _refresh=True):
+    # Texts in the middle of the screen: each one wrapped over as many rows as it needs, every
+    # row centred across, the whole block centred up and down (never above top_min, the first
+    # free pixel row, for example under the clock row). colors: one per text (True: text colour).
+    mini, font = _msg_font()
+    W, H = varinit.display.width, varinit.display.height
+    step = 6 if mini else 8
+    rows = []
+    for i, t in enumerate(texts):
+        c = colors[i] if colors and i < len(colors) else True
+        for l in _msg_lines(t, mini, font, W): rows.append((l, c))
+    rows = rows[:max(1, (H - top_min) // step)]
+    fh = font["fontheight"]
+    y0 = max(top_min, (H - ((len(rows) - 1) * step + fh)) // 2 + 1)
+    if y0 + (len(rows) - 1) * step + fh > H: y0 = max(0, H - (len(rows) - 1) * step - fh)
+    for i, (l, c) in enumerate(rows):
+        _w = sum(font[ch][0] if ch in font else font["_"][0] for ch in (l.lower() if mini else l))
+        # The bitmap of these texts lies at tg3.y in the list (0 in the other views, where
+        # renderstring puts it at 0 for a message).
+        _base = varinit.tg3.y if int(varinit.settings.get("listmode", 0)) else 0
+        renderstring(l, 100 + i, smallfont=True, sys_msg=c, mini=mini, start_x=max(0, (W - _w) // 2),
+                     target_offs=y0 + i * step - _base)
+    if _refresh: refresh()
+
 def screen_message(line1, line2=None, color1="white", color2=True, _delay=0):
-    """A message on an otherwise empty screen: line1 (grey unless color1=True for the
-    text colour), optionally line2 below it. The app's next redraw replaces it."""
+    """A message on an otherwise empty screen, in the middle: line1 (grey unless color1=True
+    for the text colour), optionally line2 below it. The app's next redraw replaces it."""
     hide_scroll_layers()
-    cls(top); cls(bottom)
-    sysprint(str(line1), 100, color=color1, cls=topbottom, _refresh=line2 is None)
-    if line2 is not None: sysprint(str(line2), 101, color=color2, _refresh=True)
+    cls(top); cls(bottom); cls(topbottom)
+    if line2 is None: draw_centered([str(line1)], [color1])
+    else: draw_centered([str(line1), str(line2)], [color1, color2])
     if _delay: time.sleep(_delay)
 
 def wifi_error_text(e):
@@ -455,28 +501,9 @@ def wifi_error_text(e):
     return "Connect failed"
 
 def show_status(text):
-    # A status text or a message from the data server: wrapped over the rows of the screen
-    # when it is longer than one row.
-    mini = varinit.settings["long"] == -1 or varinit.rotated or varinit.display.width <= 64
-    font = fonts[2] if (mini and len(fonts) > 2) else fonts[1]
-    def _w(s):
-        if mini: s = s.lower()
-        return sum(font[c][0] if c in font else font["_"][0] for c in s)
-    width = varinit.display.width
-    rows = max(1, varinit.display.height // (6 if mini else 8))
-    lines, cur = [], ""
-    for word in str(text).split():
-        trial = (cur + " " + word) if cur else word
-        if cur and _w(trial) > width:
-            lines.append(cur); cur = word
-        else: cur = trial
-    if cur: lines.append(cur)
-    # "No departures" drives the night count in renderstring(), which looks for the whole
-    # phrase in one row: never split it.
-    if _D()["no_more_departures"] in str(text): lines = [str(text)]
-    lines = lines[:rows] or [""]
-    for i, l in enumerate(lines):
-        sysprint(l, 100 + i, _refresh=(i == len(lines) - 1))
+    # A status text or a message from the data server, in the middle of the screen: wrapped
+    # over the rows of the screen when it is longer than one row.
+    draw_centered([str(text)])
 
 def sysprint(_string, line, color=True, cls=False, shading=False, _refresh=True, ontop=False, _delay=0):
     _invertcolor = 2 if shading else 0
@@ -1896,6 +1923,14 @@ def _list_mode(mini=False, half=False):
                         _w = strlen(_time_text(_a, False))
                         if _w > _time_w: _time_w = _w
 
+            # Only a text (no departures) under the clock row: the clock stays on top and the
+            # text goes in the middle of the screen, as without the clock (not side by side).
+            _centre_msgs = []
+            _kinds = [(_a[4] if (isinstance(_a, list) and len(_a) > 4) else None) for _a in trainlist] if isinstance(trainlist, list) else []
+            if not half and _kinds and MSG_ROW_MARK in _kinds and not [_k for _k in _kinds if _k not in (CLOCK_ROW_MARK, MSG_ROW_MARK)]:
+                _centre_msgs = [" ".join(_a[2] for _a in trainlist if _a[4] == MSG_ROW_MARK)]
+                trainlist = [_a for _a in trainlist if _a[4] == CLOCK_ROW_MARK]
+
             for x, all in enumerate(trainlist):
 
                 is_clock_row = len(all) > 4 and all[4] == CLOCK_ROW_MARK
@@ -2122,6 +2157,8 @@ def _list_mode(mini=False, half=False):
                     if _icon:
                         renderstring(_icon, 100+x, 0, 0, inv, mini=mini, sys_msg=icon_color, start_x=_icon_x)
                 if x > varinit.if_tall // 8 - 1: continue
+            if _centre_msgs:
+                draw_centered(_centre_msgs, top_min=_lr[1] + 2, _refresh=False)
 
     except Exception as e: print("ERROR ", e)
     refresh()
