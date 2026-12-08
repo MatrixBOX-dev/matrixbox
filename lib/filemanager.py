@@ -415,7 +415,7 @@ function newDir(){
 // instead of one request, since the device can't hold a whole multi-MB
 // file (plus its base64 and decoded copies) in RAM at once -- only the
 // current chunk's memory footprint matters that way, not the file's.
-var UPLOAD_CHUNK = 4096;
+var UPLOAD_CHUNK = 65536;
 
 function arrayBufferToBase64(buf){
  var bytes=new Uint8Array(buf),binary="",step=0x8000;
