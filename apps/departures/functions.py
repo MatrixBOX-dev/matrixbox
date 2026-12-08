@@ -1269,7 +1269,22 @@ def abbreviate_dest(text, max_px):
             if strlen(text) <= max_px: return text
     return text
 
-def reformat_data(trainlist):
+# Scroll view: the line ID, the destination and the minutes each get their own palette colour.
+# A private-use character switches the colour for the glyphs after it; it takes no space.
+# Palette: 1 orange (the text tone), 2 gray, 8 white, 9 amber.
+_SEG_CODE = {"white": 8, "gray": 2, "orange": 1, "amber": 9}
+_SEG_CHARS = {chr(0xE000 + _i): _i for _i in (1, 2, 8, 9)}
+
+def _seg_char(idx):
+    return chr(0xE000 + idx)
+
+def _seg_colour(setting, old_key, old_default):
+    # The same choice as the list view: the colour setting, or the old on/off switch when it is not set.
+    _v = varinit.settings.get(setting)
+    if _v in _SEG_CODE: return _SEG_CODE[_v]
+    return 2 if int(varinit.settings.get(old_key, old_default)) else 1
+
+def reformat_data(trainlist, colored=False):
     def top_screen_filter(tlist):
         try: tlist[1] = tlist[1][:line_len()]
         except: pass
@@ -1333,7 +1348,14 @@ def reformat_data(trainlist):
         if not trainlist[0][2]: return trainlist[0][1]      # status text: nothing after it
         return trainlist[0][1] + "  " + trainlist[0][2] + "  " + trainlist[0][3]
     elif int(varinit.settings["listmode"]): return trainlist
-    else: return long_buffer + "         ".join(["  ".join([a[1][:line_len()] + (spacing * 2), a[2] + (6 * spacing), (a[7] if len(a) > 7 else "") + a[3] + (varinit.settings["mins"] if not varinit.settings["clocktime"] else "") + (spacing * 10)]) for a in top_screen_filter(trainlist[0])])
+    else:
+        # colored (scroll view): line ID, destination and minutes in their own colours, as in the list
+        _lc, _dc, _mc = ("", "", "")
+        if colored:
+            _lc = _seg_char(_seg_colour("line_color", "listcolor", 1))
+            _dc = _seg_char(_SEG_CODE.get(varinit.settings.get("dest_color"), 1))
+            _mc = _seg_char(2 if varinit.rotated else _seg_colour("mins_color", "listcolor_time", 0))
+        return long_buffer + "         ".join(["  ".join([_lc + a[1][:line_len()] + (spacing * 2), _dc + a[2] + (6 * spacing), _mc + (a[7] if len(a) > 7 else "") + a[3] + (varinit.settings["mins"] if not varinit.settings["clocktime"] else "") + (spacing * 10)]) for a in top_screen_filter(trainlist[0])])
 
 def renderstring(_string, screen_partition = 0, min = 0, slow = 0, invertcolor = 0, shading=False, smallfont=False, sys_msg=False, shade=False, large=False, _cls=False, _refresh=False, ontop=False, block=False, logo=False, mini=False, start_x=0, clip_x=None, target_bmp=None, target_offs=None):
     
@@ -1402,7 +1424,11 @@ def renderstring(_string, screen_partition = 0, min = 0, slow = 0, invertcolor =
         shading_width = 8
     
     
+    _seg_pal = None
     for character in _string:
+        if character in _SEG_CHARS:
+            _seg_pal = _SEG_CHARS[character]
+            continue
         if mini:
             character = character.lower()
             varinit.currentfont = 2
@@ -1413,6 +1439,7 @@ def renderstring(_string, screen_partition = 0, min = 0, slow = 0, invertcolor =
         # "%", so fall back per-character against whichever font renders it.
         if character == LOGO_CHAR and LOGO_CHAR not in font: character = "%"
         if not character in font: character = "_"
+        _map = _color if _seg_pal is None else (0, _seg_pal)
         
         for width in range(font[character][0]):
             for height in range(font["fontheight"]):
@@ -1424,9 +1451,9 @@ def renderstring(_string, screen_partition = 0, min = 0, slow = 0, invertcolor =
                     #if logo and color == 1: color = 5
                     #if invertcolor and int(varinit.settings["listmode"]) and pixwidth > 98: color = 1 - color
                     if invertcolor == 2: color = 1 - color
-                    if _color:
-                        if not int(color): color = _color[0]
-                        else: color = _color[1]
+                    if _map:
+                        if not int(color): color = _map[0]
+                        else: color = _map[1]
                     if clip_x is None or width + pixwidth < clip_x:
                         try: _write_bmp[width+pixwidth,(height)+_write_offs] = color
                         except: pass
@@ -1476,7 +1503,7 @@ def scroll_second(message=None):
     try:
         if message is not None: _data = [["1", str(message), "***", "", ""]]
         else: _data = get_departure(num="2")
-        _text = reformat_data(_data) if _data else varinit.text[6]
+        _text = reformat_data(_data, colored=True) if _data else varinit.text[6]
         varinit.scrollsum2 = renderstring(_text, large=True)
     except Exception as e:
         print("Scroll, station 2:", e)
@@ -1560,8 +1587,8 @@ def scroll_mode():
                     if ad: 
                         varinit.scrollsum = renderstring(reformat_data([["1", ad,"***","",""]]), large=True, _cls=bottom)
                         varinit.active_message = True
-                    else: varinit.scrollsum = renderstring(reformat_data(get_departure()), large=True)
-                except: varinit.scrollsum = renderstring(reformat_data(get_departure()), large=True)
+                    else: varinit.scrollsum = renderstring(reformat_data(get_departure(), colored=True), large=True)
+                except: varinit.scrollsum = renderstring(reformat_data(get_departure(), colored=True), large=True)
             
             elif time.monotonic() > varinit.deviations_timer + (varinit.deviations_delay * 60) \
                 and int(varinit.settings["show_msgs"]) and varinit.shared["nightcount"] < 2 \
@@ -1570,7 +1597,7 @@ def scroll_mode():
                 try: scroll_second(message=get_deviations())
                 except Exception as e: print("Scroll, message:", e)
                 varinit.deviations_timer = time.monotonic()
-                varinit.scrollsum = renderstring(reformat_data(get_departure()), large=True)
+                varinit.scrollsum = renderstring(reformat_data(get_departure(), colored=True), large=True)
             elif time.monotonic() > varinit.deviations_timer + (varinit.deviations_delay * 60) \
                 and int(varinit.settings["show_msgs"]) and varinit.shared["nightcount"] < 2 \
                 and varinit.settings["stations"]["1"]["operator"] in ["sl","vt"]:
@@ -1578,7 +1605,7 @@ def scroll_mode():
                 except: varinit.scrollsum = renderstring(reformat_data([["1", " ","***","",""]]), large=True, _cls=bottom)
                 varinit.deviations_timer = time.monotonic()
                 varinit.active_message = True
-            else: varinit.scrollsum = renderstring(reformat_data(get_departure()), large=True)
+            else: varinit.scrollsum = renderstring(reformat_data(get_departure(), colored=True), large=True)
             rnd = random.randint(0, 10)
             varinit.shared["scroll_timer"] = time.monotonic() + rnd
             print("RND: ", rnd)
