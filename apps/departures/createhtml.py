@@ -520,6 +520,16 @@ def huvudsidan(request):
         functions.ticker_color()
         functions.switch(_screen=False)
         return (200, {}, "")
+    elif "line_align" in request.params:
+        v = request.params["line_align"]
+        varinit.settings["line_align"] = v if v in ("left", "right") else "left"
+        functions.switch(_screen=False)
+        return (200, {}, "")
+    elif "time_align" in request.params:
+        v = request.params["time_align"]
+        varinit.settings["time_align"] = v if v in ("left", "right") else "right"
+        functions.switch(_screen=False)
+        return (200, {}, "")
     elif "clock_row_align" in request.params:
         v = request.params["clock_row_align"]
         varinit.settings["clock_row_align"] = v if v in ("left", "center", "right") else "center"

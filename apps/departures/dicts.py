@@ -169,6 +169,8 @@ settingstxt = {"password": "none",
             "mini":0,
             "large_list":0,
             "show_line_id": 1,    # line ID in every list mode and the scroll view (was xs_line_id / multi_station_line_id)
+            "line_align": "left",     # line IDs in the list: left (standard) or right aligned in their column
+            "time_align": "right",    # times in the list: right (standard) or left aligned (all start in one column)
             "show_clock_row":0,
             "clock_row_align":"center",
             "clock_row_color":"white",

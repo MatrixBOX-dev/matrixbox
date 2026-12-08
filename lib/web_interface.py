@@ -2,7 +2,7 @@
 #from load_settings import savesettings
 from __main__ import *
 import __main__
-from web_components import checkbox, save_button, password_field
+from web_components import checkbox, save_button, password_field, icon
 import storage
 from system_css import css
 import installer
@@ -19,7 +19,7 @@ _FAVICON_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8"><defs>
 exitbutton = """<html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><link rel="icon" type="image/svg+xml" href="/system/favicon.svg?v=3"><style>body{background:#e9e9e9;color:#121212;font-family:system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;gap:16px;margin:0}a.xbtn{display:inline-flex;align-items:center;gap:8px;padding:12px 28px;border-radius:10px;background:linear-gradient(135deg,#e03c3c,#ff6060);color:#fff;font-weight:700;font-size:.95rem;text-decoration:none;box-shadow:0 2px 14px rgba(224,60,60,.35)}.lbl{color:#6b6b6b;font-size:.75rem;text-transform:uppercase;letter-spacing:1.5px}</style></head><body><p class="lbl">App Running</p><a class="xbtn" href="/exit">&#x2715; Exit App</a>"""
 backbutton = """<a class="back-btn" href="../">&#8592; Back</a>"""
 bootloaderbutton = """<button class="btn btn-danger" onclick="if(confirm('Enter bootloader mode?'))fetch('/bootloader',{method:'POST'})">&#x26A1; Bootloader</button>"""
-unlock = """<button type="button" class="btn btn-full btn-warning" onclick="fetch('/system/settings?unlock=true', {method: 'POST'})">Unlock disk</button>"""
+unlock = """<button type="button" class="btn btn-full btn-warning" onclick="fetch('/system/settings?unlock=true', {method: 'POST'})">""" + icon("unlock") + """Unlock disk</button>"""
 # -- LED on/off toggle ---------------------------------------------------------
 # The state lives in load_settings so clearscreen(), the file manager and apps can
 # respect it. An app that switches its own screen (departures redraws and would
@@ -88,9 +88,17 @@ def _dir_size(path):
     return total
 
 
+# Icon buttons on the Apps page: the icon alone on a computer (the word shows on hover), the icon
+# and the word on a phone, which has no hover (CSS .ibtn in system_css.py).
+# (the icons themselves: web_components.ICONS)
+def _ibtn_inner(label):
+    return icon(label.lower().replace(" ", "_")) + '<span class="ib-t">' + label.replace("Run online", "Online") + '</span>'
+def _ibtn_attrs(label):
+    return ' title="' + label + '" aria-label="' + label + '" data-tip="' + label + '"'
+
 def _run_button_html(app):
     # (when another app is running it is closed first: only the start page takes "run")
-    return """<button class="btn btn-sm" onclick="run"""+app+"""()">Run</button>
+    return '<button class="btn btn-sm ibtn"' + _ibtn_attrs("Run") + ' onclick="run' + app + '()">' + _ibtn_inner("Run") + """</button>
 <script>function run"""+app+"""() {
     function go(){fetch("/?run="""+app+"""", { method: "GET" }).then(() => {
         setTimeout(() => { window.location.href = "/"; }, 10);
@@ -157,7 +165,8 @@ def _make_online_app(app):
 
 def _online_button_html(app):
     # A play button next to Install: runs the app without installing it (see _make_online_app).
-    return """<button class="btn btn-sm" style="flex-shrink:0;margin-left:8px" title="Run online" onclick="runonline"""+app+"""()">&#x25B6;</button>
+    # Outlined, with a cloud: it is not the same as Run (the app is fetched, not installed).
+    return '<button class="btn btn-sm btn-ghost ibtn" style="flex-shrink:0;margin-left:8px"' + _ibtn_attrs("Run online") + ' onclick="runonline' + app + '()">' + _ibtn_inner("Run online") + """</button>
 <script>function runonline"""+app+"""() {
     function go(){fetch("/?online="""+app+"""", { method: "POST" }).then(() => {
         fetch("/?run="""+app+"""", { method: "GET" }).then(() => {
@@ -345,9 +354,9 @@ def _app_row(dir, remote_vers):
         ver_info = 'v' + l_ver if l_ver else sz
         if r_ver and l_ver and r_ver != l_ver:
             ver_info += ' &#x2192; v' + r_ver
-            upd_btn = '<button class="btn btn-sm" style="background:var(--accent);color:#000" onclick="install'+dir+'(event)">Update</button>'
+            upd_btn = '<button class="btn btn-sm ibtn" style="background:var(--accent);color:#000"' + _ibtn_attrs("Update") + ' onclick="install'+dir+'(event)">' + _ibtn_inner("Update") + '</button>'
         else:
-            upd_btn = '<button class="btn btn-sm btn-warning" onclick="install'+dir+'(event)">Reinstall</button>'
+            upd_btn = '<button class="btn btn-sm btn-warning ibtn"' + _ibtn_attrs("Reinstall") + ' onclick="install'+dir+'(event)">' + _ibtn_inner("Reinstall") + '</button>'
         _vd = getattr(load_settings, 'remote_ver_data', {}).get(dir, {}) or _app_ver_data(dir)
         # an update is waiting: show what the new version brings (every version after the installed one)
         _upd = bool(r_ver and l_ver and r_ver != l_ver)
@@ -367,7 +376,7 @@ function del"""+dir+"""(e){_busyWait("/?delete="""+dir+"""",e.currentTarget)}</s
         _vn_span = f'<span style="font-size:.75rem;color:var(--accent);font-weight:600;margin-left:6px">v{r_ver}</span>' if r_ver else ''
         _icon_html = '<span id="ic-' + dir + '" style="display:contents">' + _app_icon_html(_vd) + '</span>'
         _vrow = f'<div><span class="download-name not-installed">{dir}</span>{_vn_span}</div>'
-        return f'<div class="download-item" style="flex-direction:column;align-items:stretch"><div style="display:flex;align-items:flex-start;justify-content:space-between"><div style="display:flex;min-width:0;flex:1">{_icon_html}<div style="min-width:0">{_vrow}</div></div>' + (_online_button_html(dir) if _can_run_online(dir) else "") + """<button class="btn btn-sm btn-success" style="flex-shrink:0;margin-left:8px" onclick="install"""+dir+"""(event)">Install</button>
+        return f'<div class="download-item" style="flex-direction:column;align-items:stretch"><div style="display:flex;align-items:flex-start;justify-content:space-between"><div style="display:flex;min-width:0;flex:1">{_icon_html}<div style="min-width:0">{_vrow}</div></div>' + (_online_button_html(dir) if _can_run_online(dir) else "") + '<button class="btn btn-sm btn-success ibtn" style="flex-shrink:0;margin-left:8px"' + _ibtn_attrs("Install") + ' onclick="install' + dir + '(event)">' + _ibtn_inner("Install") + """</button>
 <script>function install"""+dir+"""(e){_busyWait("/?install="""+dir+"""",e.currentTarget)}</script></div>""" + '<div id="dt-' + dir + '" data-ver="' + r_ver + '">' + _vdh + '</div></div>'
 
 
@@ -386,9 +395,9 @@ def list_available_apps(apps):
     _sys_update = bool(sys_r and sys_l and sys_r != sys_l)
     if _sys_update:
         sys_ver += ' &#x2192; v' + sys_r
-        sys_btn = '<button class="btn btn-sm" style="background:var(--accent);color:#000" onclick="installsystem(event)">Update</button>'
+        sys_btn = '<button class="btn btn-sm ibtn" style="background:var(--accent);color:#000"' + _ibtn_attrs("Update") + ' onclick="installsystem(event)">' + _ibtn_inner("Update") + '</button>'
     else:
-        sys_btn = '<button class="btn btn-sm btn-warning" onclick="installsystem(event)">Reinstall</button>'
+        sys_btn = '<button class="btn btn-sm btn-warning ibtn"' + _ibtn_attrs("Reinstall") + ' onclick="installsystem(event)">' + _ibtn_inner("Reinstall") + '</button>'
     # What is new, under the row, as for the apps: with an update waiting the changes of every
     # version after the installed one, otherwise those of the installed version. The notes are
     # in the system's version file (v1.xxx in the top folder), fetched by the page like an app's.
@@ -481,7 +490,7 @@ def _wifi_nav():
             '<input type="text" id="nav-ssid-manual" placeholder="Network name" style="display:none">'
             '<label for="nav-password">Password</label>'
             '<input type="password" id="nav-password" placeholder="Enter password" autocomplete="off">'
-            '<button type="button" class="wifi-nav-connect" id="nav-connect">Connect</button>'
+            '<button type="button" class="wifi-nav-connect" id="nav-connect">' + icon("wifi") + 'Connect</button>'
             '</div>'
             '<script>' + _WIFI_NAV_JS + '</script>'
             '</details>')
@@ -702,7 +711,7 @@ def _apps_content():
     <div class="section-title">Installed Apps</div>
     """ + installed_apps + """
 </div>
-<button class="btn btn-full btn-success" onclick="nav('/f/download')">Download Apps</button>
+<button class="btn btn-full btn-success" onclick="nav('/f/download')"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v8M4.5 6.5 8 10l3.5-3.5M2.5 11v2.5h11V11"/></svg>Download Apps</button>
 """
 
 def select_app():
@@ -916,7 +925,7 @@ def _download_content(force=False):
         store_js = "_loadStore(" + ("true" if force else "false") + ");"
     return """<div class="logo"><h1>Apps</h1><p>Install or update apps</p></div>
 <div class="card" style="padding:12px"><span style="font-size:.8rem;color:var(--muted)">Storage</span>""" + bar + """</div>
-<div class="card"><div class="section-title" style="display:flex;justify-content:space-between;align-items:center">Available<button class="btn btn-sm" title="Ask GitHub again for new versions" onclick="_loadStore(true)">Check for updates</button></div><div id="store-list">""" + apps + """</div></div>
+<div class="card"><div class="section-title" style="display:flex;justify-content:space-between;align-items:center">Available<button class="btn btn-sm" title="Ask GitHub again for new versions" onclick="_loadStore(true)">""" + icon("refresh") + """Update list</button></div><div id="store-list">""" + apps + """</div></div>
 <div class="card"><div class="section-title">Download 3rd party apps</div>
 <p id="third-party-readme" style="font-size:.85rem;color:var(--muted);line-height:1.6;white-space:pre-line">Loading notice...</p>
 <div id="third-party-content" style="margin-top:12px"><div style="display:flex;justify-content:flex-end"><button class="btn btn-sm" onclick="_loadThirdPartyApps(this)">Show</button></div></div></div>
@@ -1059,9 +1068,9 @@ def _third_party_cards(items):
             update_note = f'<div style="font-size:.7rem;color:var(--accent);margin-top:1px">&#x2192; v{remote_version} available</div>' if update_available else ""
             install_label = "Update" if update_available else "Reinstall"
             install_button = (
-                f"<button class=\"btn btn-sm\" style=\"background:var(--accent);color:#000\" onclick=\"installthirdparty('{app}',event)\">{install_label}</button>"
+                f"<button class=\"btn btn-sm ibtn\" style=\"background:var(--accent);color:#000\"{_ibtn_attrs(install_label)} onclick=\"installthirdparty('{app}',event)\">{_ibtn_inner(install_label)}</button>"
                 if update_available else
-                f"<button class=\"btn btn-sm btn-warning\" onclick=\"installthirdparty('{app}',event)\">{install_label}</button>"
+                f"<button class=\"btn btn-sm btn-warning ibtn\"{_ibtn_attrs(install_label)} onclick=\"installthirdparty('{app}',event)\">{_ibtn_inner(install_label)}</button>"
             )
             actions = (
                 _run_button_html(app) +
@@ -1072,7 +1081,7 @@ def _third_party_cards(items):
         else:
             version_html = f'<span style="font-size:.75rem;color:var(--accent);font-weight:600;margin-left:6px">v{remote_version}</span>' if remote_version else ""
             update_note = ""
-            actions = f"<button class=\"btn btn-sm btn-success\" onclick=\"installthirdparty('{app}',event)\">Install</button>"
+            actions = f"<button class=\"btn btn-sm btn-success ibtn\"{_ibtn_attrs('Install')} onclick=\"installthirdparty('{app}',event)\">{_ibtn_inner('Install')}</button>"
             size_html = ""
         icon_html = _app_icon_html(metadata)
         details = _ver_detail_html(metadata, remote_version)

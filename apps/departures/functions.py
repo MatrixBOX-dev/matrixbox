@@ -439,13 +439,59 @@ def ticker_tick(_hold=True):
         refresh()
     except Exception as e: print("ticker tick:", e)
 
+def _msg_font():
+    # The font of a message on the screen: mini on the XS, rotated and the mini setting, else small.
+    mini = varinit.settings["long"] == -1 or varinit.rotated or varinit.display.width <= 64
+    return mini, (fonts[2] if (mini and len(fonts) > 2) else fonts[1])
+
+def _msg_lines(text, mini, font, width):
+    # The words of a text over as many rows as it needs for the width.
+    def _w(t):
+        if mini: t = t.lower()
+        return sum(font[c][0] if c in font else font["_"][0] for c in t)
+    # "No departures" drives the night count in renderstring(), which looks for the whole
+    # phrase in one row: never split it.
+    if _D()["no_more_departures"] in str(text): return [str(text)]
+    lines, cur = [], ""
+    for word in str(text).split():
+        trial = (cur + " " + word) if cur else word
+        if cur and _w(trial) > width:
+            lines.append(cur); cur = word
+        else: cur = trial
+    if cur: lines.append(cur)
+    return lines or [""]
+
+def draw_centered(texts, colors=None, top_min=0, _refresh=True):
+    # Texts in the middle of the screen: each one wrapped over as many rows as it needs, every
+    # row centred across, the whole block centred up and down (never above top_min, the first
+    # free pixel row, for example under the clock row). colors: one per text (True: text colour).
+    mini, font = _msg_font()
+    W, H = varinit.display.width, varinit.display.height
+    step = 6 if mini else 8
+    rows = []
+    for i, t in enumerate(texts):
+        c = colors[i] if colors and i < len(colors) else True
+        for l in _msg_lines(t, mini, font, W): rows.append((l, c))
+    rows = rows[:max(1, (H - top_min) // step)]
+    fh = font["fontheight"]
+    y0 = max(top_min, (H - ((len(rows) - 1) * step + fh)) // 2 + 1)
+    if y0 + (len(rows) - 1) * step + fh > H: y0 = max(0, H - (len(rows) - 1) * step - fh)
+    for i, (l, c) in enumerate(rows):
+        _w = sum(font[ch][0] if ch in font else font["_"][0] for ch in (l.lower() if mini else l))
+        # The bitmap of these texts lies at tg3.y in the list (0 in the other views, where
+        # renderstring puts it at 0 for a message).
+        _base = varinit.tg3.y if int(varinit.settings.get("listmode", 0)) else 0
+        renderstring(l, 100 + i, smallfont=True, sys_msg=c, mini=mini, start_x=max(0, (W - _w) // 2),
+                     target_offs=y0 + i * step - _base)
+    if _refresh: refresh()
+
 def screen_message(line1, line2=None, color1="white", color2=True, _delay=0):
-    """A message on an otherwise empty screen: line1 (grey unless color1=True for the
-    text colour), optionally line2 below it. The app's next redraw replaces it."""
+    """A message on an otherwise empty screen, in the middle: line1 (grey unless color1=True
+    for the text colour), optionally line2 below it. The app's next redraw replaces it."""
     hide_scroll_layers()
-    cls(top); cls(bottom)
-    sysprint(str(line1), 100, color=color1, cls=topbottom, _refresh=line2 is None)
-    if line2 is not None: sysprint(str(line2), 101, color=color2, _refresh=True)
+    cls(top); cls(bottom); cls(topbottom)
+    if line2 is None: draw_centered([str(line1)], [color1])
+    else: draw_centered([str(line1), str(line2)], [color1, color2])
     if _delay: time.sleep(_delay)
 
 def wifi_error_text(e):
@@ -455,28 +501,9 @@ def wifi_error_text(e):
     return "Connect failed"
 
 def show_status(text):
-    # A status text or a message from the data server: wrapped over the rows of the screen
-    # when it is longer than one row.
-    mini = varinit.settings["long"] == -1 or varinit.rotated or varinit.display.width <= 64
-    font = fonts[2] if (mini and len(fonts) > 2) else fonts[1]
-    def _w(s):
-        if mini: s = s.lower()
-        return sum(font[c][0] if c in font else font["_"][0] for c in s)
-    width = varinit.display.width
-    rows = max(1, varinit.display.height // (6 if mini else 8))
-    lines, cur = [], ""
-    for word in str(text).split():
-        trial = (cur + " " + word) if cur else word
-        if cur and _w(trial) > width:
-            lines.append(cur); cur = word
-        else: cur = trial
-    if cur: lines.append(cur)
-    # "No departures" drives the night count in renderstring(), which looks for the whole
-    # phrase in one row: never split it.
-    if _D()["no_more_departures"] in str(text): lines = [str(text)]
-    lines = lines[:rows] or [""]
-    for i, l in enumerate(lines):
-        sysprint(l, 100 + i, _refresh=(i == len(lines) - 1))
+    # A status text or a message from the data server, in the middle of the screen: wrapped
+    # over the rows of the screen when it is longer than one row.
+    draw_centered([str(text)])
 
 def sysprint(_string, line, color=True, cls=False, shading=False, _refresh=True, ontop=False, _delay=0):
     _invertcolor = 2 if shading else 0
@@ -1273,10 +1300,11 @@ def abbreviate_dest(text, max_px):
 # A private-use character switches the colour for the glyphs after it; it takes no space.
 # Palette: 1 orange (the text tone), 2 gray, 8 white, 9 amber.
 _SEG_CODE = {"white": 8, "gray": 2, "orange": 1, "amber": 9}
-_SEG_CHARS = {chr(0xE000 + _i): _i for _i in (1, 2, 8, 9)}
+# Colour markers inside a text: U+E101.. (U+E000.. are the vehicle icons, dicts.LIST_ICONS).
+_SEG_CHARS = {chr(0xE100 + _i): _i for _i in (1, 2, 8, 9)}
 
 def _seg_char(idx):
-    return chr(0xE000 + idx)
+    return chr(0xE100 + idx)
 
 def _top_colour():
     # The static station name at the top of the scroll view takes the destination colour too,
@@ -1711,6 +1739,25 @@ def _list_mode(mini=False, half=False):
     varinit.tg1.y, varinit.tg2.y, varinit.tg3.y = extrarow + 0-32, extrarow + 16-32, extrarow + 0
 
     _dest_scroll = int(varinit.settings.get("dest_scroll", 1))
+    # "Line ID align" (left as standard) and "Time align" (right as standard).
+    _line_left = varinit.settings.get("line_align", "left") != "right"
+    _time_left = varinit.settings.get("time_align", "right") == "left"
+    def _time_text(row, plain):
+        # The time as the row shows it: minutes padded to two digits (not with Time align
+        # Left, where every time starts in the same column), the minutes text after it and
+        # the red dot for a timetable-only departure before it.
+        t = row[3]
+        _clk = varinit.settings["clocktime"]
+        if not _clk and not plain and not _time_left:
+            _ref = strlen("00")
+            if strlen(t) < _ref: t = (_ref - strlen(t)) * BLANK + t
+        _suffix = varinit.settings["mins"] if (t and not _clk and not plain) else ""
+        t += _suffix
+        if len(row) > 7 and row[7] and not plain:
+            _pad = len(t) - len(t.lstrip(BLANK))
+            t = t[:_pad] + row[7] + t[_pad:]
+        if half: t = t.replace(" " + _suffix, "")
+        return t
     _now = time.monotonic()
     # The old picture stays (and keeps moving) while the new data is fetched; it is cleared
     # right before the new one is drawn.
@@ -1868,6 +1915,22 @@ def _list_mode(mini=False, half=False):
                     else: _wr.append(_a)
                 trainlist = _wr
 
+            # Time align Left: the widest time on the screen sets the column all times start in.
+            _time_w = 0
+            if _time_left and isinstance(trainlist, list):
+                for _a in trainlist[:_lr[0] + 1]:
+                    if isinstance(_a, list) and len(_a) > 3 and not (len(_a) > 4 and _a[4] in (CLOCK_ROW_MARK, MSG_ROW_MARK)):
+                        _w = strlen(_time_text(_a, False))
+                        if _w > _time_w: _time_w = _w
+
+            # Only a text (no departures) under the clock row: the clock stays on top and the
+            # text goes in the middle of the screen, as without the clock (not side by side).
+            _centre_msgs = []
+            _kinds = [(_a[4] if (isinstance(_a, list) and len(_a) > 4) else None) for _a in trainlist] if isinstance(trainlist, list) else []
+            if not half and _kinds and MSG_ROW_MARK in _kinds and not [_k for _k in _kinds if _k not in (CLOCK_ROW_MARK, MSG_ROW_MARK)]:
+                _centre_msgs = [" ".join(_a[2] for _a in trainlist if _a[4] == MSG_ROW_MARK)]
+                trainlist = [_a for _a in trainlist if _a[4] == CLOCK_ROW_MARK]
+
             for x, all in enumerate(trainlist):
 
                 is_clock_row = len(all) > 4 and all[4] == CLOCK_ROW_MARK
@@ -1882,28 +1945,11 @@ def _list_mode(mini=False, half=False):
                 # (No built-in shortening of names here: a long name scrolls, and the settings page
                 # has "Abbreviations" for the person's own short forms.)
 
-                mins_cut = 23 - len(varinit.settings["mins"]) - (line_len())
-
-                if len(all[3]) > 1:
-                       mins_cut -= 1
-
-                if not varinit.settings["clocktime"] and not (is_clock_row or is_msg_row):
-                    _mins_ref_w = strlen("00")
-                    if strlen(all[3]) < _mins_ref_w:
-                        all[3] = (_mins_ref_w - strlen(all[3])) * BLANK + all[3]
-
-                if_not_clocktime = (
-                    varinit.settings["mins"]
-                    if all[3] and not varinit.settings["clocktime"] and not (is_clock_row or is_msg_row)
-                    else ""
-                )
-
-                all[3] += if_not_clocktime
-                # Timetable-only departure (no real-time data): the red dot goes right before the time.
-                if len(all) > 7 and all[7] and not (is_clock_row or is_msg_row):
-                    _pad = len(all[3]) - len(all[3].lstrip(BLANK))
-                    all[3] = all[3][:_pad] + all[7] + all[3][_pad:]
-                if half: all[3] = all[3].replace(" " + if_not_clocktime, "")
+                all[3] = _time_text(all, is_clock_row or is_msg_row)
+                # Time align Left: every time starts in the same column, as far left as the
+                # widest time on the screen needs (empty columns after the shorter ones).
+                if _time_w and not (is_clock_row or is_msg_row):
+                    while strlen(all[3]) < _time_w: all[3] += BLANK
 
                 _full_dest_w = 0
                 _max_px = 0
@@ -2016,7 +2062,9 @@ def _list_mode(mini=False, half=False):
                     added_space_w = (_col_l - multiple_offset) if half else 0
                     _line_w = 0
                     line = ""
-                _line_x = _col_l + max(0, _line_w - strlen(line))
+                # Line ID align: Left (standard) starts every line ID at the left edge of its
+                # column, Right lines them up on their last character.
+                _line_x = _col_l + (0 if _line_left else max(0, _line_w - strlen(line)))
 
                 if is_clock_row:
                     _clock_align = varinit.settings.get("clock_row_align", "center")
@@ -2109,6 +2157,8 @@ def _list_mode(mini=False, half=False):
                     if _icon:
                         renderstring(_icon, 100+x, 0, 0, inv, mini=mini, sys_msg=icon_color, start_x=_icon_x)
                 if x > varinit.if_tall // 8 - 1: continue
+            if _centre_msgs:
+                draw_centered(_centre_msgs, top_min=_lr[1] + 2, _refresh=False)
 
     except Exception as e: print("ERROR ", e)
     refresh()

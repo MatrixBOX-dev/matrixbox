@@ -50,11 +50,11 @@ html:not(.dark) .nav-theme .ti-sun,html.dark .nav-theme .ti-moon{display:none}
 .wifi-nav-panel{--text:#121212;--muted:#6b6b6b;--border:#d8d8d8;--surface:#fff;--surface2:#f6f6f6;--surface3:#ececec;--shadow:0 4px 24px rgba(0,0,0,.25);color:var(--text);position:absolute;right:0;top:calc(100% + 8px);width:min(300px,calc(100vw - 28px));padding:12px;background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);box-shadow:var(--shadow);z-index:110;display:flex;flex-direction:column;gap:8px}
 .wifi-nav-row{display:flex;align-items:center;justify-content:space-between}
 .wifi-nav-panel label{font-size:.68rem;color:var(--muted)}
-.wifi-nav-panel select,.wifi-nav-panel input{width:100%;height:34px;padding:0 8px;font-size:.8rem;color:var(--text);background:var(--surface2);border:1px solid var(--border);border-radius:8px;font-family:inherit}
+.wifi-nav-panel select,.wifi-nav-panel input{width:100%;height:34px;padding:0 8px;font-size:.8rem;color:var(--text);background-color:var(--surface2);border:1px solid var(--border);border-radius:8px;font-family:inherit}
 .wifi-nav-rescan{background:none;border:1px solid var(--border);border-radius:6px;color:var(--muted);cursor:pointer;width:28px;height:24px;font-size:.85rem}
 .wifi-nav-rescan:hover{color:var(--text)}
 .wifi-nav-rescan:disabled{opacity:.4}
-.wifi-nav-connect{height:34px;border-radius:8px;border:none;background:#000;color:#fff;font-weight:600;cursor:pointer;font-family:inherit}
+.wifi-nav-connect{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:34px;border-radius:8px;border:none;background:#000;color:#fff;font-weight:600;cursor:pointer;font-family:inherit}
 .wifi-nav-connect:disabled{opacity:.5}
 @keyframes reboot-blink{0%,100%{color:#ff6060;border-color:rgba(255,96,96,.7);background:rgba(255,96,96,.15)}50%{color:var(--muted);border-color:var(--border);background:transparent}}
 .nav-x.reboot-needed{animation:reboot-blink 1s ease-in-out infinite}
@@ -91,6 +91,9 @@ input[type="text"]:focus,input[type="password"]:focus,select:focus{border-color:
 .pw-toggle.spinning{animation:spin-centered .6s linear infinite}
 @keyframes spin-centered{to{transform:translateY(-50%) rotate(360deg)}}
 select option{background:var(--surface2)}
+/* The dropdown arrow (the browser's own is hidden by appearance:none): black, white in dark mode */
+select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") !important;background-repeat:no-repeat !important;background-position:right 11px center !important;background-size:12px 8px !important;padding-right:32px !important}
+.pw-wrap select{background-position:right 40px center !important;padding-right:60px !important}
 .range-wrap{display:flex;align-items:center;gap:10px;margin-top:5px}
 .range-wrap input[type="range"]{flex:1;-webkit-appearance:none;appearance:none;height:5px;border-radius:3px;background:var(--surface3);outline:none}
 .range-wrap input[type="range"]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;border-radius:50%;background:#000;cursor:pointer;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.3)}
@@ -121,6 +124,14 @@ input[type="color"]::-webkit-color-swatch{border:none;border-radius:5px}
 .btn:hover{opacity:.88;transform:translateY(-1px)}
 .btn:active{transform:translateY(0);opacity:1;box-shadow:none}
 .btn-sm{padding:6px 12px;font-size:.8rem}
+/* Icon buttons (Apps page): the icon alone where there is hover, with the word in a tip above it;
+   the icon and the word on a phone (no hover). Colours follow the button (currentColor). */
+.ibtn{position:relative;padding:6px 9px}
+.ibtn svg{display:block;flex-shrink:0}
+@media (hover:hover){.ibtn .ib-t{display:none}
+.ibtn:hover::after,.ibtn:focus-visible::after{content:attr(data-tip);position:absolute;bottom:calc(100% + 6px);left:50%;transform:translateX(-50%);background:#000;color:#fff;font-size:.7rem;font-weight:600;padding:4px 8px;border-radius:6px;white-space:nowrap;pointer-events:none;z-index:20}
+html.dark .ibtn:hover::after,html.dark .ibtn:focus-visible::after{background:#fff;color:#000}}
+@media (hover:none){.ibtn{padding:6px 10px;gap:5px}}
 .btn-full{width:100%;padding:12px;font-size:.93rem;margin-top:10px}
 .btn-danger{background:linear-gradient(135deg,#e03c3c,#ff6060);color:#fff;box-shadow:0 2px 12px rgba(224,60,60,.3)}
 .btn-success{background:#000;color:#fff;box-shadow:none}
@@ -149,13 +160,14 @@ input[type="color"]::-webkit-color-swatch{border:none;border-radius:5px}
 
 def _dark_css():
     return """
-html.dark{color-scheme:dark;--bg:#0f0f14;--surface:#18181f;--surface2:#22222b;--surface3:#2c2c2c;--text:#f5f5f5;--muted:#a8a8b3;--border:#333}
-html.dark .wifi-nav-panel{--text:#f5f5f5;--muted:#a8a8b3;--surface:#18181f;--surface2:#22222b;--surface3:#2c2c2c;--border:#333}
-html.dark body, html.dark .page { background:#0f0f14 !important; color:#f5f5f5 !important; }
-html.dark .card { background:#18181f !important; color:#f5f5f5 !important; border-color:#333 !important; }
+html.dark{color-scheme:dark;--bg:#111111;--surface:#1a1a1a;--surface2:#252525;--surface3:#2c2c2c;--text:#f5f5f5;--muted:#ababab;--border:#333}
+html.dark .wifi-nav-panel{--text:#f5f5f5;--muted:#ababab;--surface:#1a1a1a;--surface2:#252525;--surface3:#2c2c2c;--border:#333}
+html.dark body, html.dark .page { background:#111111 !important; color:#f5f5f5 !important; }
+html.dark .card { background:#1a1a1a !important; color:#f5f5f5 !important; border-color:#333 !important; }
 html.dark .section-title, html.dark h1, html.dark h2, html.dark h3, html.dark label, html.dark p, html.dark span:not([style]), html.dark td, html.dark th, html.dark summary { color:#f5f5f5 !important; }
-html.dark input, html.dark select, html.dark textarea { background:#22222b !important; color:#ffffff !important; border-color:#555 !important; }
-html.dark .switch .slider{background:#3a3a44}
+html.dark input, html.dark textarea { background:#252525 !important; color:#ffffff !important; border-color:#555 !important; }
+html.dark select { background-color:#252525 !important; background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%23fff' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") !important; color:#ffffff !important; border-color:#555 !important; }
+html.dark .switch .slider{background:#3d3d3d}
 html.dark .switch input:checked+.slider{background:#fff;border-color:#fff}
 html.dark .switch input:checked+.slider:before{background:#000;box-shadow:none}
 html.dark .btn:not(.btn-ghost):not(.btn-danger):not(.btn-outline-secondary){background:#fff !important;color:#000 !important;box-shadow:none}
@@ -163,7 +175,7 @@ html.dark .btn:not(.btn-ghost):not(.btn-danger):not(.btn-outline-secondary) span
 html.dark .seg button.on{background:#fff;color:#000}
 html.dark .range-wrap input[type="range"]::-webkit-slider-thumb{background:#fff;border-color:#000;box-shadow:0 0 0 1px #fff}
 html.dark .range-wrap input[type="range"]::-moz-range-thumb{background:#fff;border:2px solid #000}
-html.dark .range-val{background:#22222b}
+html.dark .range-val{background:#252525}
 html.dark input[type="radio"],html.dark input[type="checkbox"]{accent-color:#fff}
 html.dark .wifi-nav-connect{background:#fff;color:#000}
 """

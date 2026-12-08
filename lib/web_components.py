@@ -7,6 +7,34 @@
 # it renders (.toggle-row/.switch/.slider, .pw-wrap/.pw-toggle, .btn/.btn-full)
 # -- see web_interface.css() or apps/departures/css.py for the shared rules.
 
+# ---- Button icons -----------------------------------------------------------------------
+# One set of simple line icons (16 x 16, drawn in the button's text colour, so they are right in
+# the light and the dark skin). icon(name) gives the <svg>; put it before the button's word.
+ICONS = {
+    "run": '<path d="M5 3v10l8.5-5z" fill="currentColor" stroke="none"/>',
+    "run_online": '<path d="M4.6 12.8a3.1 3.1 0 0 1-.4-6.2 4.1 4.1 0 0 1 7.8-.9 3.3 3.3 0 0 1 .6 7.1z"/><path d="M7 7.4v3.6l3-1.8z" fill="currentColor" stroke="none"/>',
+    "install": '<path d="M8 2v8M4.5 6.5 8 10l3.5-3.5M2.5 11v2.5h11V11"/>',
+    "reinstall": '<path d="M13.2 8.6A5.2 5.2 0 1 1 11.6 4"/><path d="M12.5 1.5v3h-3"/>',
+    "update": '<circle cx="8" cy="8" r="6"/><path d="M8 4.8v6.2M5.4 8.6 8 11.2l2.6-2.6"/>',
+    "save": '<path d="M2.5 2.5h8.5l2.5 2.5v8.5h-11z"/><path d="M5 2.5v3h5v-3M5 13.5V9.5h6v4"/>',
+    "wifi": '<path d="M1.5 6.2a9.5 9.5 0 0 1 13 0M3.9 8.8a6 6 0 0 1 8.2 0M6.3 11.3a2.6 2.6 0 0 1 3.4 0"/><circle cx="8" cy="13.4" r=".9" fill="currentColor" stroke="none"/>',
+    "unlock": '<rect x="3" y="7" width="10" height="7" rx="1.5"/><path d="M5.5 7V4.8a2.5 2.5 0 0 1 4.9-.7"/><path d="M8 9.8v1.4"/>',
+    "back": '<path d="M13 8H3M7 4 3 8l4 4"/>',
+    "trash": '<path d="M2.5 4.2h11M6.2 4.2V2.6h3.6v1.6M4 4.2l.7 9.3h6.6l.7-9.3M6.8 6.8v4.4M9.2 6.8v4.4"/>',
+    "terminal": '<path d="M3 4.5 6.5 8 3 11.5M8.5 12H13"/>',
+    "new_chat": '<path d="M2.5 3h11v8h-6l-3 2.5V11h-2z"/><path d="M8 5v4M6 7h4"/>',
+    "pull": '<path d="M8 1.8v7.7M4.8 6.3 8 9.5l3.2-3.2"/><path d="M2.5 11.5v2h11v-2"/>',
+    "key": '<circle cx="5.2" cy="10.8" r="2.7"/><path d="M7.1 8.9 13.5 2.5M11.2 4.8l1.7 1.7M9.6 6.4l1.3 1.3"/>',
+    "send": '<path d="M14 2 7 9M14 2 9.6 14 7 9 2 6.4z"/>',
+    "refresh": '<path d="M13.2 8.6A5.2 5.2 0 1 1 11.6 4"/><path d="M12.5 1.5v3h-3"/>',
+    "rotate": '<path d="M11.5 4.5A5 5 0 1 0 12.5 9"/><path d="M12.5 1.5v3.5H9"/>',
+    "list": '<path d="M5.5 4h8M5.5 8h8M5.5 12h8"/><circle cx="2.6" cy="4" r=".8" fill="currentColor" stroke="none"/><circle cx="2.6" cy="8" r=".8" fill="currentColor" stroke="none"/><circle cx="2.6" cy="12" r=".8" fill="currentColor" stroke="none"/>',
+}
+
+def icon(name, size=16):
+    return ('<svg class="bi" width="' + str(size) + '" height="' + str(size) + '" viewBox="0 0 16 16" fill="none" stroke="currentColor" '
+            'stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ICONS[name] + '</svg>')
+
 def checkbox(field_id, checked, label, name=None, onchange="", zero_fallback=False):
     # Toggle-switch styling matching apps/departures' _chk().
     ck = " checked" if checked else ""
@@ -21,9 +49,9 @@ def checkbox(field_id, checked, label, name=None, onchange="", zero_fallback=Fal
 def save_button(label="Save Settings", form_id=None, onclick=None):
     # Fixed styling so every settings form saves with the same look.
     if onclick:
-        return f'<button type="button" class="btn btn-full btn-success" onclick="{onclick}">{label}</button>'
+        return f'<button type="button" class="btn btn-full btn-success" onclick="{onclick}">{icon("save")}{label}</button>'
     form_attr = f' form="{form_id}"' if form_id else ""
-    return f'<button type="submit" class="btn btn-full btn-success"{form_attr}>{label}</button>'
+    return f'<button type="submit" class="btn btn-full btn-success"{form_attr}>{icon("save")}{label}</button>'
 
 def password_field(field_id, name, placeholder):
     return f"""<div class="pw-wrap">

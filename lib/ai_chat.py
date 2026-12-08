@@ -20,6 +20,7 @@ import json
 import ampule
 import load_settings
 import web_interface
+import web_components
 
 
 def _json(code, obj):
@@ -242,24 +243,24 @@ _BODY = """<div class="__CLS__">
 <p class="setup-title">Key &amp; model</p>
 <p class="setup-help">Enter a key to load the models. Keys are stored on the device, not encrypted.</p>
 </div>
-<div class="setup-acts"><button type="button" class="btn btn-sm" id="chat-clear">New chat</button><button type="button" class="btn btn-sm" id="chat-pull">Pull prompt</button><button type="button" class="btn btn-sm" id="chat-setup-toggle" aria-controls="chat-setup-body" aria-expanded="__SETUP_EXPANDED__">Key &amp; model</button></div>
+<div class="setup-acts"><button type="button" class="btn btn-sm" id="chat-clear">""" + web_components.icon("new_chat") + """New chat</button><button type="button" class="btn btn-sm" id="chat-pull">""" + web_components.icon("pull") + """Pull prompt</button><button type="button" class="btn btn-sm" id="chat-setup-toggle" aria-controls="chat-setup-body" aria-expanded="__SETUP_EXPANDED__">""" + web_components.icon("key") + """Key &amp; model</button></div>
 </div>
 <div class="setup-body" id="chat-setup-body"__SETUP_HIDDEN__>
 <div class="setup-row">
 <input type="text" id="key-in" name="mbx-agent-key" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" data-form-type="other" placeholder="Anthropic API key (sk-ant-...)" aria-label="Anthropic API key">
 <select id="model-sel" aria-label="Model"></select>
-<button type="button" class="btn btn-sm" id="key-save">Save</button>
+<button type="button" class="btn btn-sm" id="key-save">""" + web_components.icon("save") + """Save</button>
 </div>
 </div>
 </div>
 <div id="chat-output"></div>
 <details id="chat-notes"><summary>memory notes (sent with every message)</summary>
 <textarea id="notes-text" placeholder="Things Claude should always remember, e.g. your preferences, which apps you use."></textarea>
-<div><button class="btn btn-sm" id="notes-save">Save notes</button></div>
+<div><button class="btn btn-sm" id="notes-save">""" + web_components.icon("save") + """Save notes</button></div>
 </details>
 <div id="input-row">
 <textarea id="chat-input" rows="1" spellcheck="false" autocomplete="off" placeholder="Message Claude" title="Enter sends, Shift+Enter starts a new line"></textarea>
-<button class="btn btn-sm" id="chat-send">Send</button>
+<button class="btn btn-sm" id="chat-send">""" + web_components.icon("send") + """Send</button>
 <button class="btn btn-sm btn-ghost" id="chat-stop" style="display:none">Stop</button>
 <button class="btn btn-sm btn-ghost" id="chat-restart" style="display:none">Restart device</button>
 </div>

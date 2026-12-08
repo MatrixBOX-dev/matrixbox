@@ -2,6 +2,7 @@ css = ""
 try: from css import _app_css as css   # this app's own rules; the rest is the system stylesheet
 except: pass
 from dicts import language
+from web_components import icon
 
 country_names = {"se":"Sweden","dk":"Denmark","lu":"Luxembourg","no":"Norway","fi":"Finland","cr":"Croatia","bg":"Bulgaria","nl":"Netherlands","ch":"Switzerland","fr":"France","lt":"Lithuania","be":"Belgium","uk":"United Kingdom","hu":"Hungary","us":"United States","cz":"Czechia","it":"Italy","pt":"Portugal","pl":"Poland","at":"Austria","es":"Spain","ie":"Ireland","de":"Germany"}
 
@@ -132,7 +133,7 @@ PAGE_TPL = """<!DOCTYPE html>
 </div>
 <div class="card">
 <div class="section-title">{T_APPEARANCE}</div>
-<div class="toggle-row"><span class="toggle-label">{T_ROTATION}</span><button type="button" class="btn btn-sm btn-dark" data-u="/?rotate=1" data-reload="1">Rotate</button></div>
+<div class="toggle-row"><span class="toggle-label">{T_ROTATION}</span><button type="button" class="btn btn-sm btn-dark" data-u="/?rotate=1" data-reload="1"><svg width="16" height="16" viewBox="0 0 20 16" aria-hidden="true"><path d="M14 4.5A5 5 0 1 0 15 9" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M15 1.5v3.5h-3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>Rotate</button></div>
 {SKIN_SECTION}
 {FONT_SIZE_ROW}
 {VBZ_SETTINGS_SECTION}
@@ -154,9 +155,11 @@ PAGE_TPL = """<!DOCTYPE html>
 <div class="sep" style="margin-top:14px"></div>
 {LIST_ICONS_CHK}
 {SHOW_LINE_ID_CHK}
+{LINE_ALIGN_ROW}
 {LISTCOLOR_CHK}
 {DEST_SCROLL_CHK}
 {CLOCKTIME_CHK}
+{TIME_ALIGN_ROW}
 {LISTCOLOR_TIME_CHK}
 {RT_INDICATOR_CHK}
 
@@ -180,7 +183,7 @@ PAGE_TPL = """<!DOCTYPE html>
 <summary>{T_DEVELOPER}</summary>
 <div class="toggle-row"><span class="toggle-label">Data server<br><small>host or host:port. Type "default" to restore data.t-skylt.se:90.</small></span><input type="text" id="data_server" class="form-control" style="width:160px" placeholder="{DATA_SERVER_VAL}" data-p="data_server" data-e="blur" data-enc="1"></div>
 </details></div>
-<button type="button" class="btn btn-full" data-u="/?save=true">{T_SAVE}</button>
+<button type="button" class="btn btn-full" data-u="/?save=true">{SAVE_ICON}{T_SAVE}</button>
 <div style="text-align:center;margin-top:14px"><small>Need help? Visit <a href="https://www.matrixbox.app" target="_blank" rel="noopener noreferrer">www.matrixbox.app</a> or email <a href="mailto:support@matrixbox.app">support@matrixbox.app</a></small></div>
 <div id="opsdata" style="display:none">{OPS_JSON}</div>
 <div id="stndata" style="display:none">{STN_JSON}</div>
@@ -675,6 +678,10 @@ def html():
     _tc = s.get("mins_color") or ("gray" if int(s.get("listcolor_time", 0)) else "orange")
     listcolor_html = _selrow("Line color", "line_color", _color_opts(_lc))
     listcolor_time_html = _selrow("Minutes color", "mins_color", _color_opts(_tc), nb=True)
+    _la = s.get("line_align", "left")
+    _ta = s.get("time_align", "right")
+    line_align_html = _selrow("Line ID align", "line_align", _opt("left", _la, "Left") + _opt("right", _la, "Right"), nb=True)
+    time_align_html = _selrow("Time align", "time_align", _opt("left", _ta, "Left") + _opt("right", _ta, "Right"), nb=True)
     if list_icons_html:
         list_icons_html += _selrow("Icon color", "icon_color", _color_opts(s.get("icon_color", "orange")))
 
@@ -744,12 +751,14 @@ def html():
         "SKIN_DELETE_SECTION": skin_delete_html,
         "DEVIATIONS_SECTION": devs_html,
         "SLEEP_CHK": sleep_html, "BUTTON_MODE_CHK": button_mode_html, "SHOW_STATION_CHK": show_stn_html,
-        "T_SAVE": T["save"],
+        "T_SAVE": T["save"], "SAVE_ICON": icon("save"),
         "T_ADVANCED": T["advanced"],
         "T_DEVELOPER": T["developer"],
         "T_TONE": T["tone"], "TONE_SWATCHES": tone_html,
         "FONT_SIZE_ROW": font_size_row,
         "SHOW_LINE_ID_CHK": show_line_id_chk,
+        "LINE_ALIGN_ROW": line_align_html,
+        "TIME_ALIGN_ROW": time_align_html,
         "DEST_SCROLL_CHK": dest_scroll_html,
         "RT_INDICATOR_CHK": rt_indicator_html,
         "LISTCOLOR_CHK": listcolor_html,
@@ -805,8 +814,8 @@ def timer(_language, timer):
             'A day cannot run past midnight: the off time has to be later than the on time, and 00:00 as off time means midnight. '
             'A day with the same time twice (00:00 and 00:00) is on all day.</small>' + rows
             + '<div class="tm-btns">'
-            + '<button type="button" class="btn btn-full" onclick="location.href=\'/\'">' + T["return"] + '</button>'
-            + '<button type="button" class="btn btn-full btn-dark" onclick="location.href=\'/?cleartimer=true\'">' + T["clear"] + '</button></div></div>')
+            + '<button type="button" class="btn btn-full" onclick="location.href=\'/\'">' + icon("back") + T["return"] + '</button>'
+            + '<button type="button" class="btn btn-full btn-dark" onclick="location.href=\'/?cleartimer=true\'">' + icon("trash") + T["clear"] + '</button></div></div>')
     return ('<!DOCTYPE html><html' + _html_cls() + '><head><meta name="viewport" content="width=device-width,initial-scale=1" charset="UTF-8">'
             '<title>' + tab_title() + '</title><style>' + _system_css() + css + '</style></head>'
             '<body><nav class="navbar"><a class="nav-x" href="/" title="Back" style="margin-left:0">&#8592;</a>'

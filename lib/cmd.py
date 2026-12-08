@@ -3,6 +3,7 @@ import ampule
 import load_settings
 import load_screen
 import web_interface
+import web_components
 
 _cmd_buf = []
 _cmd_env = None
@@ -109,7 +110,7 @@ body{display:flex;flex-direction:column;height:100vh;height:100dvh;min-height:0!
 <div id="console-output">Welcome to the terminal. Enter Python commands to execute directly in the interpreter.\n\nRunning: """ + os.uname().version + """\n\n</div>
 <div id="input-row">
 <textarea id="command-input" rows="1" placeholder="Enter command... (Cmd/Ctrl+Enter to run)" autofocus></textarea>
-<button id="command-button" class="btn btn-sm">Execute</button>
+<button id="command-button" class="btn btn-sm">""" + web_components.icon("terminal") + """Execute</button>
 </div>
 <script>
     let outputConsole = document.getElementById('console-output');
