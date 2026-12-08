@@ -13,32 +13,26 @@ it to a computer as a disk drive.
 
 1. Power on the device
 2. Go to: https://matrixbox.app/bt
-3. Follow the instructions
 
 ### Wireless setup
 
 1. Connect to WiFi shown on screen (e.g. `matrixbox-0a1`)
 2. Browse to: 192.168.4.1
-3. Select your SSID (wireless network name) and wifi password
-4. When online, the device is assigned an IP address by your router, shown on
-   the display
 
 ### Offline setup
 
-1. To unlock the file system, hold down the button while connecting the device
-   to a computer
-2. You can now manually edit `settings.txt`, adding your WiFi credentials to
-   the `ssid` and `password` fields in the JSON object
-3. The file system will lock upon reboot
+1. Hold down the button while connecting the device to a computer to unlock the file system
+2. Manually edit `settings.txt` with your WiFi credentials (`ssid` and `password`)
+3. Reboot for the changes to take effect
 
 ## Making custom apps
 
 1. The device runs [CircuitPython], a fork of Python for microcontrollers
 2. To get an idea of how to program an app you can study the provided apps like
-   [clock] or [paint]
+   [time] or [paint]
 3. A new app is recognized on the device as a directory in the root folder
    (e.g. `/appname`) with a `__init__.py` file inside
-4. You can use the built-in agent with an Anthropic API key or point any coding agent to system_prompt.md
+4. To make or edit apps, use the built-in agent with an Anthropic API key or point any local coding agent to /system_prompt.md for context
 
 ## Recover your device
 
