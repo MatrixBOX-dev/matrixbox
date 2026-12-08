@@ -728,7 +728,22 @@ def webinterface_post(request):
                 return (200, {}, "ready" if stage_install(request.params["install"], request.params.get("third_party") == "1") else "failed")
             return (200, {}, "written" if commit_install(request.params["install"]) else "nothing")
         except Exception as e:
+            # A download or write that stops with an error (a WiFi timeout, a dropped
+            # connection, too little memory) instead of a bad answer: write why in the error log,
+            # and put the start page back on the display (before, the progress bar stayed).
             print(e)
+            _what = "system" if request.params.get("install") in ("system", "/") else str(request.params.get("install"))
+            _why = "Install of " + _what + " stopped (" + request.params["phase"] + "): " + type(e).__name__ + " " + str(e)
+            try: load_settings.log_error(_why[:200])
+            except Exception: pass
+            try: load_settings.notify(_why[:200], "error")
+            except Exception: pass
+            try: installer._staged.pop(installer._key(request.params["install"]), None)
+            except Exception: pass
+            try: installer._leave_download()
+            except Exception: pass
+            try: _back_to_home_screen()
+            except Exception: pass
             return (200, {}, "failed")
     # Query actions must not be consumed by the settings-body parser.
     if not any(key in request.params for key in ("unlock", "delete", "install", "online")):
