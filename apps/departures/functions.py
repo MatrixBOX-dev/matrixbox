@@ -508,7 +508,7 @@ def switch(_screen=True, _cls=False, force=False, wifi_screen=False, animate=Fal
             if not force: list_splash(_settings=varinit.shared["startup"])
             if wifi_screen: update_screen()
         else: 
-            renderstring(varinit.text[4]+ varinit.settings["stations"]["1"]["mystation"][:16], 1, 0,large=True, _cls=top)
+            renderstring(_top_colour() + varinit.text[4]+ varinit.settings["stations"]["1"]["mystation"][:16], 1, 0,large=True, _cls=top)
         bounce(direction)
     cls(bottom, _refresh=True)
     reset_scroll()
@@ -1166,7 +1166,7 @@ def get_departure(num = "1", dataout = [["1", "Data error...","","",""]], _singl
         if "demo" in os.listdir() or int(settings["show_my_station"]):
             _out = varinit.text[4]+ settings["stations"][num]["mystation"]
             if "demo" in os.listdir(): _out = "%-Skylt.se"
-            if not varinit.settings["listmode"]: renderstring(_out, 1, 0, _cls=top, _refresh=True)   # at once, not column by column
+            if not varinit.settings["listmode"]: renderstring(_top_colour() + _out, 1, 0, _cls=top, _refresh=True)   # at once, not column by column
             elif "demo" not in os.listdir(): show_station_name()
         varinit.show_station_timer = time.monotonic()
     if varinit.use_cached_data and num in varinit.cached_departure_data:
@@ -1278,6 +1278,11 @@ _SEG_CHARS = {chr(0xE000 + _i): _i for _i in (1, 2, 8, 9)}
 def _seg_char(idx):
     return chr(0xE000 + idx)
 
+def _top_colour():
+    # The static station name at the top of the scroll view takes the destination colour too,
+    # the same as the scrolling destination names (orange when the setting is not set).
+    return _seg_char(_SEG_CODE.get(varinit.settings.get("dest_color"), 1))
+
 def _seg_colour(setting, old_key, old_default):
     # The same choice as the list view: the colour setting, or the old on/off switch when it is not set.
     _v = varinit.settings.get(setting)
@@ -1334,8 +1339,12 @@ def reformat_data(trainlist, colored=False):
         if int(trainlist[0][0]): return trainlist
 
         offs = max(0, varinit.if_long - strlen(tlist[3]))
-        renderstring(offs*BLANK + tlist[3], 1)
-        renderstring(tlist[1] + spacing + tlist[2], 1)
+        # The first departure on the top row takes the line, destination and minutes colours, as the scrolling row does.
+        _mc = _seg_char(2 if varinit.rotated else _seg_colour("mins_color", "listcolor_time", 0))
+        _lc = _seg_char(_seg_colour("line_color", "listcolor", 1))
+        _dc = _seg_char(_SEG_CODE.get(varinit.settings.get("dest_color"), 1))
+        renderstring(offs*BLANK + _mc + tlist[3], 1)
+        renderstring(_lc + tlist[1] + spacing + _dc + tlist[2], 1)
 
         return trainlist[1:]
     spacing = "" if varinit.if_long == 128 else BLANK * 2
@@ -1566,7 +1575,7 @@ def scroll_mode():
     elif varinit.shared["loop_counter"] == -3:   
         
         
-        renderstring(varinit.text[4]+ varinit.settings["stations"]["1"]["mystation"][:16], 1, 0, large=True, _cls=top)
+        renderstring(_top_colour() + varinit.text[4]+ varinit.settings["stations"]["1"]["mystation"][:16], 1, 0, large=True, _cls=top)
         if varinit.settings["direction"] == 1: direction = varinit.text[10]
         elif varinit.settings["direction"] == 2: direction = varinit.text[11]
         ifoffset = " + " + str(varinit.settings["stations"]["1"]["offset"]) + varinit.settings["mins"] if int(varinit.settings["stations"]["1"]["offset"]) else ""
