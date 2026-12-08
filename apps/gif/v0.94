@@ -1,0 +1,10 @@
+{
+  "description": "Plays animated GIFs and still BMP images, with upload and management via the web UI",
+  "v0.94": [
+    "Still 8-bit BMP images supported (same as flights)",
+    "Uploads use the file manager's chunked route: much faster for large files",
+    "Upload is checked before it replaces a file; bad files are rejected",
+    "GIF frames keep their own delay; file names are no longer inserted as HTML",
+    "Web page rebuilt in the system style"
+  ]
+}
