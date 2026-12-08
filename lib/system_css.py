@@ -50,7 +50,7 @@ html:not(.dark) .nav-theme .ti-sun,html.dark .nav-theme .ti-moon{display:none}
 .wifi-nav-panel{--text:#121212;--muted:#6b6b6b;--border:#d8d8d8;--surface:#fff;--surface2:#f6f6f6;--surface3:#ececec;--shadow:0 4px 24px rgba(0,0,0,.25);color:var(--text);position:absolute;right:0;top:calc(100% + 8px);width:min(300px,calc(100vw - 28px));padding:12px;background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);box-shadow:var(--shadow);z-index:110;display:flex;flex-direction:column;gap:8px}
 .wifi-nav-row{display:flex;align-items:center;justify-content:space-between}
 .wifi-nav-panel label{font-size:.68rem;color:var(--muted)}
-.wifi-nav-panel select,.wifi-nav-panel input{width:100%;height:34px;padding:0 8px;font-size:.8rem;color:var(--text);background:var(--surface2);border:1px solid var(--border);border-radius:8px;font-family:inherit}
+.wifi-nav-panel select,.wifi-nav-panel input{width:100%;height:34px;padding:0 8px;font-size:.8rem;color:var(--text);background-color:var(--surface2);border:1px solid var(--border);border-radius:8px;font-family:inherit}
 .wifi-nav-rescan{background:none;border:1px solid var(--border);border-radius:6px;color:var(--muted);cursor:pointer;width:28px;height:24px;font-size:.85rem}
 .wifi-nav-rescan:hover{color:var(--text)}
 .wifi-nav-rescan:disabled{opacity:.4}
@@ -91,6 +91,9 @@ input[type="text"]:focus,input[type="password"]:focus,select:focus{border-color:
 .pw-toggle.spinning{animation:spin-centered .6s linear infinite}
 @keyframes spin-centered{to{transform:translateY(-50%) rotate(360deg)}}
 select option{background:var(--surface2)}
+/* The dropdown arrow (the browser's own is hidden by appearance:none): black, white in dark mode */
+select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") !important;background-repeat:no-repeat !important;background-position:right 11px center !important;background-size:12px 8px !important;padding-right:32px !important}
+.pw-wrap select{background-position:right 40px center !important;padding-right:60px !important}
 .range-wrap{display:flex;align-items:center;gap:10px;margin-top:5px}
 .range-wrap input[type="range"]{flex:1;-webkit-appearance:none;appearance:none;height:5px;border-radius:3px;background:var(--surface3);outline:none}
 .range-wrap input[type="range"]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;border-radius:50%;background:#000;cursor:pointer;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.3)}
@@ -154,7 +157,8 @@ html.dark .wifi-nav-panel{--text:#f5f5f5;--muted:#a8a8b3;--surface:#18181f;--sur
 html.dark body, html.dark .page { background:#0f0f14 !important; color:#f5f5f5 !important; }
 html.dark .card { background:#18181f !important; color:#f5f5f5 !important; border-color:#333 !important; }
 html.dark .section-title, html.dark h1, html.dark h2, html.dark h3, html.dark label, html.dark p, html.dark span:not([style]), html.dark td, html.dark th, html.dark summary { color:#f5f5f5 !important; }
-html.dark input, html.dark select, html.dark textarea { background:#22222b !important; color:#ffffff !important; border-color:#555 !important; }
+html.dark input, html.dark textarea { background:#22222b !important; color:#ffffff !important; border-color:#555 !important; }
+html.dark select { background-color:#22222b !important; background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%23fff' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") !important; color:#ffffff !important; border-color:#555 !important; }
 html.dark .switch .slider{background:#3a3a44}
 html.dark .switch input:checked+.slider{background:#fff;border-color:#fff}
 html.dark .switch input:checked+.slider:before{background:#000;box-shadow:none}

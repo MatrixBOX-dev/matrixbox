@@ -1711,6 +1711,25 @@ def _list_mode(mini=False, half=False):
     varinit.tg1.y, varinit.tg2.y, varinit.tg3.y = extrarow + 0-32, extrarow + 16-32, extrarow + 0
 
     _dest_scroll = int(varinit.settings.get("dest_scroll", 1))
+    # "Line ID align" (left as standard) and "Time align" (right as standard).
+    _line_left = varinit.settings.get("line_align", "left") != "right"
+    _time_left = varinit.settings.get("time_align", "right") == "left"
+    def _time_text(row, plain):
+        # The time as the row shows it: minutes padded to two digits (not with Time align
+        # Left, where every time starts in the same column), the minutes text after it and
+        # the red dot for a timetable-only departure before it.
+        t = row[3]
+        _clk = varinit.settings["clocktime"]
+        if not _clk and not plain and not _time_left:
+            _ref = strlen("00")
+            if strlen(t) < _ref: t = (_ref - strlen(t)) * BLANK + t
+        _suffix = varinit.settings["mins"] if (t and not _clk and not plain) else ""
+        t += _suffix
+        if len(row) > 7 and row[7] and not plain:
+            _pad = len(t) - len(t.lstrip(BLANK))
+            t = t[:_pad] + row[7] + t[_pad:]
+        if half: t = t.replace(" " + _suffix, "")
+        return t
     _now = time.monotonic()
     # The old picture stays (and keeps moving) while the new data is fetched; it is cleared
     # right before the new one is drawn.
@@ -1868,6 +1887,14 @@ def _list_mode(mini=False, half=False):
                     else: _wr.append(_a)
                 trainlist = _wr
 
+            # Time align Left: the widest time on the screen sets the column all times start in.
+            _time_w = 0
+            if _time_left and isinstance(trainlist, list):
+                for _a in trainlist[:_lr[0] + 1]:
+                    if isinstance(_a, list) and len(_a) > 3 and not (len(_a) > 4 and _a[4] in (CLOCK_ROW_MARK, MSG_ROW_MARK)):
+                        _w = strlen(_time_text(_a, False))
+                        if _w > _time_w: _time_w = _w
+
             for x, all in enumerate(trainlist):
 
                 is_clock_row = len(all) > 4 and all[4] == CLOCK_ROW_MARK
@@ -1882,28 +1909,11 @@ def _list_mode(mini=False, half=False):
                 # (No built-in shortening of names here: a long name scrolls, and the settings page
                 # has "Abbreviations" for the person's own short forms.)
 
-                mins_cut = 23 - len(varinit.settings["mins"]) - (line_len())
-
-                if len(all[3]) > 1:
-                       mins_cut -= 1
-
-                if not varinit.settings["clocktime"] and not (is_clock_row or is_msg_row):
-                    _mins_ref_w = strlen("00")
-                    if strlen(all[3]) < _mins_ref_w:
-                        all[3] = (_mins_ref_w - strlen(all[3])) * BLANK + all[3]
-
-                if_not_clocktime = (
-                    varinit.settings["mins"]
-                    if all[3] and not varinit.settings["clocktime"] and not (is_clock_row or is_msg_row)
-                    else ""
-                )
-
-                all[3] += if_not_clocktime
-                # Timetable-only departure (no real-time data): the red dot goes right before the time.
-                if len(all) > 7 and all[7] and not (is_clock_row or is_msg_row):
-                    _pad = len(all[3]) - len(all[3].lstrip(BLANK))
-                    all[3] = all[3][:_pad] + all[7] + all[3][_pad:]
-                if half: all[3] = all[3].replace(" " + if_not_clocktime, "")
+                all[3] = _time_text(all, is_clock_row or is_msg_row)
+                # Time align Left: every time starts in the same column, as far left as the
+                # widest time on the screen needs (empty columns after the shorter ones).
+                if _time_w and not (is_clock_row or is_msg_row):
+                    while strlen(all[3]) < _time_w: all[3] += BLANK
 
                 _full_dest_w = 0
                 _max_px = 0
@@ -2016,7 +2026,9 @@ def _list_mode(mini=False, half=False):
                     added_space_w = (_col_l - multiple_offset) if half else 0
                     _line_w = 0
                     line = ""
-                _line_x = _col_l + max(0, _line_w - strlen(line))
+                # Line ID align: Left (standard) starts every line ID at the left edge of its
+                # column, Right lines them up on their last character.
+                _line_x = _col_l + (0 if _line_left else max(0, _line_w - strlen(line)))
 
                 if is_clock_row:
                     _clock_align = varinit.settings.get("clock_row_align", "center")

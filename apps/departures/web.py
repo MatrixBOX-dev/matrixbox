@@ -154,9 +154,11 @@ PAGE_TPL = """<!DOCTYPE html>
 <div class="sep" style="margin-top:14px"></div>
 {LIST_ICONS_CHK}
 {SHOW_LINE_ID_CHK}
+{LINE_ALIGN_ROW}
 {LISTCOLOR_CHK}
 {DEST_SCROLL_CHK}
 {CLOCKTIME_CHK}
+{TIME_ALIGN_ROW}
 {LISTCOLOR_TIME_CHK}
 {RT_INDICATOR_CHK}
 
@@ -675,6 +677,10 @@ def html():
     _tc = s.get("mins_color") or ("gray" if int(s.get("listcolor_time", 0)) else "orange")
     listcolor_html = _selrow("Line color", "line_color", _color_opts(_lc))
     listcolor_time_html = _selrow("Minutes color", "mins_color", _color_opts(_tc), nb=True)
+    _la = s.get("line_align", "left")
+    _ta = s.get("time_align", "right")
+    line_align_html = _selrow("Line ID align", "line_align", _opt("left", _la, "Left") + _opt("right", _la, "Right"), nb=True)
+    time_align_html = _selrow("Time align", "time_align", _opt("left", _ta, "Left") + _opt("right", _ta, "Right"), nb=True)
     if list_icons_html:
         list_icons_html += _selrow("Icon color", "icon_color", _color_opts(s.get("icon_color", "orange")))
 
@@ -750,6 +756,8 @@ def html():
         "T_TONE": T["tone"], "TONE_SWATCHES": tone_html,
         "FONT_SIZE_ROW": font_size_row,
         "SHOW_LINE_ID_CHK": show_line_id_chk,
+        "LINE_ALIGN_ROW": line_align_html,
+        "TIME_ALIGN_ROW": time_align_html,
         "DEST_SCROLL_CHK": dest_scroll_html,
         "RT_INDICATOR_CHK": rt_indicator_html,
         "LISTCOLOR_CHK": listcolor_html,
