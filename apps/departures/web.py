@@ -132,7 +132,7 @@ PAGE_TPL = """<!DOCTYPE html>
 </div>
 <div class="card">
 <div class="section-title">{T_APPEARANCE}</div>
-<div class="toggle-row"><span class="toggle-label">{T_ROTATION}</span><button type="button" class="btn btn-sm btn-dark" data-u="/?rotate=1" data-reload="1">Rotate</button></div>
+<div class="toggle-row"><span class="toggle-label">{T_ROTATION}</span><button type="button" class="btn btn-sm btn-dark" data-u="/?rotate=1" data-reload="1"><svg width="16" height="16" viewBox="0 0 20 16" aria-hidden="true"><path d="M14 4.5A5 5 0 1 0 15 9" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M15 1.5v3.5h-3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>Rotate</button></div>
 {SKIN_SECTION}
 {FONT_SIZE_ROW}
 {VBZ_SETTINGS_SECTION}

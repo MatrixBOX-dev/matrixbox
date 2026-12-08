@@ -1273,10 +1273,11 @@ def abbreviate_dest(text, max_px):
 # A private-use character switches the colour for the glyphs after it; it takes no space.
 # Palette: 1 orange (the text tone), 2 gray, 8 white, 9 amber.
 _SEG_CODE = {"white": 8, "gray": 2, "orange": 1, "amber": 9}
-_SEG_CHARS = {chr(0xE000 + _i): _i for _i in (1, 2, 8, 9)}
+# Colour markers inside a text: U+E101.. (U+E000.. are the vehicle icons, dicts.LIST_ICONS).
+_SEG_CHARS = {chr(0xE100 + _i): _i for _i in (1, 2, 8, 9)}
 
 def _seg_char(idx):
-    return chr(0xE000 + idx)
+    return chr(0xE100 + idx)
 
 def _top_colour():
     # The static station name at the top of the scroll view takes the destination colour too,

@@ -124,6 +124,14 @@ input[type="color"]::-webkit-color-swatch{border:none;border-radius:5px}
 .btn:hover{opacity:.88;transform:translateY(-1px)}
 .btn:active{transform:translateY(0);opacity:1;box-shadow:none}
 .btn-sm{padding:6px 12px;font-size:.8rem}
+/* Icon buttons (Apps page): the icon alone where there is hover, with the word in a tip above it;
+   the icon and the word on a phone (no hover). Colours follow the button (currentColor). */
+.ibtn{position:relative;padding:6px 9px}
+.ibtn svg{display:block;flex-shrink:0}
+@media (hover:hover){.ibtn .ib-t{display:none}
+.ibtn:hover::after,.ibtn:focus-visible::after{content:attr(data-tip);position:absolute;bottom:calc(100% + 6px);left:50%;transform:translateX(-50%);background:#000;color:#fff;font-size:.7rem;font-weight:600;padding:4px 8px;border-radius:6px;white-space:nowrap;pointer-events:none;z-index:20}
+html.dark .ibtn:hover::after,html.dark .ibtn:focus-visible::after{background:#fff;color:#000}}
+@media (hover:none){.ibtn{padding:6px 10px;gap:5px}}
 .btn-full{width:100%;padding:12px;font-size:.93rem;margin-top:10px}
 .btn-danger{background:linear-gradient(135deg,#e03c3c,#ff6060);color:#fff;box-shadow:0 2px 12px rgba(224,60,60,.3)}
 .btn-success{background:#000;color:#fff;box-shadow:none}

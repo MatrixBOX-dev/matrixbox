@@ -8,4 +8,4 @@
 "v1.011" : ["Updates are downloaded from one fixed snapshot of the code, so every file of an update is the same version, also in the first minutes after a release (before, a board could get a mix of new and old files and still show the new version)"],
 "v1.012" : ["The MatrixBOX logo at start-up is drawn in the large font", "WiFi and Bluetooth setup: the \"Setup\" heading is bright white"],
 "v1.013" : ["WiFi setup screen: the \"Setup\" heading is orange again (only the Bluetooth setup messages have it in white)"],
-"v1.014" : ["Every dropdown on the settings pages has its arrow again: black in light mode, white in dark mode"]}
+"v1.014" : ["Every dropdown on the settings pages has its arrow again: black in light mode, white in dark mode", "Start page: the Download Apps button has a download arrow", "Apps page: Run, Install, Reinstall and Update are icon buttons; on a computer the word shows when the mouse is over the button, on a phone the word stays next to the icon"]}
