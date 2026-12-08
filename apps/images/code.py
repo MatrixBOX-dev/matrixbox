@@ -3,27 +3,22 @@ from load_screen import *
 import sys, board, json, gc
 import bitmaptools
 import gifio
-import struct
 import time
 from check_button import check_if_button_pressed
 
-# Shows the images in images/: animated GIFs (gifio) and still 8-bit BMPs.
+# Shows the animated GIFs in images/ (gifio).
 # Uploads go through the file manager's chunked upload route (see gif.html);
 # this file only checks, stores and shows the uploaded file.
 
-IMAGE_EXTS = (".gif", ".bmp")
+IMAGE_EXTS = (".gif",)
 exit = False
 brightness = 0.25  # 0.0-1.0
 MAX_GIF_BRIGHTNESS = 0.5
 selected_gif = None
-odg = None           # OnDiskGif being played, or None for a still BMP
+odg = None           # OnDiskGif being played
 next_due = 0.0       # monotonic time when the GIF's next frame is due
 dim_bmp = None       # RAM copy of the GIF frame, after brightness
 black_bmp = None
-bmp_file = None      # open file behind the still BMP's OnDiskBitmap
-bmp_pal = None       # palette of the still BMP
-bmp_count = 0
-bmp_table = None     # BMP colour table (BGRA), kept for brightness changes
 brightness_changed = False
 reload_pending = False
 clock_window = displayio.TileGrid(window, pixel_shader=palette)
@@ -134,7 +129,7 @@ def webinterface_stage(request):
     # half-sent file never shows up in the list.
     name = safe_name(ampule.url_decoder(request.params.get("name", "")))
     if not name:
-        return (200, {}, json.dumps({"error": "Only .gif and .bmp files"}))
+        return (200, {}, json.dumps({"error": "Only .gif files"}))
     part = app_dir() + "/images/" + name + ".part"
     try:
         os.remove(part)
@@ -147,7 +142,7 @@ def webinterface_commit(request):
     global _index, files
     name = safe_name(ampule.url_decoder(request.params.get("name", "")))
     if not name:
-        return (200, {}, json.dumps({"ok": False, "error": "Only .gif and .bmp files"}))
+        return (200, {}, json.dumps({"ok": False, "error": "Only .gif files"}))
     part = "images/" + name + ".part"
     final = "images/" + name
     try:
@@ -246,70 +241,10 @@ def apply_brightness(dst, src, black, value):
         factor_1=brightness_factor(),
     )
 
-def apply_bmp_brightness():
-    # A still BMP is drawn through its palette, so brightness only rewrites
-    # the palette entries; no pixels are touched.
-    if bmp_pal is None or bmp_table is None:
-        return
-    f = brightness_factor()
-    for i in range(bmp_count):
-        b = bmp_table[i * 4]
-        g = bmp_table[i * 4 + 1]
-        r = bmp_table[i * 4 + 2]
-        bmp_pal[i] = (int(r * f) << 16) | (int(g * f) << 8) | int(b * f)
-
-def read_bmp_header(path):
-    # Checks the header and returns (colour table bytes, colour count).
-    # Only 8-bit, uncompressed BMPs are accepted.
-    with open(path, "rb") as f:
-        head = f.read(54)
-        if head[:2] != b"BM":
-            raise ValueError("Not a BMP file")
-        data_offset = struct.unpack_from("<I", head, 10)[0]
-        dib_size = struct.unpack_from("<I", head, 14)[0]
-        bpp = struct.unpack_from("<H", head, 28)[0]
-        compression = struct.unpack_from("<I", head, 30)[0]
-        colors_used = struct.unpack_from("<I", head, 46)[0]
-        if bpp != 8 or compression != 0:
-            raise ValueError("BMP must be 8-bit and uncompressed")
-        count = colors_used or 256
-        table_start = 14 + dib_size
-        if data_offset < table_start + count * 4:
-            raise ValueError("BMP colour table is damaged")
-        f.seek(table_start)
-        table = f.read(count * 4)
-        if len(table) != count * 4:
-            raise ValueError("BMP colour table is damaged")
-    return table, count
-
 def validate_image(path):
-    # Raises if `path` is not a playable image. Nothing is shown.
-    if path.lower().endswith(".bmp"):
-        read_bmp_header(path)
-        with open(path, "rb") as f:
-            displayio.OnDiskBitmap(f)
-    else:
-        gifio.OnDiskGif(path)
+    # Raises if `path` is not a playable GIF. Nothing is shown.
+    gifio.OnDiskGif(path)
     gc.collect()
-
-def load_bmp(path):
-    # Returns the new tile and what it holds on to. Nothing on screen changes
-    # until load_img() swaps the tile in.
-    global bmp_pal, bmp_count, bmp_table
-    table, count = read_bmp_header(path)
-    new_file = open(path, "rb")
-    try:
-        bitmap = displayio.OnDiskBitmap(new_file)
-    except Exception:
-        new_file.close()
-        raise
-    pal = displayio.Palette(count)
-    tile = displayio.TileGrid(bitmap, pixel_shader=pal)
-    bmp_pal = pal
-    bmp_count = count
-    bmp_table = table
-    apply_bmp_brightness()
-    return tile, new_file
 
 def load_gif(path):
     global odg, next_due, dim_bmp, black_bmp
@@ -335,32 +270,22 @@ def load_gif(path):
 
 def load_img(file=None):
     # Shows `file`, or the selected image in images/ when none is given.
-    global selected_gif, files, bmp_file, odg
+    global selected_gif, files
     if file is None:
         files = list_images()
         if not files:
             raise RuntimeError("No images in images/")
         file = "images/" + files[_index % len(files)]
     name = file.split("/")[-1]
-    old_bmp_file = bmp_file
-    if name.lower().endswith(".bmp"):
-        tile, new_bmp_file = load_bmp(file)
-        odg = None
-    else:
-        tile = load_gif(file)
-        new_bmp_file = None
-    # The new tile is ready: swap it in, then release what the old one used.
+    tile = load_gif(file)
+    # The new tile is ready: swap it in.
     while len(splash) > 1:
         splash.pop()
     splash.append(tile)
-    bmp_file = new_bmp_file
-    if old_bmp_file:
-        old_bmp_file.close()
     if name != selected_gif:
         selected_gif = name
         save_settings()
     return name
-
 def show_upload_prompt():
     while len(splash) > 1:
         splash.pop()
@@ -400,8 +325,6 @@ while not exit:
         try:
             if odg is not None:
                 apply_brightness(dim_bmp, odg.bitmap, black_bmp, brightness)
-            else:
-                apply_bmp_brightness()
         except Exception as e:
             print("brightness error:", e)
     refresh()

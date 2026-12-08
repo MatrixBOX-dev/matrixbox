@@ -26,14 +26,13 @@
 
 <div class="card">
   <div class="section-title">Upload</div>
-  <div class="drop" id="drop" tabindex="0" role="button" aria-label="Choose a GIF or BMP file">
-    <div class="drop-title">Drop a GIF or BMP here</div>
+  <div class="drop" id="drop" tabindex="0" role="button" aria-label="Choose a GIF file">
+    <div class="drop-title">Drop a GIF here</div>
     <div class="drop-help">or click to choose a file</div>
-    <input type="file" id="fi" accept=".gif,.bmp,image/gif,image/bmp" style="display:none">
+    <input type="file" id="fi" accept=".gif,image/gif" style="display:none">
   </div>
   <div class="ubar" id="upload-bar" style="display:none"><div class="ubar-fill" id="upload-fill"></div></div>
   <div class="status" id="upload-status" aria-live="polite"></div>
-  <p class="field-help">BMP files must be 8-bit and uncompressed (indexed colour). Other BMP formats are rejected.</p>
 </div>
 
 <div class="card">
@@ -123,7 +122,7 @@
   }
 
   function handle(f){
-    if(!/\.(gif|bmp)$/i.test(f.name)){ setStatus("Please choose a GIF or BMP file.", "error"); return; }
+    if(!/\.gif$/i.test(f.name)){ setStatus("Please choose a GIF file.", "error"); return; }
     var name = encodeURIComponent(f.name);
     fill.style.width = "0%"; bar.style.display = "block";
     setStatus("Uploading " + f.name + "…");
