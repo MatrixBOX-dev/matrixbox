@@ -318,7 +318,7 @@ def config_card():
 <span class="range-val" id="v_channel">{channel_label}</span>
 </div>
 <div style="font-size:.75rem;color:var(--muted);margin-top:3px">2.4GHz only &mdash; valid channels are 1&ndash;13 (1&ndash;11 in North America). Leave on Auto unless you're connecting to a hidden network or want a faster reconnect by skipping the scan.</div>
-<button class="btn btn-full" style="margin-top:10px" onclick="fetch('/system/wifi/connect').then(function(){{location.reload()}})">Connect</button>
+<button class="btn btn-full" style="margin-top:10px" onclick="fetch('/system/wifi/connect').then(function(){{location.reload()}})">{web_components.icon("wifi")}Connect</button>
 {error_html}
 </div>"""
 
@@ -333,7 +333,7 @@ def setup_content():
 <div class="card">
     <p><strong>Before you press Connect:</strong> the device will leave its own network ({macid}) and join yours. Your phone will disconnect from it. Reconnect your phone to your home Wi-Fi, then open the address shown on the device's screen.</p>
     {credentials_fields(settings.get("ssid", ""))}
-    <button class="btn btn-full" onclick="fetch('/system/wifi/connect').then(function(){{location.reload()}})">Connect</button>
+    <button class="btn btn-full" onclick="fetch('/system/wifi/connect').then(function(){{location.reload()}})">{web_components.icon("wifi")}Connect</button>
     {error_html}
 </div>"""
 

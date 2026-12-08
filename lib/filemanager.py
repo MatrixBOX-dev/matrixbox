@@ -4,6 +4,7 @@ import binascii
 import ampule
 import load_settings
 import web_interface
+import web_components
 from __main__ import display, refresh
 def _hide_display():
     try:
@@ -194,7 +195,7 @@ body{display:flex;flex-direction:column;height:100vh;height:100dvh;min-height:0!
 .row .name{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text)}
 .row .size{color:var(--muted);font-size:.75rem;width:60px;text-align:right;flex-shrink:0}
 .row .acts{display:flex;gap:4px;flex-shrink:0}
-.abtn{background:var(--surface2);border:1px solid var(--border);color:var(--muted);font-size:.7rem;padding:4px 9px;border-radius:6px;cursor:pointer}
+.abtn{display:inline-flex;align-items:center;background:var(--surface2);border:1px solid var(--border);color:var(--muted);font-size:.7rem;padding:4px 9px;border-radius:6px;cursor:pointer}
 .abtn:hover{color:var(--text);border-color:var(--accent)}
 .abtn.del:hover{color:#ff6060;border-color:#ff6060}
 html.dark .abtn.del{background:#fff;border-color:#fff;color:#000}
@@ -215,7 +216,7 @@ html.dark .abtn.del:hover{background:#ffe1e1;border-color:#ff6060}
 <div style="flex:1"></div>
 <button class="btn btn-sm" id="newFileBtn" onclick="newFile()">+ File</button>
 <button class="btn btn-sm" id="newDirBtn" onclick="newDir()">+ Dir</button>
-<button class="btn btn-sm" id="saveBtn" onclick="saveFile()" style="display:none">Save</button>
+<button class="btn btn-sm" id="saveBtn" onclick="saveFile()" style="display:none">""" + web_components.icon("save") + """<span id="saveTxt">Save</span></button>
 <button class="btn btn-sm" id="closeBtn" onclick="closeEditor()" title="Close file" aria-label="Close file" style="display:none;padding-left:8px;padding-right:8px"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
 </div>
 <div id="path-bar"></div>
@@ -305,9 +306,9 @@ function doList(path){
    var it=d.items[i];
    var fp=cwd.replace(/\\/$/,"")+"/" +it.n;
    if(it.d){
-    html+='<div class="row" ondblclick="go(\\''+fp+'\\')" onclick="go(\\''+fp+'\\')"><span class="icon">&#x1F4C1;</span><span class="name" >'+it.n+'</span><span class="size"></span><span class="acts"><button class="abtn del" onclick="event.stopPropagation();del(\\''+fp+'\\')">&#x1F5D1;</button></span></div>';
+    html+='<div class="row" ondblclick="go(\\''+fp+'\\')" onclick="go(\\''+fp+'\\')"><span class="icon">&#x1F4C1;</span><span class="name" >'+it.n+'</span><span class="size"></span><span class="acts"><button class="abtn del" title="Delete" aria-label="Delete" onclick="event.stopPropagation();del(\\''+fp+'\\')">""" + web_components.icon("trash", 14) + """</button></span></div>';
    }else{
-    html+='<div class="row" onclick="edit(\\''+fp+'\\')"><span class="icon">&#x1F4C4;</span><span class="name">'+it.n+'</span><span class="size">'+fmtSize(it.s)+'</span><span class="acts"><button class="abtn del" onclick="event.stopPropagation();del(\\''+fp+'\\')">&#x1F5D1;</button></span></div>';
+    html+='<div class="row" onclick="edit(\\''+fp+'\\')"><span class="icon">&#x1F4C4;</span><span class="name">'+it.n+'</span><span class="size">'+fmtSize(it.s)+'</span><span class="acts"><button class="abtn del" title="Delete" aria-label="Delete" onclick="event.stopPropagation();del(\\''+fp+'\\')">""" + web_components.icon("trash", 14) + """</button></span></div>';
    }
   }
   el.innerHTML=html;
@@ -333,7 +334,7 @@ function openEditor(fp){
 }
 function saveFile(){
  var ta=document.getElementById("editor-area");
- var btn=document.getElementById("saveBtn");
+ var btn=document.getElementById("saveTxt");
  btn.textContent="Saving...";
  api("/system/fm/write",ta.dataset.path,ta.value).then(function(d){
   if(d.error){alert(d.error);btn.textContent="Save";}
