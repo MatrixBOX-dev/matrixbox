@@ -490,7 +490,7 @@ def html():
     dir_html = "".join(_p)
 
     # scroll speed: the scroll view, and the moving names and messages in the list (Fast: the scroll view only)
-    scroll_html = ''.join(['<div class="col"><label for="scroll">', T["scroll"], '</label><select id="scroll" name="scroll" class="form-control" data-p="scroll" data-e="change">', _opt(0, s["scroll"], "Normal"), _opt(1, s["scroll"], T["low"]), _opt(2, s["scroll"], T.get("fast", "Fast")), '</select></div>'])
+    scroll_html = ''.join(['<div class="col"><label for="scroll">', T["scroll"], '</label><select id="scroll" name="scroll" class="form-control" data-p="scroll" data-e="change">', _opt(0, s["scroll"], "Normal"), _opt(1, s["scroll"], T["low"]), _opt(2, s["scroll"], T.get("fast", "Fast")), _opt(3, s["scroll"], T.get("max", "Max")), '</select></div>'])
 
     # Multiple stations: side by side (list view, smallest font) or, with "Merged list", all
     # departures as one list sorted by time, which every view and skin can show. The XS is too

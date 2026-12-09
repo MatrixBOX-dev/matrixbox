@@ -1787,7 +1787,7 @@ SCROLL_FRAME = 0.04
 SCROLL_PREP = 10
 GC_EVERY = 20             # seconds: the memory's clean-up runs when row 1 starts over (every pass, as a rule)
 _sf = {"next": None, "jobs": {}, "pending": {}, "prepped": {}, "busy": False, "gc_at": 0, "spare": {},
-       "prep_due": None, "prep_left": 0,
+       "prep_due": None, "prep_left": 0, "refresh8": 22 * 8,
        "s2_at": None, "s2_data": None, "msg4": None, "show4": None}
 
 # The frame clock counts in the board's milliseconds (a small number: reading it leaves nothing
@@ -1797,8 +1797,17 @@ except ImportError: _ticks = lambda: (time.monotonic_ns() // 1000000) & 0x1FFFFF
 def _tdiff(a, b): return ((a - b + 0x10000000) & 0x1FFFFFFF) - 0x10000000
 def _tadd(a, ms): return (a + ms) & 0x1FFFFFFF
 
+MAX_SLACK_MS = 6          # "Max": time per frame beyond the refresh, for drawing the next texts
+MAX_MIN_MS = 16
+
 def _period_ms():
+    # "Max" (3): a frame as short as the board's refresh allows (its time measured in _scroll_step).
+    if _speed() == 3: return max(MAX_MIN_MS, (_sf["refresh8"] >> 3) + MAX_SLACK_MS)
     return int(SCROLL_FRAME * 1000) * scroll_factor()
+
+def _speed():
+    try: return int(varinit.settings.get("scroll", 0))
+    except: return 0
 
 def scroll_px():
     # Pixels per frame in the scroll view: 2 at "Fast" (a frame cannot be much shorter than 40 ms:
@@ -1808,7 +1817,7 @@ def scroll_px():
 
 def _px_secs():
     # Seconds per pixel of movement in the scroll view.
-    return SCROLL_FRAME * scroll_factor() / scroll_px()
+    return _period_ms() / 1000 / scroll_px()
 
 def _row_tg(r): return varinit.tg2 if r == "1" else varinit.tg2b
 def _row_sum(r): return varinit.scrollsum if r == "1" else varinit.scrollsum2
@@ -1903,7 +1912,11 @@ def scroll_frame():
     # meanwhile, then moves the rows one pixel.
     period = _period_ms()
     nxt = _frame_due(_ticks(), period)
-    if _sf["jobs"]: _jobs_work(_tadd(nxt, -3))
+    if _sf["jobs"]:
+        _jobs_work(_tadd(nxt, -3))
+        # At "Max" there may be no time left before the frame: the texts still get a little, so
+        # that they stay ahead of the part coming onto the screen.
+        if _sf["jobs"] and _speed() == 3: _jobs_work(_tadd(_ticks(), 2))
     rest = _tdiff(nxt, _ticks())
     # time.sleep() on the board wakes up in steps of about 10 ms: the last of the wait is
     # counted out on the millisecond clock.
@@ -1945,7 +1958,10 @@ def _scroll_step():
     if varinit.scroll2_on and varinit.tg2b is not None: varinit.tg2b.x -= _px
     if _scroll_name["until"]: _scroll_name_tick()
     _layers_visibility()
+    t = _ticks()
     display.refresh(minimum_frames_per_second=0)
+    # (an average of the refresh's time, times 8, for "Max")
+    _sf["refresh8"] += _tdiff(_ticks(), t) - (_sf["refresh8"] >> 3)
 
 def _scroll_rows(prep):
     lc = varinit.shared["loop_counter"]

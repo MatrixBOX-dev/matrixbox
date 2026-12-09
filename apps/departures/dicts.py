@@ -347,6 +347,7 @@ language = {
                               "info":"Welcome to settings",
                               "low":"Low",
                               "fast":"Fast",
+                              "max":"Max",
                               "no_data":"No data available",
                               "select_operator":"Select operator",
                               "invert":"Invert colors",
