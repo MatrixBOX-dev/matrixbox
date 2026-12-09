@@ -242,8 +242,9 @@ TICKER_STEP = 0.03        # seconds per pixel
 
 def scroll_factor():
     # "Scroll speed": Normal 1, Low 2 (twice as long per pixel). Also slows the moving
-    # destination names and the traffic messages in the list.
-    try: return 2 if int(varinit.settings.get("scroll", 0)) else 1
+    # destination names and the traffic messages in the list. (Fast, 2, is for the scroll
+    # view only: see scroll_px(); everything else moves as at Normal.)
+    try: return 2 if int(varinit.settings.get("scroll", 0)) == 1 else 1
     except: return 1
 _ticker = {"msgs": [], "idx": 0, "fetched": -100000, "w": 0, "x": 0, "loaded": False, "step_at": 0, "gap_at": 0}
 
@@ -867,10 +868,10 @@ def refresh(times = 2):
             time.sleep(0.001) ########## REMOVED for smoother scroll
         display.refresh(minimum_frames_per_second=0)
         delay = 0.002
-        if not int(varinit.settings["scroll"]): return
+        if int(varinit.settings["scroll"]) != 1: return
         if varinit.tg2.x > 64:
             time.sleep(0.001) ########## REMOVED for smoother scroll
-        for i in range(2 + int(varinit.settings["scroll"])):
+        for i in range(3):
             if varinit.cpver == 9: time.sleep(delay)
             display.refresh(minimum_frames_per_second=0)
     else:
@@ -1799,6 +1800,16 @@ def _tadd(a, ms): return (a + ms) & 0x1FFFFFFF
 def _period_ms():
     return int(SCROLL_FRAME * 1000) * scroll_factor()
 
+def scroll_px():
+    # Pixels per frame in the scroll view: 2 at "Fast" (a frame cannot be much shorter than 40 ms:
+    # the refresh alone takes about 22 ms on a 2X), else 1.
+    try: return 2 if int(varinit.settings.get("scroll", 0)) == 2 else 1
+    except: return 1
+
+def _px_secs():
+    # Seconds per pixel of movement in the scroll view.
+    return SCROLL_FRAME * scroll_factor() / scroll_px()
+
 def _row_tg(r): return varinit.tg2 if r == "1" else varinit.tg2b
 def _row_sum(r): return varinit.scrollsum if r == "1" else varinit.scrollsum2
 def _set_sum(r, w):
@@ -1929,8 +1940,9 @@ def _bg_tick():
     if f: f()
 
 def _scroll_step():
-    varinit.tg2.x -= 1
-    if varinit.scroll2_on and varinit.tg2b is not None: varinit.tg2b.x -= 1
+    _px = scroll_px()
+    varinit.tg2.x -= _px
+    if varinit.scroll2_on and varinit.tg2b is not None: varinit.tg2b.x -= _px
     if _scroll_name["until"]: _scroll_name_tick()
     _layers_visibility()
     display.refresh(minimum_frames_per_second=0)
@@ -1973,7 +1985,7 @@ def _row_logic(r, prep):
         _row_end(r)
         return
     if prep and not _sf["busy"] and not _sf["prepped"].get(r) and r not in _sf["pending"] \
-            and not _sf.get("prep_due") and left * SCROLL_FRAME * scroll_factor() <= SCROLL_PREP:
+            and not _sf.get("prep_due") and left * _px_secs() <= SCROLL_PREP:
         _sf["prepped"][r] = True
         _sf["prep_due"] = r; _sf["prep_left"] = left         # (scroll_frame fetches it)
 
@@ -2018,8 +2030,8 @@ def _prep(r, left):
     after_msg = varinit.active_message
     # New departures when the loaded ones are due for an update before the middle of the next
     # pass (a row does not change in the middle of a pass, so waiting would mean a whole pass more).
-    _pass = (varinit.if_long + varinit.scrollsum) * SCROLL_FRAME * scroll_factor()
-    if not after_msg and now + (left * SCROLL_FRAME * scroll_factor()) + _pass / 2 <= varinit.shared["scroll_timer"] + varinit.updatedelay:
+    _pass = (varinit.if_long + varinit.scrollsum) * _px_secs()
+    if not after_msg and now + (left * _px_secs()) + _pass / 2 <= varinit.shared["scroll_timer"] + varinit.updatedelay:
         return None                                     # not due: the same departures once more
     if not after_msg:
         if now > varinit.ad_timer + varinit.ad_delay * 60 and varinit.shared["nightcount"] < 2:

@@ -346,6 +346,7 @@ language = {
                               "connect":"Connect",
                               "info":"Welcome to settings",
                               "low":"Low",
+                              "fast":"Fast",
                               "no_data":"No data available",
                               "select_operator":"Select operator",
                               "invert":"Invert colors",
