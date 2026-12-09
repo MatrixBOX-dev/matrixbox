@@ -75,7 +75,7 @@ def version_delay(slowdown=False):
             if slowdown == 1:
                 if varinit.cpver == 9 and varinit.if_long > 128: microcontroller.cpu.frequency = 80000000
             elif slowdown == 2:
-                if varinit.cpver == 9 and varinit.if_long > 128: microcontroller.cpu.frequency = 180000000
+                if varinit.cpver == 9 and varinit.if_long > 128: microcontroller.cpu.frequency = 160000000
             return
     except: pass
     # The value from the settings page (saved with Save); 17 until somebody chooses another.

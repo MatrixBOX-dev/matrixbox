@@ -117,7 +117,7 @@ def init_display(bit_depth=None):
 
         matrix = _build_matrix(_bit_depth)
 
-        try: microcontroller.cpu.frequency = 180000000
+        try: microcontroller.cpu.frequency = 160000000
         except: pass
         print("--------------------------------------------------------- ")
         print(" CHIP:           ", os.uname().machine)
