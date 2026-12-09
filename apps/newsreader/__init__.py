@@ -1,5 +1,5 @@
 from __main__ import *
-init_display(bit_depth=5)
+init_display(bit_depth=4)
 ampule.routes.clear()
 
 _sp = []

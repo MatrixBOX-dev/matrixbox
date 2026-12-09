@@ -5,6 +5,12 @@ from check_button import check_if_button_pressed
 from load_screen import *
 try: import bitmaptools
 except: bitmaptools = None
+try: from supervisor import ticks_ms         # a small int: no memory used per call
+except: ticks_ms = lambda: int(time.monotonic() * 1000) & 0x1FFFFFFF
+
+def ticks_diff(a, b):
+    """a - b in ms, for ticks_ms values (they wrap after 2**29 ms)."""
+    return ((a - b + 0x10000000) & 0x1FFFFFFF) - 0x10000000
 
 # Newsreader (draft): headlines from news feeds (RSS/Atom) and news APIs (JSON),
 # shown the way the Departures app shows departures.
@@ -22,27 +28,26 @@ CFG_FILE = "newssettings.txt"
 MODES = ("list", "ticker", "feed")
 
 # -- SOURCES -------------------------------------------------------------------
-# id: (tag on the board, name, group, colour, kind, url)
+# id: (tag on the board, name, group, kind, url)
 # kind "rss" reads RSS and Atom feeds, "hn" the Hacker News search API (JSON).
 SOURCES = {
-    "svt": ("SVT", "SVT Nyheter", "Sweden", (0, 200, 90), "rss", "https://www.svt.se/nyheter/rss.xml"),
-    "ekot": ("SR", "Sveriges Radio Ekot", "Sweden", (40, 140, 255), "rss", "https://api.sr.se/api/rss/program/83"),
-    "dn": ("DN", "Dagens Nyheter", "Sweden", (255, 60, 60), "rss", "https://www.dn.se/rss/"),
-    "svd": ("SVD", "Svenska Dagbladet", "Sweden", (90, 150, 255), "rss", "https://www.svd.se/feed/articles.rss"),
-    "ab": ("AB", "Aftonbladet", "Sweden", (255, 220, 0), "rss", "https://rss.aftonbladet.se/rss2/small/pages/sections/senastenytt/"),
-    "exp": ("EXP", "Expressen", "Sweden", (255, 40, 40), "rss", "https://www.expressen.se/rss/nyheter"),
-    "bbc": ("BBC", "BBC News World", "World", (255, 50, 50), "rss", "https://feeds.bbci.co.uk/news/world/rss.xml"),
-    "aj": ("AJ", "Al Jazeera", "World", (255, 170, 0), "rss", "https://www.aljazeera.com/xml/rss/all.xml"),
-    "gu": ("GU", "The Guardian World", "World", (60, 120, 255), "rss", "https://www.theguardian.com/world/rss"),
-    "nyt": ("NYT", "New York Times World", "World", (200, 200, 200), "rss", "https://rss.nytimes.com/services/xml/rss/nyt/World.xml"),
-    "npr": ("NPR", "NPR News", "World", (80, 120, 255), "rss", "https://feeds.npr.org/1001/rss.xml"),
-    "sky": ("SKY", "Sky News World", "World", (0, 170, 255), "rss", "https://feeds.skynews.com/feeds/rss/world.xml"),
-    "wsj": ("WSJ", "Wall Street Journal World", "World", (180, 180, 180), "rss", "https://feeds.a.dj.com/rss/RSSWorldNews.xml"),
-    "ts": ("TS", "Tagesschau", "World", (40, 110, 255), "rss", "https://www.tagesschau.de/xml/rss2/"),
-    "hn": ("HN", "Hacker News", "Tech", (255, 102, 0), "hn", "https://hn.algolia.com/api/v1/search?tags=front_page"),
+    "svt": ("SVT", "SVT Nyheter", "Sweden", "rss", "https://www.svt.se/nyheter/rss.xml"),
+    "ekot": ("SR", "Sveriges Radio Ekot", "Sweden", "rss", "https://api.sr.se/api/rss/program/83"),
+    "dn": ("DN", "Dagens Nyheter", "Sweden", "rss", "https://www.dn.se/rss/"),
+    "svd": ("SVD", "Svenska Dagbladet", "Sweden", "rss", "https://www.svd.se/feed/articles.rss"),
+    "ab": ("AB", "Aftonbladet", "Sweden", "rss", "https://rss.aftonbladet.se/rss2/small/pages/sections/senastenytt/"),
+    "exp": ("EXP", "Expressen", "Sweden", "rss", "https://www.expressen.se/rss/nyheter"),
+    "bbc": ("BBC", "BBC News World", "World", "rss", "https://feeds.bbci.co.uk/news/world/rss.xml"),
+    "aj": ("AJ", "Al Jazeera", "World", "rss", "https://www.aljazeera.com/xml/rss/all.xml"),
+    "gu": ("GU", "The Guardian World", "World", "rss", "https://www.theguardian.com/world/rss"),
+    "nyt": ("NYT", "New York Times World", "World", "rss", "https://rss.nytimes.com/services/xml/rss/nyt/World.xml"),
+    "npr": ("NPR", "NPR News", "World", "rss", "https://feeds.npr.org/1001/rss.xml"),
+    "sky": ("SKY", "Sky News World", "World", "rss", "https://feeds.skynews.com/feeds/rss/world.xml"),
+    "wsj": ("WSJ", "Wall Street Journal World", "World", "rss", "https://feeds.a.dj.com/rss/RSSWorldNews.xml"),
+    "ts": ("TS", "Tagesschau", "World", "rss", "https://www.tagesschau.de/xml/rss2/"),
+    "hn": ("HN", "Hacker News", "Tech", "hn", "https://hn.algolia.com/api/v1/search?tags=front_page"),
 }
 SOURCE_ORDER = ("svt", "ekot", "dn", "svd", "ab", "exp", "bbc", "aj", "gu", "nyt", "npr", "sky", "wsj", "ts", "hn")
-CUSTOM_COLORS = ((255, 120, 200), (120, 255, 200), (200, 140, 255))
 MAX_CUSTOM = 3
 
 # -- SETTINGS ------------------------------------------------------------------
@@ -54,10 +59,14 @@ except:
 cfg.setdefault("sources", ["svt", "ekot", "bbc", "aj"])
 cfg.setdefault("custom", [])          # [{"name": ..., "url": ...}]
 cfg.setdefault("mode", "list")
-cfg.setdefault("font", "auto")        # auto, small, large
+cfg.setdefault("font", "small")       # small, mini
 cfg.setdefault("clock", 1)
 cfg.setdefault("age", 1)
-cfg.setdefault("color", "orange")
+if "color" in cfg:                    # v0.1 had one text colour: it was the headlines' colour
+    cfg.setdefault("hl_color", cfg.pop("color"))
+cfg.setdefault("hl_color", "orange")  # headlines
+cfg.setdefault("src_color", "white")  # source names (SVT, BBC ...)
+cfg.setdefault("txt_color", "white")  # clock and how old a headline is
 cfg.setdefault("speed", 3)
 cfg.setdefault("brightness", 3)
 cfg.setdefault("pause", 1)            # feed: stop for a moment at each headline
@@ -65,6 +74,7 @@ cfg.setdefault("per_source", 5)
 cfg.setdefault("interval", 10)        # minutes between updates
 cfg.setdefault("tz", 60)              # minutes east of UTC, used only if the time server is out
 if cfg["mode"] not in MODES: cfg["mode"] = "list"
+if cfg["font"] not in ("small", "mini"): cfg["font"] = "small"
 
 def save_cfg():
     try:
@@ -76,14 +86,14 @@ def save_cfg():
 with open("newsreader.html") as f: html_body = f.read()
 
 def _src(sid):
-    """(tag, name, group, rgb, kind, url) of a source, own feeds included (ids c0, c1 ...)."""
+    """(tag, name, group, kind, url) of a source, own feeds included (ids c0, c1 ...)."""
     if sid in SOURCES: return SOURCES[sid]
     if sid[:1] == "c":
         try:
             i = int(sid[1:])
             c = cfg["custom"][i]
             tag = c.get("tag") or c["name"][:4].upper()
-            return (tag, c["name"], "Own", CUSTOM_COLORS[i % len(CUSTOM_COLORS)], "rss", c["url"])
+            return (tag, c["name"], "Own", "rss", c["url"])
         except: pass
     return None
 
@@ -94,36 +104,36 @@ def enabled_sources():
     return out
 
 # -- PALETTE -------------------------------------------------------------------
-# Colours as in Departures: orange text, white clock, grey extra info, at a brightness 1-5.
-C_BLACK, C_TEXT, C_WHITE, C_GREY, C_DIM = 0, 1, 2, 3, 4
-C_TAG0 = 5            # 5-14: one colour per source
+# Three colours to choose on the web page: headlines, source names, other text (clock, age).
+# The age is drawn in a dimmer shade of the text colour. Brightness 1-5 scales them all.
+C_BLACK, C_HL, C_SRC, C_TXT, C_AGE, C_DIM = 0, 1, 2, 3, 4, 5
 T = 15                # "no pixel" in the letter bitmaps (never shown)
-TEXT_COLORS = {"orange": (250, 100, 0), "amber": (200, 100, 0), "yellow": (230, 180, 0), "white": (170, 170, 170)}
-_tag_slot = {}
+COLORS = {"orange": (250, 100, 0), "amber": (220, 140, 0), "yellow": (230, 190, 0), "green": (40, 220, 60),
+          "cyan": (0, 200, 220), "blue": (50, 110, 255), "red": (255, 30, 20), "pink": (255, 70, 160),
+          "white": (170, 170, 170), "grey": (80, 80, 80)}
+COLOR_KEYS = ("hl_color", "src_color", "txt_color")
 
-def _scale(rgb):
-    k = min(5, max(1, int(cfg.get("brightness", 3))))
-    return (rgb[0] * k // 5, rgb[1] * k // 5, rgb[2] * k // 5)
+def _scale(rgb, k=1.0):
+    b = min(5, max(1, int(cfg.get("brightness", 3)))) / 5 * k
+    # a lit channel never drops below the panel's lowest step, or a dim colour would go dark
+    return tuple((max(16, int(v * b)) if v else 0) for v in rgb)
+
+def _rgb(key, dflt):
+    return COLORS.get(cfg.get(key), COLORS[dflt])
 
 def setup_palette():
     palette[C_BLACK] = (0, 0, 0)
-    palette[C_TEXT] = _scale(TEXT_COLORS.get(cfg.get("color"), TEXT_COLORS["orange"]))
-    palette[C_WHITE] = _scale((170, 170, 170))
-    palette[C_GREY] = _scale((70, 70, 70))
+    palette[C_HL] = _scale(_rgb("hl_color", "orange"))
+    palette[C_SRC] = _scale(_rgb("src_color", "white"))
+    palette[C_TXT] = _scale(_rgb("txt_color", "white"))
+    palette[C_AGE] = _scale(_rgb("txt_color", "white"), 0.5)
     palette[C_DIM] = _scale((22, 22, 22))
     palette[T] = (0, 0, 0)
-    _tag_slot.clear()
-    for i, sid in enumerate(enabled_sources()[:10]):
-        s = _src(sid)
-        palette[C_TAG0 + i] = _scale(s[3])
-        _tag_slot[sid] = C_TAG0 + i
-
-def tag_color(sid):
-    return _tag_slot.get(sid, C_GREY)
 
 # -- TEXT ----------------------------------------------------------------------
-# The board fonts have no ( ) ; " $ in the Small font and no ( ) ; $ in the Large one,
-# and the Small font's comma is empty. These stand in for them.
+# Two fonts: Small (the Departures font, capitals 7 px) and Mini (5 px, lower case only).
+# The Small font has no ( ) ; " $ and its comma is empty, the Mini font has no " $.
+# These stand in for them.
 _OVR_S = {
     ",": ["...", "...", "...", "...", "...", "..#", "..#", ".#."],
     ";": ["...", "...", "...", "..#", "...", "..#", "..#", ".#."],
@@ -132,11 +142,9 @@ _OVR_S = {
     '"': [".#.#", ".#.#", "....", "....", "....", "....", "....", "...."],
     "$": ["..#..", ".####", "#.#..", ".###.", "..#.#", "####.", "..#..", "....."],
 }
-_OVR_L = {
-    "(": ["...##", "..##.", ".##..", ".##..", ".##..", ".##..", ".##..", ".##..", "..##.", "...##"],
-    ")": [".##..", "..##.", "...##", "...##", "...##", "...##", "...##", "...##", "..##.", ".##.."],
-    ";": ["...", "...", "...", ".##", ".##", "...", "...", "...", ".##", ".##", ".#."],
-    "$": ["...##..", "..#####", ".##.##.", ".##.##.", "..####.", "...####", "...##.#", "...##.#", ".#####.", "...##.."],
+_OVR_M = {
+    '"': ["#.#.", "#.#.", "....", "....", "....", "...."],
+    "$": [".##.", "##..", ".#..", "..##", "##..", "...."],
 }
 # Letters the fonts lack, written with ones they have
 _FOLD = {"ñ": "n", "Ñ": "N", "ç": "c", "Ç": "C", "à": "a", "À": "A", "ã": "a", "Ã": "A", "ì": "i", "î": "i",
@@ -153,7 +161,7 @@ _ENT = {"amp": "&", "lt": "<", "gt": ">", "quot": '"', "apos": "'", "nbsp": " ",
 
 def _overrides(f):
     if f is font_small: return _OVR_S
-    if f is font_large: return _OVR_L
+    if f is font_mini: return _OVR_M
     return None
 
 _GL = {}
@@ -162,10 +170,10 @@ def glyph(f, ch, c):
     """The letter as a small bitmap: colour c where it is lit, T elsewhere (None: the font lacks it)."""
     key = (id(f), ch, c)
     if key in _GL: return _GL[key]
-    if len(_GL) > 400: _GL.clear()
+    if len(_GL) > 1500: _GL.clear()          # 3 colours x 2 fonts of letters fit well within this
     ov = _overrides(f)
     rows = ov.get(ch) if ov else None
-    fh = f["fontheight"]
+    fh = f_height(f)
     g = None
     if rows:
         gw = len(rows[0])
@@ -183,30 +191,55 @@ def glyph(f, ch, c):
             g.fill(T)
             for x in range(gw):
                 sh = gw - x
-                for y in range(fh):
+                for y in range(min(fh, len(fg) - 1)):
                     if (fg[y + 1] >> sh) & 1: g[x, y] = c
     _GL[key] = g
     return g
 
+def f_height(f):
+    """Rows of a letter bitmap: the Mini font's comma reaches one row below its height."""
+    return 6 if f is font_mini else f["fontheight"]
+
+_CM = {}              # (font, character) -> the letters it is drawn with
+
+def _map_ch(ch, f, ov):
+    if ch in ov or ch in f: return ch
+    if ch in _FOLD:
+        out = ""
+        for c2 in _FOLD[ch]:
+            if c2 in ov or c2 in f: out += c2
+            elif c2.lower() in f: out += c2.lower()
+        return out
+    if ch.lower() in f: return ch.lower()
+    if ch.upper() in f: return ch.upper()
+    return ""
+
 def _chars(s, f):
-    """The characters of s as the font can draw them."""
+    """The characters of s as the font can draw them, one by one (a generator, so a long
+    headline can be worked through a few letters at a time)."""
     ov = _overrides(f) or {}
-    out = []
+    fid = id(f)
     for ch in s:
-        if ch in ov or ch in f:
-            out.append(ch)
-        elif ch in _FOLD:
-            for c2 in _FOLD[ch]:
-                if c2 in ov or c2 in f: out.append(c2)
-        elif ch.upper() in f:
-            out.append(ch.upper())
-    return out
+        m = _CM.get((fid, ch))
+        if m is None:
+            m = _map_ch(ch, f, ov)
+            _CM[(fid, ch)] = m
+        if len(m) == 1: yield m
+        else:
+            for c2 in m: yield c2
+
+def ch_w(f, ch, ov):
+    """Width of a letter, read from the font (no letter bitmap needs to be made)."""
+    r = ov.get(ch)
+    if r: return len(r[0])
+    fg = f.get(ch)
+    if fg and isinstance(fg[1], int): return fg[0]
+    return 0
 
 def text_w(s, f):
+    ov = _overrides(f) or {}
     w = 0
-    for ch in _chars(s, f):
-        g = glyph(f, ch, C_TEXT)
-        if g: w += g.width
+    for ch in _chars(s, f): w += ch_w(f, ch, ov)
     return w
 
 def _blit(dst, g, x, y):
@@ -243,36 +276,41 @@ def rect(bmp, x0, y0, x1, y1, c):
         for yy in range(y0, y1):
             for xx in range(x0, x1): bmp[xx, yy] = c
 
-def wrap(s, f, width):
-    """Word-wraps s to lines no wider than width."""
-    lines, cur = [], ""
+def wrap_steps(s, f, width, lines):
+    """Word-wraps s into lines (no wider than width), a few words per step (a generator).
+    Each word is measured once; a line's width is the sum of its words and spaces."""
+    sp = text_w(" ", f)
+    cur, cw, n = "", 0, 0
     for word in s.split(" "):
         if not word: continue
-        trial = word if not cur else cur + " " + word
-        if text_w(trial, f) <= width:
-            cur = trial
+        ww = text_w(word, f)
+        n += 1
+        if n % 3 == 0: yield
+        if cur and cw + sp + ww <= width:
+            cur, cw = cur + " " + word, cw + sp + ww
             continue
         if cur: lines.append(cur)
-        cur = word
-        while text_w(cur, f) > width and len(cur) > 1:      # a word longer than the row
+        cur, cw = word, ww
+        while cw > width and len(cur) > 1:        # a word longer than the row
             cut = len(cur) - 1
             while cut > 1 and text_w(cur[:cut], f) > width: cut -= 1
             lines.append(cur[:cut])
             cur = cur[cut:]
+            cw = text_w(cur, f)
+            yield
     if cur: lines.append(cur)
+
+def wrap(s, f, width):
+    lines = []
+    for _ in wrap_steps(s, f, width, lines): pass
     return lines
 
-# Row heights: the lit part of the capitals plus a gap
+# Row heights: the letters plus a gap
 def pitch(f):
-    return 9 if f is font_small else 13
+    return 7 if f is font_mini else 9
 
-def body_font(mode=None):
-    m = mode or cfg["mode"]
-    fs = cfg.get("font", "auto")
-    if fs == "small": return font_small
-    if fs == "large": return font_large
-    if m == "ticker" and DISP_H >= 64: return font_large
-    return font_small
+def body_font():
+    return font_mini if cfg.get("font") == "mini" else font_small
 
 # -- TIME ----------------------------------------------------------------------
 # The clock comes from the Date header of the T-skylt time server (local time with
@@ -485,8 +523,8 @@ def fetch_source(sid):
     s = _src(sid)
     if not s: return
     n = int(cfg.get("per_source", 5))
-    url = s[5]
-    if s[4] == "hn": url += "&hitsPerPage=" + str(n) + "&attributesToRetrieve=title,created_at_i"
+    url = s[4]
+    if s[3] == "hn": url += "&hitsPerPage=" + str(n) + "&attributesToRetrieve=title,created_at_i"
     gc.collect()
     resp = None
     t0 = time.monotonic()
@@ -494,7 +532,7 @@ def fetch_source(sid):
         resp = requests.get(url, headers={"User-Agent": "MatrixBOX-Newsreader/0.1", "Accept-Encoding": "identity"}, timeout=10)
         if resp.status_code != 200: raise ValueError("HTTP " + str(resp.status_code))
         _time_from_header(resp)
-        if s[4] == "hn":
+        if s[3] == "hn":
             items = [[clean(h.get("title", "")), int(h.get("created_at_i", 0))] for h in resp.json().get("hits", [])[:n]]
         else:
             items = parse_feed(resp, n)
@@ -554,23 +592,83 @@ def fetch_step(now):
     return True
 
 # -- CLOCK ROW -----------------------------------------------------------------
-CLOCK_H = 9
-clock_bmp = displayio.Bitmap(DISP_W, CLOCK_H, 16)
-clock_tg = displayio.TileGrid(clock_bmp, pixel_shader=palette)
-_clock_drawn = [None]
+# The clock is written in the chosen font, so with Mini the row is 7 px high instead of 9.
+CLK = {"f": None, "bmp": None, "tg": None, "drawn": None}
+
+def clock_layer():
+    f = body_font()
+    if CLK["f"] is not f:
+        CLK["tg"] = CLK["bmp"] = None
+        gc.collect()
+        CLK["bmp"] = displayio.Bitmap(DISP_W, pitch(f), 16)
+        CLK["tg"] = displayio.TileGrid(CLK["bmp"], pixel_shader=palette)
+        CLK["f"], CLK["drawn"] = f, None
+    return CLK["tg"]
 
 def top_h():
-    return CLOCK_H if cfg.get("clock", 1) else 0
+    return pitch(body_font()) if cfg.get("clock", 1) else 0
 
 def draw_clock(force=False):
+    bmp = CLK["bmp"]
+    if bmp is None: return False
     key = (clock_text(), fetch["busy"])
-    if key == _clock_drawn[0] and not force: return False
-    _clock_drawn[0] = key
-    clock_bmp.fill(C_BLACK)
+    if key == CLK["drawn"] and not force: return False
+    CLK["drawn"] = key
+    f = CLK["f"]
+    bmp.fill(C_BLACK)
     t = key[0] or "--:--"
-    draw_text(clock_bmp, t, (DISP_W - text_w(t, font_small)) // 2, 0, C_WHITE, font_small)
-    if key[1]: rect(clock_bmp, DISP_W - 2, 0, DISP_W, 2, C_TEXT)     # a dot while news is loading
+    draw_text(bmp, t, (DISP_W - text_w(t, f)) // 2, 0, C_TXT, f)
+    if key[1]: rect(bmp, DISP_W - 2, 0, DISP_W, 2, C_HL)     # a dot while news is loading
     return True
+
+# -- DRAWING BETWEEN FRAMES ----------------------------------------------------
+# Drawing a whole headline takes longer than one frame, so the next headline of each
+# ticker row and of the feed is drawn ahead, a few letters at a time, in the spare
+# milliseconds between frames. A job is a generator; its result goes in job["bmp"].
+JOBS = []
+
+def run_jobs(budget_ms):
+    """Works on the jobs while at least 3 ms of budget_ms are left (a step takes 1-3 ms)."""
+    t0 = ticks_ms()
+    while JOBS and budget_ms - ticks_diff(ticks_ms(), t0) >= 3:
+        j = JOBS[0]
+        t1 = ticks_ms()
+        try: next(j["gen"])
+        except StopIteration:
+            j["done"] = True
+            JOBS.pop(0)
+        d = ticks_diff(ticks_ms(), t1)
+        if d > 12:
+            PERF["steps"].append([j.get("st"), d])
+            if len(PERF["steps"]) > 12: PERF["steps"].pop(0)
+    return bool(JOBS)
+
+def finish(job):
+    """The job's bitmap, finishing it now if the spare time did not suffice."""
+    if not job["done"]:
+        for _ in job["gen"]: pass
+        job["done"] = True
+        if job in JOBS: JOBS.remove(job)
+    return job["bmp"]
+
+def new_job(gen_fn, *args):
+    job = {"bmp": None, "done": False}
+    job["gen"] = gen_fn(job, *args)
+    JOBS.append(job)
+    return job
+
+def _draw_steps(bmp, s, x, y, c, f, every=2):
+    """draw_text, a few letters per step (a generator). Leaves the end x in bmp's job via the caller."""
+    n = 0
+    for ch in _chars(s, f):
+        g = glyph(f, ch, c)
+        if g is None: continue
+        if x + g.width > bmp.width: break
+        _blit(bmp, g, x, y)
+        x += g.width
+        n += 1
+        if n % every == 0: yield x
+    yield x
 
 # -- LIST MODE (like the departure list) ---------------------------------------
 L = {"start": 0, "row": -1, "phase": "", "t": 0.0, "pos": 0, "rows": [], "full": None, "win": None, "win_tg": None,
@@ -585,15 +683,15 @@ def _row_parts(h, f, avail_w, tag_w):
     return age, aw, x0, x1
 
 def list_build(root):
-    f = body_font("list")
+    f = body_font()
     p = pitch(f)
     top = top_h()
     nrows = max(1, (DISP_H - top) // p)
     n = len(headlines)
     if L["start"] >= n: L["start"] = 0
     page = [headlines[(L["start"] + i) % n] for i in range(min(nrows, n))]
-    # XS (64 wide): a coloured bar instead of the source's name, and no age, to leave room for the text
-    compact = DISP_W <= 64
+    # XS (64 wide) with the Small font: a bar instead of the source's name, and no age, to leave room
+    compact = DISP_W <= 64 and f is font_small
     tag_w = 2 if compact and page else 0
     for h in page:
         if not compact: tag_w = max(tag_w, text_w(_src(h[0])[0], f))
@@ -601,11 +699,11 @@ def list_build(root):
     rows = []
     for r, h in enumerate(page):
         y = r * p + 1
-        if compact: rect(base, 0, y, 2, y + p - 2, tag_color(h[0]))
-        else: draw_text(base, _src(h[0])[0], 0, y, tag_color(h[0]), f)
+        if compact: rect(base, 0, y, 2, y + p - 2, C_SRC)
+        else: draw_text(base, _src(h[0])[0], 0, y, C_SRC, f)
         age, aw, x0, x1 = _row_parts(h, f, DISP_W, tag_w)
-        if age: draw_text(base, age, DISP_W - aw, y, C_GREY, f)
-        draw_text(base, h[1], x0, y, C_TEXT, f, x_max=x1)
+        if age: draw_text(base, age, DISP_W - aw, y, C_AGE, f)
+        draw_text(base, h[1], x0, y, C_HL, f, x_max=x1)
         rows.append((h, y, x0, x1, text_w(h[1], f)))
     tg = displayio.TileGrid(base, pixel_shader=palette)
     tg.y = top
@@ -614,7 +712,7 @@ def list_build(root):
     L["win"] = L["win_tg"] = L["full"] = None
     if not page:
         msg = "Loading news..." if fetch["busy"] or not by_source else "No headlines"
-        draw_text(base, msg, 0, 1, C_TEXT, f)
+        draw_text(base, msg, 0, 1, C_HL, f)
 
 def list_tick(now, root):
     """One row at a time: a headline too long for its row scrolls to its end, then back."""
@@ -632,7 +730,7 @@ def list_tick(now, root):
         f = L["f"]
         p = pitch(f)
         full = displayio.Bitmap(tw, p, 16)
-        draw_text(full, h[1], 0, 0, C_TEXT, f)
+        draw_text(full, h[1], 0, 0, C_HL, f)
         win = displayio.Bitmap(x1 - x0, p, 16)
         bitmaptools.blit(win, full, 0, 0, x1=0, y1=0, x2=x1 - x0, y2=p)
         wtg = displayio.TileGrid(win, pixel_shader=palette)
@@ -671,18 +769,38 @@ def list_tick(now, root):
 
 # -- TICKER MODE (sideways) ----------------------------------------------------
 TK = {"lanes": [], "cursor": 0}
+TK_GAP = 24           # pixels between two headlines in a row
 
-def _ticker_bitmap(h, f):
-    tag = _src(h[0])[0]
+def _ticker_job(job, h, f):
+    tag = _src(h[0])[0] + " "
+    yield
     age = age_text(h[2])
-    sep = "   "
-    w = text_w(tag + " ", f) + text_w(h[1], f) + (text_w(sep + age, f) if age else 0)
-    p = pitch(f)
-    bmp = displayio.Bitmap(max(1, w), p, 16)
-    x = draw_text(bmp, tag + " ", 0, 0, tag_color(h[0]), f)
-    x = draw_text(bmp, h[1], x, 0, C_TEXT, f)
-    if age: draw_text(bmp, sep + age, x, 0, C_GREY, f)
-    return bmp
+    if age: age = "   " + age
+    yield
+    job["st"] = "w0"
+    w = text_w(tag, f)
+    yield
+    if age: w += text_w(age, f)
+    yield
+    job["st"] = "w1"
+    ov = _overrides(f) or {}
+    n = 0
+    for ch in _chars(h[1], f):
+        w += ch_w(f, ch, ov)
+        n += 1
+        if n % 8 == 0: yield
+    job["st"] = "alloc"
+    bmp = displayio.Bitmap(max(1, w), pitch(f), 16)
+    yield
+    job["st"] = "tag"
+    x = 0
+    for x in _draw_steps(bmp, tag, x, 0, C_SRC, f): pass
+    job["st"] = "hl"
+    for x in _draw_steps(bmp, h[1], x, 0, C_HL, f): yield
+    job["st"] = "age"
+    if age:
+        for x in _draw_steps(bmp, age, x, 0, C_AGE, f): yield
+    job["bmp"] = bmp
 
 def _next_headline():
     if not headlines: return None
@@ -691,68 +809,79 @@ def _next_headline():
     return h
 
 def ticker_build(root):
-    f = body_font("ticker")
+    f = body_font()
     p = pitch(f)
     top = top_h()
     n = max(1, min(3, (DISP_H - top) // p))
     space = (DISP_H - top) // n
-    TK["lanes"], TK["f"] = [], f
+    TK["lanes"], TK["f"], TK["empty"] = [], f, not headlines
     for i in range(n):
         y = top + i * space + (space - p) // 2 + 1
-        TK["lanes"].append({"tg": None, "y": y, "x": DISP_W + i * (DISP_W // 3), "w": 0})
+        # items: [tile grid, x, width] of the headlines now in the row; the rows start staggered
+        ln = {"items": [], "y": y, "start": DISP_W + i * (DISP_W // 3), "job": None}
+        if headlines: ln["job"] = new_job(_ticker_job, _next_headline(), f)
+        TK["lanes"].append(ln)
     if not headlines:
         bmp = displayio.Bitmap(DISP_W, p, 16)
-        draw_text(bmp, "Loading news..." if fetch["busy"] or not by_source else "No headlines", 0, 0, C_TEXT, f)
+        draw_text(bmp, "Loading news..." if fetch["busy"] or not by_source else "No headlines", 0, 0, C_HL, f)
         tg = displayio.TileGrid(bmp, pixel_shader=palette)
         tg.y = top + 1
         root.append(tg)
 
 def ticker_tick(now, root):
+    """Every row moves one pixel left; the next headline follows TK_GAP pixels after the last."""
     if not headlines: return False
     for ln in TK["lanes"]:
-        if ln["tg"] is None or ln["x"] + ln["w"] < 0:
-            if ln["tg"] is not None:
-                drop(root, ln["tg"])
-                ln["tg"] = None
-                ln["x"] = DISP_W + 24
-            if ln["x"] <= DISP_W:
-                h = _next_headline()
-                bmp = _ticker_bitmap(h, TK["f"])
-                tg = displayio.TileGrid(bmp, pixel_shader=palette)
-                tg.y = ln["y"]
-                root.append(tg)
-                ln["tg"], ln["w"] = tg, bmp.width
-        ln["x"] -= 1
-        if ln["tg"] is not None: ln["tg"].x = ln["x"]
+        items = ln["items"]
+        for it in items:
+            it[1] -= 1
+            it[0].x = it[1]
+        if items and items[0][1] + items[0][2] <= 0:
+            drop(root, items[0][0])
+            items.pop(0)
+        if items: nx = items[-1][1] + items[-1][2] + TK_GAP
+        else:
+            if ln["start"] > DISP_W: ln["start"] -= 1
+            nx = ln["start"]
+        if nx <= DISP_W:
+            if ln["job"] is None: ln["job"] = new_job(_ticker_job, _next_headline(), TK["f"])
+            bmp = finish(ln["job"])
+            tg = displayio.TileGrid(bmp, pixel_shader=palette)
+            tg.x, tg.y = nx, ln["y"]
+            root.append(tg)
+            items.append([tg, nx, bmp.width])
+            # the row's next headline is drawn while this one goes by
+            ln["job"] = new_job(_ticker_job, _next_headline(), TK["f"])
     return True
 
 # -- FEED MODE (upwards) -------------------------------------------------------
 FD = {"items": [], "cursor": 0, "hold": 0.0}
 
-def _feed_bitmap(h, f):
-    fs = font_small
-    ps, p = pitch(fs), pitch(f)
-    lines = wrap(h[1], f, DISP_W - 1)
-    gap = 5
-    hh = ps + len(lines) * p + gap
+def _feed_job(job, h, f):
+    p = pitch(f)
+    lines = []
+    for _ in wrap_steps(h[1], f, DISP_W - 1, lines): yield
+    hh = p + len(lines) * p + 5
     bmp = displayio.Bitmap(DISP_W, hh, 16)
-    x = draw_text(bmp, _src(h[0])[0], 0, 1, tag_color(h[0]), fs)
+    yield
+    for x in _draw_steps(bmp, _src(h[0])[0], 0, 1, C_SRC, f): yield
     age = age_text(h[2])
-    if age: draw_text(bmp, age, DISP_W - text_w(age, fs), 1, C_GREY, fs)
-    y = ps + 1
+    if age:
+        for x in _draw_steps(bmp, age, DISP_W - text_w(age, f), 1, C_AGE, f): yield
+    y = p + 1
     for ln in lines:
-        draw_text(bmp, ln, 0, y, C_TEXT, f)
+        for x in _draw_steps(bmp, ln, 0, y, C_HL, f): yield
         y += p
     for xx in range(0, DISP_W, 2):          # dotted line between headlines
         bmp[xx, hh - 2] = C_DIM
-    return bmp
+    job["bmp"] = bmp
 
 def feed_build(root):
-    FD["items"], FD["f"], FD["hold"] = [], body_font("feed"), 0.0
+    FD["items"], FD["f"], FD["hold"], FD["job"] = [], body_font(), 0.0, None
     if not headlines:
         f = FD["f"]
         bmp = displayio.Bitmap(DISP_W, pitch(f), 16)
-        draw_text(bmp, "Loading news..." if fetch["busy"] or not by_source else "No headlines", 0, 0, C_TEXT, f)
+        draw_text(bmp, "Loading news..." if fetch["busy"] or not by_source else "No headlines", 0, 0, C_HL, f)
         tg = displayio.TileGrid(bmp, pixel_shader=palette)
         tg.y = top_h() + 1
         root.append(tg)
@@ -760,14 +889,19 @@ def feed_build(root):
     # the first headline starts at the top, the rest follow below it
     _feed_append(root, top_h())
 
-def _feed_append(root, y):
+def _feed_next_job():
     h = headlines[FD["cursor"] % len(headlines)]
     FD["cursor"] = (FD["cursor"] + 1) % len(headlines)
-    bmp = _feed_bitmap(h, FD["f"])
+    return new_job(_feed_job, h, FD["f"])
+
+def _feed_append(root, y):
+    if FD["job"] is None: FD["job"] = _feed_next_job()
+    bmp = finish(FD["job"])
     tg = displayio.TileGrid(bmp, pixel_shader=palette)
     tg.y = y
     root.append(tg)
     FD["items"].append(tg)
+    FD["job"] = _feed_next_job()            # drawn while this one moves up
 
 def feed_tick(now, root):
     items = FD["items"]
@@ -805,6 +939,7 @@ def build_mode():
     global root
     while len(screen): screen.pop()
     root = None
+    JOBS.clear()
     gc.collect()
     root = displayio.Group()
     m = cfg["mode"]
@@ -813,8 +948,8 @@ def build_mode():
     else: feed_build(root)
     screen.append(root)
     if cfg.get("clock", 1):
+        screen.append(clock_layer())
         draw_clock(force=True)
-        screen.append(clock_tg)
     display.root_group = screen
     display.refresh()
     gc.collect()
@@ -826,23 +961,20 @@ def startup(status_line=""):
     p = pitch(f)
     tags = " ".join([_src(s)[0] for s in enabled_sources()])
     ip = str(wifi.radio.ipv4_address) if wifi.radio.ipv4_address else ""
-    lines = [("Newsreader", C_TEXT), (tags, C_GREY)]
-    if DISP_H >= 64: lines += [("Settings:", C_GREY), ("IP: " + ip, C_GREY)]
-    else: lines += [("IP: " + ip, C_GREY)]
+    lines = [("Newsreader", C_HL), (tags, C_SRC)]
+    if DISP_H >= 64: lines += [("Settings:", C_TXT), ("IP: " + ip, C_TXT)]
+    else: lines += [("IP: " + ip, C_TXT)]
     for i, (s, c) in enumerate(lines):
         if (i + 1) * p > DISP_H: break
         draw_text(bmp, s, 0, i * p + 1, c, f)
     if status_line and DISP_H >= 64:
-        draw_text(bmp, status_line, 0, DISP_H - p + 1, C_TEXT, f)
+        draw_text(bmp, status_line, 0, DISP_H - p + 1, C_HL, f)
     g = displayio.Group()
     g.append(displayio.TileGrid(bmp, pixel_shader=palette))
     display.root_group = g
     display.refresh()
 
 # -- WEB -----------------------------------------------------------------------
-def _hex(rgb):
-    return "#%02x%02x%02x" % rgb
-
 @ampule.route("/", method="GET")
 def page(request):
     return (200, {}, header("Newsreader", app=True) + html_body + footer())
@@ -861,11 +993,11 @@ def get_sources(request):
     out = []
     for sid in SOURCE_ORDER:
         s = SOURCES[sid]
-        out.append([sid, s[0], s[1], s[2], _hex(s[3]), 1 if sid in cfg["sources"] else 0, status.get(sid, "")])
+        out.append([sid, s[0], s[1], s[2], 1 if sid in cfg["sources"] else 0, status.get(sid, "")])
     for i in range(len(cfg["custom"])):
         sid = "c" + str(i)
         s = _src(sid)
-        out.append([sid, s[0], s[1], s[2], _hex(s[3]), 1, status.get(sid, ""), s[5]])
+        out.append([sid, s[0], s[1], s[2], 1, status.get(sid, ""), s[4]])
     return (200, {}, json.dumps(out))
 
 @ampule.route("/headlines", method="GET")
@@ -873,9 +1005,9 @@ def get_headlines(request):
     out = []
     for h in headlines[:40]:
         s = _src(h[0])
-        if s: out.append([s[0], _hex(s[3]), h[1], age_text(h[2]), s[1]])
+        if s: out.append([s[0], h[1], age_text(h[2]), s[1]])
     return (200, {}, json.dumps({"items": out, "busy": fetch["busy"], "updated": fetch["updated"], "clock": clock_text(),
-                              "fps": fetch.get("fps", 0), "mem": gc.mem_free()}))
+                              "fps": fetch.get("fps", 0), "mem": gc.mem_free(), "perf": PERF}))
 
 def _int(v, lo, hi, dflt):
     try: return min(hi, max(lo, int(v)))
@@ -887,7 +1019,7 @@ def post(request):
     rebuild = refetch = pal = False
     if "mode" in q and q["mode"] in MODES:
         cfg["mode"] = q["mode"]; rebuild = True
-    if "font" in q and q["font"] in ("auto", "small", "large"):
+    if "font" in q and q["font"] in ("small", "mini"):
         cfg["font"] = q["font"]; rebuild = True
     if "clock" in q:
         cfg["clock"] = 1 if q["clock"] == "1" else 0; rebuild = True
@@ -895,8 +1027,9 @@ def post(request):
         cfg["age"] = 1 if q["age"] == "1" else 0; rebuild = True
     if "pause" in q:
         cfg["pause"] = 1 if q["pause"] == "1" else 0
-    if "color" in q and q["color"] in TEXT_COLORS:
-        cfg["color"] = q["color"]; pal = True
+    for k in COLOR_KEYS:
+        if k in q and q[k] in COLORS:
+            cfg[k] = q[k]; pal = True
     if "speed" in q: cfg["speed"] = _int(q["speed"], 1, 5, 3)
     if "brightness" in q:
         cfg["brightness"] = _int(q["brightness"], 1, 5, 3); pal = True
@@ -932,13 +1065,35 @@ def post(request):
     if "refresh" in q: refetch = True
     if pal: setup_palette()
     if refetch: start_fetch()
-    if rebuild or pal: build_mode()
+    if rebuild: build_mode()
+    elif pal: display.refresh()
     save_cfg()
     return (200, {}, "ok")
 
 # -- MAIN LOOP -----------------------------------------------------------------
-# Time per frame (one pixel of movement) for the speed settings 1 (slow) to 5 (fast)
-FRAME_TIME = {1: 0.07, 2: 0.05, 3: 0.035, 4: 0.025, 5: 0.012}
+# Smooth movement needs every one-pixel step to come at exactly the same interval.
+# Each frame gets a fixed time slot (STEP_MS by speed): the screen moves and is refreshed
+# at the start of the slot, and the rest of the slot goes to the web page, the button and
+# drawing the next headlines ahead, each only when it fits in the time that is left.
+STEP_MS = {1: 50, 2: 40, 3: 32, 4: 26, 5: 21}
+# In the feed every step moves the whole screen, and redrawing all of it takes ~45 ms on
+# a 2X, so the feed's steps can not come closer than about 50 ms
+FEED_STEP_MS = {1: 80, 2: 70, 3: 60, 4: 52, 5: 48}
+LISTEN_MS = 150       # how often the web page is looked at
+# Frame intervals, for checking smoothness on /headlines: on time (within 3 ms), up to
+# 6, 12, 25, 50, 100, 250 ms late, more
+PERF = {"hist": [0] * 8, "slow": [], "work": 0, "steps": []}
+_LATE = (3, 6, 12, 25, 50, 100, 250)
+
+def _button():
+    b = check_if_button_pressed()
+    if b == 1:
+        cfg["mode"] = MODES[(MODES.index(cfg["mode"]) + 1) % len(MODES)]
+        save_cfg()
+        build_mode()
+        return True
+    if b == 2: load_settings.app_running = False
+    return False
 
 setup_palette()
 startup("Loading news...")
@@ -949,11 +1104,58 @@ for sid in enabled_sources():
 merge()
 fetch["last"] = time.monotonic()
 build_mode()
+gc.collect()
 seen_version = fetch["version"]
 
 frame = 0
 fps_t0 = time.monotonic()
+next_t = prev_t = last_listen = last_btn = ticks_ms()
+op, op_ms = "", 0          # the longest piece of work done between the last two frames
 while load_settings.app_running:
+    # 1. wait for this frame's moment, using the spare time
+    while True:
+        t = ticks_ms()
+        left = ticks_diff(next_t, t)
+        if left <= 0 and ticks_diff(t, last_listen) < 4 * LISTEN_MS and ticks_diff(t, last_btn) < 120: break
+        k = ""
+        since = ticks_diff(t, last_listen)
+        # the web page and the button are looked at in spare time, but also when there
+        # is none (a frame that comes late then is better than a board that does not answer)
+        if (left > 8 and since >= LISTEN_MS) or since >= 4 * LISTEN_MS:
+            last_listen = t
+            ampule.listen(socket)
+            k = "web"
+        elif (left > 3 and ticks_diff(t, last_btn) >= 30) or ticks_diff(t, last_btn) >= 120:
+            last_btn = t
+            if _button(): next_t = ticks_ms()
+            k = "button"
+        elif JOBS and left > 4:
+            run_jobs(left - 1)
+            k = "draw"
+        elif left > 14:
+            time.sleep(0.01)            # (sleep wakes in 10 ms steps: only when there is time)
+            k = "sleep"
+        if k:
+            d = ticks_diff(ticks_ms(), t)
+            if d > op_ms: op, op_ms = k, d
+
+    # 2. the frame: one step of movement, then the refresh
+    t0 = ticks_ms()
+    step = STEP_MS.get(cfg.get("speed", 3), 32)
+    if cfg["mode"] == "feed": step = FEED_STEP_MS.get(cfg.get("speed", 3), 60)
+    d = ticks_diff(t0, prev_t)
+    prev_t = t0
+    late = d - step
+    b = 0
+    while b < 7 and late > _LATE[b]: b += 1
+    PERF["hist"][b] += 1
+    if b >= 3:                          # 12 ms or more late: remember why
+        PERF["slow"].append([d, PERF["work"], op, op_ms])
+        if len(PERF["slow"]) > 12: PERF["slow"].pop(0)
+    op, op_ms = "", 0
+    next_t += step
+    if ticks_diff(t0, next_t) >= 0: next_t = t0 + step     # far behind: start the rhythm again
+
     now = time.monotonic()
     frame += 1
     if frame % 100 == 0:            # frames per second, shown on the web page's /headlines
@@ -963,29 +1165,18 @@ while load_settings.app_running:
     if m == "list": changed = list_tick(now, root)
     elif m == "ticker": changed = ticker_tick(now, root)
     else: changed = feed_tick(now, root)
-    if cfg.get("clock", 1) and draw_clock(): changed = True
+    if frame % 20 == 0 and cfg.get("clock", 1) and draw_clock(): changed = True
     if changed: display.refresh()
-    # the web page every 4th frame and the button every 2nd, as in Departures' scroll view
-    # (each look at the web page costs time and leaves garbage)
-    if frame % 4 == 0: ampule.listen(socket)
-    if frame % 2 == 0:
-        b = check_if_button_pressed()
-        if b == 1:
-            cfg["mode"] = MODES[(MODES.index(cfg["mode"]) + 1) % len(MODES)]
-            save_cfg()
-            build_mode()
-        elif b == 2:
-            load_settings.app_running = False
+    PERF["work"] = ticks_diff(ticks_ms(), t0)
 
-    if fetch_step(time.monotonic()):
+    # 3. news, one source at a time at a still moment (this takes a second or two)
+    if fetch_step(now):
         # new headlines: the list takes them at its next page, the other modes as they go;
         # a screen still showing "Loading news..." is drawn again at once
         if fetch["version"] != seen_version:
             seen_version = fetch["version"]
             if m == "list" and L["phase"] in ("page", "next"): build_mode()
-            elif m == "ticker" and TK["lanes"] and not TK["lanes"][0]["tg"] and headlines: build_mode()
+            elif m == "ticker" and TK.get("empty") and headlines: build_mode()
             elif m == "feed" and not FD["items"]: build_mode()
         if cfg.get("clock", 1) and draw_clock(): display.refresh()
-
-    rest = FRAME_TIME.get(cfg.get("speed", 3), 0.035) - (time.monotonic() - now)
-    if rest > 0: time.sleep(rest)
+        next_t = prev_t = ticks_ms()        # a still moment: no frame counts as late

@@ -23,17 +23,16 @@
 <p class="hint" id="mode_hint"></p>
 <label style="margin-top:14px">Font</label>
 <div class="seg">
-<button id="f_auto" onclick="sf('auto')">Auto</button>
 <button id="f_small" onclick="sf('small')">Small</button>
-<button id="f_large" onclick="sf('large')">Large</button>
+<button id="f_mini" onclick="sf('mini')">Mini</button>
 </div>
-<label style="margin-top:14px">Text colour</label>
-<div class="swatches">
-<button class="color-swatch-btn" id="c_orange" style="background:#ff6a00" onclick="sc('orange')" title="Orange"></button>
-<button class="color-swatch-btn" id="c_amber" style="background:#e08a00" onclick="sc('amber')" title="Amber"></button>
-<button class="color-swatch-btn" id="c_yellow" style="background:#f0c000" onclick="sc('yellow')" title="Yellow"></button>
-<button class="color-swatch-btn" id="c_white" style="background:#e8e8e8" onclick="sc('white')" title="White"></button>
-</div>
+<p class="hint">Mini is half as tall, so more headlines fit on the board.</p>
+<label style="margin-top:14px">Headline colour</label>
+<div class="swatches" data-k="hl_color"></div>
+<label style="margin-top:14px">Source colour</label>
+<div class="swatches" data-k="src_color"></div>
+<label style="margin-top:14px">Text colour <span class="lbl-note">clock and age</span></label>
+<div class="swatches" data-k="txt_color"></div>
 <div class="toggle-row" style="margin-top:12px"><span class="toggle-label">Show clock</span>
 <label class="switch"><input type="checkbox" id="clock" onchange="p('clock='+(this.checked?1:0))"><span class="slider"></span></label></div>
 <div class="toggle-row"><span class="toggle-label">Show how old each headline is</span>
@@ -99,15 +98,14 @@ label{display:block;font-size:.67rem;color:var(--muted);text-transform:uppercase
 .grp-title{font-size:.65rem;text-transform:uppercase;letter-spacing:.9px;color:var(--muted);margin:12px 0 8px;font-weight:700}
 .grp-title:first-child{margin-top:0}
 .chips{display:flex;gap:8px;flex-wrap:wrap}
-.line-chip{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px 0 8px;border-radius:20px;border:1px solid var(--border);background:var(--surface2);color:var(--muted);cursor:pointer;font-size:.78rem;font-weight:600;transition:all .15s}
-.line-chip .dot{width:12px;height:12px;border-radius:50%;flex-shrink:0;opacity:.35}
+.line-chip{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border-radius:20px;border:1px solid var(--border);background:var(--surface2);color:var(--muted);cursor:pointer;font-size:.78rem;font-weight:600;transition:all .15s}
 .line-chip.on{color:var(--text);background:var(--surface);border-color:var(--text)}
-.line-chip.on .dot{opacity:1}
 .line-chip .err{color:#e04848;font-weight:800}
-.swatches{display:flex;gap:10px}
+.swatches{display:flex;gap:8px;flex-wrap:wrap}
+.lbl-note{text-transform:none;letter-spacing:0;font-weight:500}
 .color-swatch-btn{width:34px;height:34px;border-radius:9px;border:2px solid var(--border);cursor:pointer;padding:0;transition:transform .1s}
 .color-swatch-btn:hover{transform:scale(1.08)}
-.color-swatch-btn.active{border-color:var(--text);box-shadow:0 0 0 2px rgba(0,0,0,.15)}
+.color-swatch-btn.active{border-color:var(--surface);outline:2px solid var(--text);outline-offset:2px}
 .toggle-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:4px 0 10px}
 .toggle-row .toggle-label{font-size:.85rem;color:var(--text);font-weight:500}
 .toggle-row label{margin:0}
@@ -131,7 +129,11 @@ function sm(m){p("mode="+m);setOn("m_",m);document.getElementById("mode_hint").t
 function sf(f){p("font="+f);setOn("f_",f)}
 function sn(n){p("per_source="+n);setOn("n",n)}
 function si(n){p("interval="+n);setOn("i",n)}
-function sc(c){p("color="+c);document.querySelectorAll(".color-swatch-btn").forEach(function(b){b.classList.toggle("active",b.id==="c_"+c)})}
+var COLORS=[["orange","#ff6a00"],["amber","#e08a00"],["yellow","#f0c000"],["green","#2bd94a"],["cyan","#00c8dc"],["blue","#3a78ff"],["red","#ff2a1e"],["pink","#ff4fa3"],["white","#e8e8e8"],["grey","#8a8a8a"]];
+document.querySelectorAll(".swatches").forEach(function(w){var k=w.getAttribute("data-k");
+ w.innerHTML=COLORS.map(function(c){return '<button class="color-swatch-btn" data-c="'+c[0]+'" style="background:'+c[1]+'" title="'+c[0].charAt(0).toUpperCase()+c[0].slice(1)+'"></button>'}).join("");
+ w.addEventListener("click",function(e){var b=e.target.closest(".color-swatch-btn");if(!b)return;p(k+"="+b.getAttribute("data-c"));markC(k,b.getAttribute("data-c"))})});
+function markC(k,c){document.querySelectorAll('.swatches[data-k="'+k+'"] .color-swatch-btn').forEach(function(b){b.classList.toggle("active",b.getAttribute("data-c")===c)})}
 function refreshNow(){p("refresh=1").then(function(){_toast("Updating the news…");setTimeout(lh,4000)})}
 
 function lh(){
@@ -139,7 +141,7 @@ fetch("/headlines").then(function(r){return r.json()}).then(function(d){
 var h="";
 if(!d.items.length){h='<p class="qempty">'+(d.busy?"Loading news…":"No headlines yet.")+'</p>'}
 d.items.forEach(function(it){
-h+='<div class="h"><span class="htag" style="color:'+it[1]+'" title="'+esc(it[4])+'">'+esc(it[0])+'</span><span class="ht">'+esc(it[2])+'</span><span class="ha">'+esc(it[3])+'</span></div>'});
+h+='<div class="h"><span class="htag" title="'+esc(it[3])+'">'+esc(it[0])+'</span><span class="ht">'+esc(it[1])+'</span><span class="ha">'+esc(it[2])+'</span></div>'});
 document.getElementById("hl").innerHTML=h;
 document.getElementById("upd").textContent=d.busy?"updating…":(d.updated?"updated "+d.updated:"");
 }).catch(function(){})}
@@ -148,15 +150,15 @@ function ls(){
 fetch("/sources").then(function(r){return r.json()}).then(function(d){
 var groups={},order=[],own="";
 d.forEach(function(s){
- if(s[3]==="Own"){own+='<div class="own"><span class="htag" style="color:'+s[4]+'">'+esc(s[1])+'</span><span class="ht">'+esc(s[2])+' &middot; '+esc(s[7]||"")+(s[6].indexOf("error")===0?' <b style="color:#e04848">('+esc(s[6])+')</b>':'')+'</span><button class="qx" onclick="delOwn('+s[0].substring(1)+')" title="Remove">&times;</button></div>';return}
+ if(s[3]==="Own"){own+='<div class="own"><span class="htag">'+esc(s[1])+'</span><span class="ht">'+esc(s[2])+' &middot; '+esc(s[6]||"")+(s[5].indexOf("error")===0?' <b style="color:#e04848">('+esc(s[5])+')</b>':'')+'</span><button class="qx" onclick="delOwn('+s[0].substring(1)+')" title="Remove">&times;</button></div>';return}
  if(!groups[s[3]]){groups[s[3]]=[];order.push(s[3])}
  groups[s[3]].push(s)});
 var h="";
 order.forEach(function(g){
  h+='<div class="grp-title">'+esc(g)+'</div><div class="chips">';
  groups[g].forEach(function(s){
-  var bad=s[5]&&s[6].indexOf("error")===0;
-  h+='<button class="line-chip'+(s[5]?" on":"")+'" data-id="'+s[0]+'" title="'+esc(s[2]+(s[6]?" ("+s[6]+")":""))+'"><span class="dot" style="background:'+s[4]+'"></span>'+esc(s[2])+(bad?' <span class="err">!</span>':'')+'</button>'});
+  var bad=s[4]&&s[5].indexOf("error")===0;
+  h+='<button class="line-chip'+(s[4]?" on":"")+'" data-id="'+s[0]+'" title="'+esc(s[2]+(s[5]?" ("+s[5]+")":""))+'">'+esc(s[2])+(bad?' <span class="err">!</span>':'')+'</button>'});
  h+='</div>'});
 document.getElementById("src").innerHTML=h;
 document.getElementById("own").innerHTML=own;
@@ -181,8 +183,8 @@ function delOwn(i){p("del_custom="+i).then(function(){ls();setTimeout(lh,4000)})
 
 fetch("/settings").then(function(r){return r.json()}).then(function(d){
  setOn("m_",d.mode);document.getElementById("mode_hint").textContent=HINT[d.mode]||"";
- setOn("f_",d.font||"auto");setOn("n",d.per_source);setOn("i",d.interval);
- document.querySelectorAll(".color-swatch-btn").forEach(function(b){b.classList.toggle("active",b.id==="c_"+d.color)});
+ setOn("f_",d.font==="mini"?"mini":"small");setOn("n",d.per_source);setOn("i",d.interval);
+ markC("hl_color",d.hl_color);markC("src_color",d.src_color);markC("txt_color",d.txt_color);
  document.getElementById("clock").checked=d.clock!==0;
  document.getElementById("age").checked=d.age!==0;
  document.getElementById("pause").checked=d.pause!==0;
