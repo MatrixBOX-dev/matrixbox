@@ -89,21 +89,30 @@ function _sdApply(a,v){
     ic.textContent='';
     dt.textContent='';
     if(v.description){p=document.createElement('div');p.style.cssText='font-size:.75rem;color:var(--muted);margin-top:3px';p.textContent=v.description;dt.appendChild(p);}
-    // data-from (the installed version, when an update waits): every version after it, newest first
-    var ver=dt.getAttribute('data-ver'),fr=dt.getAttribute('data-from'),list=[],lo,hi,f,j;
-    if(fr){
-        lo=parseFloat(fr);hi=parseFloat(ver);
-        for(k in v){if(k.charAt(0)==='v'&&Array.isArray(v[k])&&v[k].length){f=parseFloat(k.slice(1));if(f>lo&&f<=hi)list.push([f,k.slice(1),v[k]]);}}
-        list.sort(function(a,b){return b[0]-a[0]});
+    // every version up to data-ver (the newest, or the update waiting), newest first
+    var hi=parseFloat(dt.getAttribute('data-ver')),lo=parseFloat(dt.getAttribute('data-from')),list=[],f,j,shown=1;
+    for(k in v){if(k.charAt(0)==='v'&&Array.isArray(v[k])&&v[k].length){f=parseFloat(k.slice(1));if(!isNaN(f)&&(isNaN(hi)||f<=hi))list.push([f,k.slice(1),v[k]]);}}
+    list.sort(function(a,b){return b[0]-a[0]});
+    // Shown: every version an update waiting brings (newer than data-from), else only the newest.
+    // The older ones fold away so a long history stays short.
+    if(!isNaN(lo)){shown=0;for(j=0;j<list.length;j++)if(list[j][0]>lo)shown++;shown=Math.max(1,shown);}
+    var more=null,ul,li,s,folded=list.length-shown;
+    if(folded>0){
+        more=document.createElement('details');more.className='ver-more';
+        s=document.createElement('summary');s.innerHTML='<span class="caret">&#x25BE;</span>';
+        s.appendChild(document.createTextNode(folded===1?'1 earlier version':folded+' earlier versions'));
+        more.appendChild(s);
     }
-    if(!list.length&&v['v'+ver]&&v['v'+ver].length)list=[[0,ver,v['v'+ver]]];
     for(j=0;j<list.length;j++){
         c=list[j][2];
-        p=document.createElement('div');p.style.cssText='font-size:.71rem;color:#888;margin-top:4px;line-height:1.6';
-        p.appendChild(document.createTextNode('v'+list[j][1]+':'));
-        for(k=0;k<c.length;k++){p.appendChild(document.createElement('br'));p.appendChild(document.createTextNode('-'+c[k]));}
-        dt.appendChild(p);
+        p=document.createElement('div');p.className='ver-notes';
+        s=document.createElement('span');s.className='ver-label';s.textContent='v'+list[j][1];p.appendChild(s);
+        ul=document.createElement('ul');
+        for(k=0;k<c.length;k++){li=document.createElement('li');li.textContent=c[k];ul.appendChild(li);}
+        p.appendChild(ul);
+        (j<shown?dt:more).appendChild(p);
     }
+    if(more)dt.appendChild(more);
 }
 function _sdStart(){
     var m=document.getElementById('sd-pending');

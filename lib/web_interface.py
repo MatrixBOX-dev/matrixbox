@@ -295,35 +295,39 @@ def textbox(settings):
 
 
 
-def _ver_changes(data, ver, since=""):
-    """[(version, [changes])] to show for version `ver`. With `since` (the installed version, when
-    an update is waiting): every version after `since` up to `ver`, newest first."""
-    out = []
-    if since:
-        try:
-            lo, hi = float(since), float(ver)
-            found = []
-            for k in data:
-                if k[:1] == "v" and isinstance(data[k], list) and data[k]:
-                    try: f = float(k[1:])
-                    except ValueError: continue
-                    if lo < f <= hi: found.append((f, k))
-            found.sort()
-            out = [(k[1:], data[k]) for f, k in reversed(found)]
-        except Exception as e:
-            print("version notes:", e)
-            out = []
-    if not out and data.get("v" + ver): out = [(ver, data["v" + ver])]
-    return out
+def _ver_changes(data, ver):
+    """[(version, [changes])] of every version up to `ver`, newest first."""
+    try: hi = float(ver)
+    except ValueError: hi = None
+    found = []
+    for k in data:
+        if k[:1] == "v" and isinstance(data[k], list) and data[k]:
+            try: f = float(k[1:])
+            except ValueError: continue
+            if hi is None or f <= hi: found.append((f, k))
+    found.sort()
+    return [(k[1:], data[k]) for f, k in reversed(found)]
 
 def _ver_detail_html(data, ver, since=""):
     html = ""
     desc = data.get("description", "")
     if desc:
         html += '<div style="font-size:.75rem;color:var(--muted);margin-top:3px">' + desc + '</div>'
-    for _v, changes in _ver_changes(data, ver, since):
-        lines = "v" + _v + ":<br>" + "<br>".join(["-" + c for c in changes])
-        html += '<div style="font-size:.71rem;color:#888;margin-top:4px;line-height:1.6">' + lines + '</div>'
+    versions = _ver_changes(data, ver)
+    notes = ["<div class=\"ver-notes\"><span class=\"ver-label\">v" + _v + "</span><ul>" + "".join(["<li>" + c + "</li>" for c in changes]) + "</ul></div>"
+             for _v, changes in versions]
+    # Shown: every version an update waiting brings (newer than `since`), else only the newest.
+    # The older ones fold away so a long history stays short.
+    shown = 1
+    if since:
+        try: shown = max(1, len([1 for _v, _c in versions if float(_v) > float(since)]))
+        except ValueError: pass
+    html += "".join(notes[:shown])
+    folded = len(notes) - shown
+    if folded > 0:
+        label = "1 earlier version" if folded == 1 else str(folded) + " earlier versions"
+        html += ('<details class="ver-more"><summary><span class="caret">&#x25BE;</span>' + label + '</summary>'
+                 + "".join(notes[shown:]) + '</details>')
     return html
 
 def _app_icon_html(vd):
