@@ -114,6 +114,11 @@ details>summary::-webkit-details-marker{display:none}
 details>summary .caret{display:inline-block;font-size:.6rem;transition:transform .15s}
 details[open]>summary{margin-bottom:8px;color:var(--text)}
 details[open]>summary .caret{transform:rotate(180deg)}
+.ver-notes{font-size:.71rem;color:#888;margin-top:4px;line-height:1.6}
+.ver-notes ul{margin:0;padding-left:16px}
+.ver-label{font-weight:700;color:var(--text)}
+.ver-more>summary{font-size:.68rem;text-transform:none;letter-spacing:0;font-weight:600;padding:2px 0;margin-top:2px}
+.ver-more[open]>summary{margin-bottom:0}
 .swatch-row{display:flex;align-items:center;gap:8px;margin-top:6px;flex-wrap:wrap}
 .color-swatch{width:26px;height:26px;border-radius:7px;border:2px solid var(--border);cursor:pointer;transition:transform .1s,border-color .1s}
 .color-swatch:hover,.color-swatch.active{transform:scale(1.15);border-color:#000}
