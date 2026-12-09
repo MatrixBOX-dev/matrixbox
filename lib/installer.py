@@ -104,7 +104,7 @@ def _key(app):
 
 
 def _leave_download():
-    try: microcontroller.cpu.frequency = 180000000
+    try: microcontroller.cpu.frequency = 160000000
     except: pass
     os.chdir("/")
 
@@ -229,7 +229,7 @@ def _write(st):
         downloads = None
         ok = error_color != "red"
     finally:
-        try: microcontroller.cpu.frequency = 180000000
+        try: microcontroller.cpu.frequency = 160000000
         except: pass
         os.chdir("/")
     if not ok:
