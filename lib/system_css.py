@@ -152,8 +152,10 @@ html.dark .ibtn:hover::after,html.dark .ibtn:focus-visible::after{background:#ff
 .error-msg{color:#ff7070;font-size:.82rem;margin-top:10px;text-align:center}
 .page a:not(.btn):not(.back-btn){color:var(--accent);font-weight:600}
 @keyframes spin{to{transform:rotate(360deg)}}
-.busy-bar{display:inline-block;width:56px;height:6px;border-radius:3px;vertical-align:middle;background:linear-gradient(90deg,rgba(128,128,128,.3) 0 40%,var(--accent) 40% 60%,rgba(128,128,128,.3) 60%);background-size:250% 100%;animation:busy-slide 1s ease-in-out infinite}
-@keyframes busy-slide{from{background-position:100% 0}to{background-position:0 0}}
+/* Update button: orange in the light and the dark skin. While it works it keeps its size and shows a ring that turns. */
+.btn-update{background:var(--accent);color:#000}
+.btn-update span,html.dark .btn.btn-update span{color:#000 !important}
+.btn-spin{display:block;width:14px;height:14px;border:2px solid currentColor;border-top-color:transparent;border-radius:50%;animation:spin .7s linear infinite}
 @keyframes store-pulse{0%,100%{box-shadow:0 0 0 0 rgba(255,138,31,0)}60%{box-shadow:0 0 0 5px rgba(255,138,31,.3)}}
 .busy-warn{position:fixed;top:52px;left:0;right:0;background:var(--accent);color:#000;text-align:center;font-weight:700;font-size:.86rem;padding:10px;z-index:200;letter-spacing:.3px}
 """ + _dark_css()
@@ -170,8 +172,8 @@ html.dark select { background-color:#252525 !important; background-image:url("da
 html.dark .switch .slider{background:#3d3d3d}
 html.dark .switch input:checked+.slider{background:#fff;border-color:#fff}
 html.dark .switch input:checked+.slider:before{background:#000;box-shadow:none}
-html.dark .btn:not(.btn-ghost):not(.btn-danger):not(.btn-outline-secondary){background:#fff !important;color:#000 !important;box-shadow:none}
-html.dark .btn:not(.btn-ghost):not(.btn-danger):not(.btn-outline-secondary) span,html.dark .btn:not(.btn-ghost):not(.btn-danger):not(.btn-outline-secondary) svg{color:#000 !important}
+html.dark .btn:not(.btn-ghost):not(.btn-danger):not(.btn-outline-secondary):not(.btn-update){background:#fff !important;color:#000 !important;box-shadow:none}
+html.dark .btn:not(.btn-ghost):not(.btn-danger):not(.btn-outline-secondary):not(.btn-update) span,html.dark .btn:not(.btn-ghost):not(.btn-danger):not(.btn-outline-secondary):not(.btn-update) svg{color:#000 !important}
 html.dark .seg button.on{background:#fff;color:#000}
 html.dark .range-wrap input[type="range"]::-webkit-slider-thumb{background:#fff;border-color:#000;box-shadow:0 0 0 1px #fff}
 html.dark .range-wrap input[type="range"]::-moz-range-thumb{background:#fff;border:2px solid #000}
