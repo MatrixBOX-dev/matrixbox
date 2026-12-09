@@ -1,7 +1,7 @@
 from __main__ import wifi, pool
 import varinit, createhtml, microcontroller, json, ipaddress
 from varinit import *
-import random
+import random, gc
 
 mac = [hex(i) for i in wifi.radio.mac_address]
 id = "".join(mac)
@@ -258,7 +258,9 @@ FETCH_HOLD = 25
 NAME_HOLD = 10
 FETCH_EARLY = 6
 GAP_MAX = 3               # the longest time the message row stays empty while it waits for an update
-_smooth = {"idle": False, "fails": 0, "off": False, "dest_at": 0}
+_smooth = {"idle": False, "fails": 0, "off": False, "dest_at": 0,
+           "fn": None,      # the scroll view's frames, while it fetches (_scroll_idle)
+           "poll": 0.01}    # seconds per wait for the server's answer
 
 def ticker_moving():
     try: return bool(_ticker["loaded"] and not varinit.ticker_tg.hidden and not _ticker["gap_at"])
@@ -341,6 +343,7 @@ def _cell_bmp(key, height):
 
 def _fetch_idle():
     # Called while the board waits for the server: the moving parts of the list go on.
+    if _smooth["fn"]: return _smooth["fn"]()
     ticker_tick(_hold=False)
     dest_scroll_tick()
 
@@ -853,10 +856,7 @@ def disp_init():
 
 
 def refresh(times = 2):
-    # Station 2 of the scroll view (2X) is only on screen while the scroll view itself is.
-    if varinit.tg2b is not None:
-        _h = not (varinit.scroll2_on and varinit.tg3.y == 32)
-        if varinit.tg2b.hidden != _h: varinit.tg1b.hidden = _h; varinit.tg2b.hidden = _h
+    _layers_visibility()
     if "S2" in os.uname().machine:  # Träskylt:
         display.refresh(minimum_frames_per_second=0)
         return
@@ -973,15 +973,19 @@ def dk_search_stop(name, api_key):
 def _fetch_raw(host, port, request, idle=None):
     # Sends the request and returns everything the server answers (1024 empty bytes first, as
     # before). idle: called again and again while there is nothing to read yet.
-    cache = bytearray(1024)                                # MAX FILESIZE
+    # The pieces are kept apart and put together once at the end: a buffer grown piece by piece
+    # makes a new, bigger block each time, and on the board each block of some kilobytes can set
+    # off the memory's clean-up (about 0.2 s).
+    pieces = []
     try:
         with pool.socket() as s:
             s.settimeout(varinit.socket_timeout)
             s.connect((host, port))
+            if idle: idle()
             s.sendall(request)
             buff = bytearray(512)
             if idle:
-                s.settimeout(0.01)
+                s.settimeout(_smooth["poll"])
                 _end = time.monotonic() + varinit.socket_timeout
                 while True:
                     try: data = s.recv_into(buff)
@@ -992,16 +996,21 @@ def _fetch_raw(host, port, request, idle=None):
                             continue
                         raise
                     if not data: break
-                    cache += buff[:data]
+                    pieces.append(bytes(buff[:data]))
                     idle()
             else:
                 data = s.recv_into(buff)
                 while data:
-                    cache += buff[:data]
+                    pieces.append(bytes(buff[:data]))
                     data = s.recv_into(buff)
     except Exception as e:
         print("Socket error: ", e)
     except: print("Socket error")
+    cache = bytearray(1024 + sum(len(p) for p in pieces))      # MAX FILESIZE
+    pos = 1024
+    for p in pieces:
+        cache[pos:pos + len(p)] = p
+        pos += len(p)
     return cache
 
 def fetch_data(host, port=80, args="", headers = "", filetype="text"):
@@ -1022,6 +1031,7 @@ def fetch_data(host, port=80, args="", headers = "", filetype="text"):
     headers += "Version: " + "d" + str(varinit.version) + "\r\n"
     headers += "User: " + str(varinit.settings["user"]) + "\r\n"
     headers += "Temperature: " + str(round(microcontroller.cpu.temperature))
+    _bg_tick()
     print("-Fetching------------------------------------------------ ")
     print("■ HOST: ", host)
     print("■ ARGS: ", args)
@@ -1031,7 +1041,7 @@ def fetch_data(host, port=80, args="", headers = "", filetype="text"):
     # While the list is shown, the answer is read in short waits with the moving text stepped in
     # between (_fetch_idle). If that way of reading fails, the same request is made once more the
     # plain way; after three such cases in a row it stays switched off until the next start.
-    _idle = _fetch_idle if (_smooth["idle"] and not _smooth["off"]) else None
+    _idle = (_smooth["fn"] or _fetch_idle) if (_smooth["idle"] and not _smooth["off"]) else None
     cache = _fetch_raw(host, port, request, _idle)
     if _idle:
         if b"\r\n\r\n" in cache: _smooth["fails"] = 0
@@ -1047,8 +1057,15 @@ def fetch_data(host, port=80, args="", headers = "", filetype="text"):
             index = cache.find(separator)
             if index != -1: cache = cache[index+len(separator):]
             return cache
-        x = cache.decode("utf-8")
-        data = x.split("\r\n\r\n",1)[1]
+        # (the headers and the body found in the bytes and decoded each on its own: on the board,
+        # splitting the decoded text of the whole answer takes about 0.2 s)
+        _hdr = cache.find(b"\r\n\r\n")
+        x = cache[:_hdr].decode("utf-8") if _hdr >= 0 else cache.decode("utf-8")
+        _bg_tick()
+        if _hdr < 0: raise ValueError("no end of the headers")
+        data = cache[_hdr + 4:].decode("utf-8")
+        if _smooth["fn"]: _smooth["body"] = (cache, _hdr + 4, data)      # (see _loads_stepwise)
+        _bg_tick()
     except: print("Reading error")
     
     try:
@@ -1117,6 +1134,7 @@ def traffic_parser(data, traffic_type, num="1"):
             return _server_msg_row(data)
     except: pass
     for all in data["departures"]:
+        _bg_tick()                      # (the scroll view's frames go on meanwhile)
         if len(dataout) > _maxdest: break
         line = all["line"]
         if traffic_type != line["transport_mode"]: continue
@@ -1168,6 +1186,61 @@ def traffic_parser(data, traffic_type, num="1"):
                             dataout.append(dep)
     return dataout
 
+def _loads_stepwise(raw):
+    # json.loads() of the server's answer, one departure at a time, with the scroll view's frames
+    # in between (all 35 departures in one go stop the board for about 0.2 s). Anything not
+    # shaped as expected is read the usual way.
+    try:
+        _body = _smooth.pop("body", None)
+        if _body is not None and _body[2] is raw: b, off = _body[0], _body[1]    # the answer's own bytes
+        else: b, off = (raw.encode() if isinstance(raw, str) else bytes(raw)), 0
+        i = b.find(b'"departures"', off)
+        a = b.find(b'[', i) if i >= 0 else -1
+        if a < 0: return json.loads(raw)
+        items = []; pos = a + 1; n = len(b)
+        while True:
+            while pos < n and b[pos] in (32, 9, 10, 13, 44): pos += 1     # spaces, line ends, commas
+            if pos >= n: return json.loads(raw)
+            if b[pos] == 93: break                                        # ]
+            if b[pos] != 123: return json.loads(raw)                      # {
+            end = _obj_end(b, pos)
+            if end < 0: return json.loads(raw)
+            _bg_tick()
+            items.append(json.loads(b[pos:end + 1].decode()))
+            pos = end + 1
+            _bg_tick()
+        data = json.loads((b[off:a] + b"[]" + b[pos + 1:]).decode())
+        data["departures"] = items
+        return data
+    except Exception as e:
+        print("stepwise json:", e)
+        return json.loads(raw)
+
+def _obj_end(b, i):
+    # Index of the } that closes the { at i; braces inside strings (and escaped quotes) do not count.
+    depth = 0
+    while True:
+        q = b.find(b'"', i); o = b.find(b'{', i); c = b.find(b'}', i)
+        if c < 0: return -1
+        k = c
+        if 0 <= o < k: k = o
+        if 0 <= q < k: k = q
+        if k == q:
+            e = q + 1
+            while True:
+                e = b.find(b'"', e)
+                if e < 0: return -1
+                j = e - 1; nb = 0
+                while b[j] == 92: nb += 1; j -= 1                   # backslashes before the quote
+                if nb % 2 == 0: break
+                e += 1
+            i = e + 1
+        elif k == o: depth += 1; i = o + 1
+        else:
+            depth -= 1
+            if depth == 0: return c
+            i = c + 1
+
 FETCH_FAILS_BEFORE_FAULT = 3      # calls to the server that have to fail in a row...
 FETCH_STALE_SECONDS = 300         # ...and how old the loaded departures have to be, before a fault text shows
 
@@ -1211,7 +1284,9 @@ def get_departure(num = "1", dataout = [["1", "Data error...","","",""]], _singl
     else:
       _held = False
       try: 
+        _bg_tick()
         temperature_check()
+        _bg_tick()
         _stn = varinit.settings["stations"][num]
         _dk_key = str(varinit.settings.get("dk_api_key", "")).strip()
         if _dk_key and _stn["country"].lower() == "dk" and _stn["operator"].lower() == "dk_rt":
@@ -1219,7 +1294,10 @@ def get_departure(num = "1", dataout = [["1", "Data error...","","",""]], _singl
             data = dk_load_departures(str(_stn["siteid"]), _dk_key)
         else:
             _data = fetch_data(*data_server(), args='/get_departures?country=' + _stn["country"] + '&operator=' + _stn["operator"] + "&station=" + str(_stn["siteid"]))
-            if _data: data = json.loads(_data)
+            if _data:
+                _bg_tick()
+                data = _loads_stepwise(_data) if _smooth["fn"] else json.loads(_data)
+                _bg_tick()
             else:
                 data = _held_departures(num)
                 if data is None:
@@ -1325,6 +1403,8 @@ def _seg_colour(setting, old_key, old_default):
     if _v in _SEG_CODE: return _SEG_CODE[_v]
     return 2 if int(varinit.settings.get(old_key, old_default)) else 1
 
+_top_defer = None     # a list while the scroll view prepares a row: the top row's texts go there (_compose)
+
 def reformat_data(trainlist, colored=False):
     def top_screen_filter(tlist):
         try: tlist[1] = tlist[1][:line_len()]
@@ -1337,8 +1417,12 @@ def reformat_data(trainlist, colored=False):
             if tlist[2] in station_names_dict:
                 tlist[2] = station_names_dict[tlist[2]]
             else: 
+                _w = strlen(tlist[2])         # (measured again only when a replacement changed it)
                 for items in dicts.replace_list_destinations:
-                    if strlen(tlist[2]) > 75: tlist[2] = tlist[2].replace(items[0], items[1])
+                    if _w > 75:
+                        _bg_tick()
+                        _r = tlist[2].replace(items[0], items[1])
+                        if _r != tlist[2]: tlist[2] = _r; _w = strlen(_r)
 
         # Keep the top row non-scrolling text from colliding with minutes-left text.
         # Measure widths with the top-row (large) font so fitting is stable.
@@ -1357,6 +1441,7 @@ def reformat_data(trainlist, colored=False):
         # First consume extra gap before touching destination text.
         while len(spacing) > 1 and _strlen_top(tlist[1] + spacing + tlist[2]) > max_left_w:
             spacing = spacing[:-1]
+            _bg_tick()
 
         max_dest_w = max_left_w - _strlen_top(tlist[1] + spacing)
         if max_dest_w < 0:
@@ -1369,6 +1454,7 @@ def reformat_data(trainlist, colored=False):
                 trimmed = tlist[2]
                 while trimmed and _strlen_top(trimmed + ".") > max_dest_w:
                     trimmed = trimmed[:-1]
+                    _bg_tick()
                 tlist[2] = trimmed + ("." if trimmed and trimmed != tlist[2] else "")
 
         offs = varinit.if_long - (strlen(tlist[3]) + strlen(tlist[1] + spacing + tlist[2]))
@@ -1379,13 +1465,19 @@ def reformat_data(trainlist, colored=False):
         _mc = _seg_char(2 if varinit.rotated else _seg_colour("mins_color", "listcolor_time", 0))
         _lc = _seg_char(_seg_colour("line_color", "listcolor", 1))
         _dc = _seg_char(_SEG_CODE.get(varinit.settings.get("dest_color"), 1))
-        renderstring(offs*BLANK + _mc + tlist[3], 1)
-        renderstring(_lc + tlist[1] + spacing + _dc + tlist[2], 1)
+        if _top_defer is not None:
+            _top_defer.append(offs*BLANK + _mc + tlist[3]); _top_defer.append(_lc + tlist[1] + spacing + _dc + tlist[2])
+        else:
+            renderstring(offs*BLANK + _mc + tlist[3], 1)
+            renderstring(_lc + tlist[1] + spacing + _dc + tlist[2], 1)
 
         return trainlist[1:]
     spacing = "" if varinit.if_long == 128 else BLANK * 2
     long_buffer = BLANK * 120 if varinit.if_long > 128 else ""
-    if not len(trainlist):                                                                             
+    if not len(trainlist):
+        if _top_defer is not None:
+            _top_defer.append(None)       # (an empty top row; the scroll view clears the bottom row itself)
+            return varinit.text[6]
         cls(top)
         cls(bottom)
         return varinit.text[6]
@@ -1400,10 +1492,80 @@ def reformat_data(trainlist, colored=False):
             _lc = _seg_char(_seg_colour("line_color", "listcolor", 1))
             _dc = _seg_char(_SEG_CODE.get(varinit.settings.get("dest_color"), 1))
             _mc = _seg_char(2 if varinit.rotated else _seg_colour("mins_color", "listcolor_time", 0))
-        return long_buffer + "         ".join(["  ".join([_lc + a[1][:line_len()] + (spacing * 2), _dc + a[2] + (6 * spacing), _mc + (a[7] if len(a) > 7 else "") + a[3] + (varinit.settings["mins"] if not varinit.settings["clocktime"] else "") + (spacing * 10)]) for a in top_screen_filter(trainlist[0])])
+        _parts = []
+        for a in top_screen_filter(trainlist[0]):
+            _bg_tick()
+            _parts.append("  ".join([_lc + a[1][:line_len()] + (spacing * 2), _dc + a[2] + (6 * spacing), _mc + (a[7] if len(a) > 7 else "") + a[3] + (varinit.settings["mins"] if not varinit.settings["clocktime"] else "") + (spacing * 10)]))
+        return long_buffer + "         ".join(_parts)
 
-def renderstring(_string, screen_partition = 0, min = 0, slow = 0, invertcolor = 0, shading=False, smallfont=False, sys_msg=False, shade=False, large=False, _cls=False, _refresh=False, ontop=False, block=False, logo=False, mini=False, start_x=0, clip_x=None, target_bmp=None, target_offs=None):
-    
+def renderstring(_string, *args, **kwargs):
+    # Draws the text at once and returns its width in pixels.
+    res = [0]
+    for _ in _render_iter(res, _string, *args, **kwargs): pass
+    return res[0]
+
+# ── Glyphs ────────────────────────────────────────────────────────────────────────────────
+# Setting a bitmap's pixels one by one from Python takes about 2 ms per column on the board
+# (1.2 s for a row of departures). Each glyph is therefore drawn once, in the colours it is
+# used in, into a small bitmap of its own, and copied from there (bitmaptools.blit, about
+# 0.2 ms). Only into the display's own bitmaps, which take every colour of the palette.
+_GLYPHS = {}
+GLYPHS_MAX = 600
+
+def _fast_target(bmp):
+    if bitmaptools is None: return False
+    for b in (top, bottom, topbottom, varinit.top2, varinit.bottom2, getattr(varinit, "overlay_bmp", None)):
+        if b is bmp: return True
+    for b in _scroll_name["bmp"].values():
+        if b is bmp: return True
+    for b in _sf["spare"].values():
+        if b is bmp: return True
+    return False
+
+def _glyph(font, character, _map, inv):
+    # The glyph as renderstring() draws it, pixel for pixel (None for a glyph without columns,
+    # False when it has to be drawn pixel by pixel).
+    long1 = varinit.settings["long"] == 1
+    fno = -1
+    for i in range(len(fonts)):
+        if fonts[i] is font: fno = i
+    if fno < 0: return False                 # not one of the app's fonts: drawn pixel by pixel
+    key = (fno, character, _map, inv, long1)
+    if key in _GLYPHS: return _GLYPHS[key]
+    if len(_GLYPHS) >= GLYPHS_MAX: _GLYPHS.clear()
+    fg = font[character]
+    gw, fh = fg[0], font["fontheight"]
+    g = None
+    if gw > 0:
+        g = displayio.Bitmap(gw, fh, 10)
+        color = 0
+        for width in range(gw):
+            for height in range(fh):
+                if isinstance(fg[1], int):
+                    try: color = (fg[height+1] >> (gw - width)) & 1
+                    except: pass
+                    if inv: color = 1 - color
+                    if _map: color = _map[1] if int(color) else _map[0]
+                    c = color
+                else:
+                    c = int(fg[height+1][width])
+                    if long1 and c == 5: c = 1
+                try: g[width, height] = c
+                except: pass
+    _GLYPHS[key] = g
+    return g
+
+def _glyph_blit(bmp, g, x, y, clip_x):
+    x1, x2 = 0, g.width
+    if clip_x is not None and clip_x - x < x2: x2 = clip_x - x
+    if x + x2 > bmp.width: x2 = bmp.width - x
+    if x < 0: x1 = -x
+    if x2 <= x1 or y >= bmp.height: return
+    bitmaptools.blit(bmp, g, x + x1, y, x1=x1, y1=0, x2=x2, y2=g.height)
+
+def _render_iter(res, _string, screen_partition = 0, min = 0, slow = 0, invertcolor = 0, shading=False, smallfont=False, sys_msg=False, shade=False, large=False, _cls=False, _refresh=False, ontop=False, block=False, logo=False, mini=False, start_x=0, clip_x=None, target_bmp=None, target_offs=None):
+    # renderstring(), one character per step: yields after each character, so the scroll view
+    # can draw its next text a little at a time between two frames. res[0]: the width in pixels.
     if varinit.settings["long"] == -1: 
         mini = True
     # Rotated or 64 pixels wide: the mini font, except for the rows of a list drawn in the Small
@@ -1462,6 +1624,7 @@ def renderstring(_string, screen_partition = 0, min = 0, slow = 0, invertcolor =
     shading_width = 15
     _write_bmp = target_bmp if target_bmp is not None else screen_location[screen_partition]
     _write_offs = target_offs if target_offs is not None else offs
+    _fast = not slow and _fast_target(_write_bmp)
     
     if not sys_msg and int(varinit.settings["listcolor"]): shade = True
     if not sys_msg and wifi.radio.connected == False: 
@@ -1485,77 +1648,102 @@ def renderstring(_string, screen_partition = 0, min = 0, slow = 0, invertcolor =
         if character == LOGO_CHAR and LOGO_CHAR not in font: character = "%"
         if not character in font: character = "_"
         _map = _color if _seg_pal is None else (0, _seg_pal)
-        
-        for width in range(font[character][0]):
-            for height in range(font["fontheight"]):
-                invertedwidth = font[character][0] - width
-                if isinstance(font[character][1],int):
-                    try: color = (font[character][height+1] >> invertedwidth) & 1
-                    except: color = color
+        _g = _glyph(font, character, _map, invertcolor == 2) if _fast else False
+        if _g is not False:
+            if _g is not None: _glyph_blit(_write_bmp, _g, pixwidth, _write_offs, clip_x)
+        else:
+          for width in range(font[character][0]):
+              for height in range(font["fontheight"]):
+                  invertedwidth = font[character][0] - width
+                  if isinstance(font[character][1],int):
+                      try: color = (font[character][height+1] >> invertedwidth) & 1
+                      except: color = color
                     
-                    #if logo and color == 1: color = 5
-                    #if invertcolor and int(varinit.settings["listmode"]) and pixwidth > 98: color = 1 - color
-                    if invertcolor == 2: color = 1 - color
-                    if _map:
-                        if not int(color): color = _map[0]
-                        else: color = _map[1]
-                    if clip_x is None or width + pixwidth < clip_x:
-                        try: _write_bmp[width+pixwidth,(height)+_write_offs] = color
-                        except: pass
-                else: 
-                    __color = int(font[character][height+1][width])
-                    if varinit.settings["long"] == 1:
-                        if __color == 5: __color = 1
+                      #if logo and color == 1: color = 5
+                      #if invertcolor and int(varinit.settings["listmode"]) and pixwidth > 98: color = 1 - color
+                      if invertcolor == 2: color = 1 - color
+                      if _map:
+                          if not int(color): color = _map[0]
+                          else: color = _map[1]
+                      if clip_x is None or width + pixwidth < clip_x:
+                          try: _write_bmp[width+pixwidth,(height)+_write_offs] = color
+                          except: pass
+                  else: 
+                      __color = int(font[character][height+1][width])
+                      if varinit.settings["long"] == 1:
+                          if __color == 5: __color = 1
                     
-                    if clip_x is None or width + pixwidth < clip_x:
-                        try: _write_bmp[width+pixwidth,(height)+_write_offs] = __color
-                        except: pass
-            if slow: varinit.display.refresh(minimum_frames_per_second=0)
+                      if clip_x is None or width + pixwidth < clip_x:
+                          try: _write_bmp[width+pixwidth,(height)+_write_offs] = __color
+                          except: pass
+              if slow: varinit.display.refresh(minimum_frames_per_second=0)
         if isinstance(font[character][1],int):
             pixwidth += font[character][0]
         else: pixwidth += len(font[character][1])
+        yield
     if _refresh: refresh()
     if sys_msg: varinit.currentfont = font_before
-    return(pixwidth)
+    res[0] = pixwidth
 
 # ── Station name in the scroll view ("Periodically show station name") ────────────────────
-# The name takes the top row of the station (rows 1 and, on a 2X with two stations, row 3) for
-# SCROLL_NAME_SECS, centred, while the departures below keep moving. The top row then shows
-# the first departure again.
+# The name covers the top row of the station (row 1 and, on a 2X with two stations, row 3) for
+# SCROLL_NAME_SECS, centred, while the departures below keep moving. It is drawn once into a
+# layer of its own just above that row, so showing it and taking it away again costs nothing.
 SCROLL_NAME_SECS = 3
-_scroll_name = {"until": 0, "saved": {}}
+_scroll_name = {"until": 0, "tg": {}, "bmp": {}, "text": {}}
 
-def _scroll_name_draw(bmp, num):
+def _name_layer(num):
+    tg = _scroll_name["tg"].get(num)
+    if tg is None:
+        if num == "1": _g = varinit.group[0]                  # the group of row 1
+        else: _g = getattr(varinit, "scroll2_group", None)    # the group of rows 3 and 4
+        if _g is None: return None
+        bmp = displayio.Bitmap(min(top.width, varinit.if_long), 16, 10)   # (the row's bitmap is wider than the screen)
+        tg = displayio.TileGrid(bmp, pixel_shader=palette, x=0, y=0 if num == "1" else 32)
+        tg.hidden = True
+        _g.append(tg)
+        _scroll_name["tg"][num] = tg; _scroll_name["bmp"][num] = bmp
+    return tg
+
+def _scroll_name_iter(num):
+    # Draws the station's name into its layer, if it is not there yet (a generator: one character
+    # per step). Returns at once when there is nothing to draw.
     if "demo" in os.listdir(): name = "%-Skylt.se" if num == "1" else ""
     else: name = str(varinit.settings["stations"][num]["mystation"]).strip()
+    tg = _name_layer(num)
+    if tg is None or not name: return
+    key = _top_colour() + name
+    if _scroll_name["text"].get(num) == key: return
+    bmp = _scroll_name["bmp"][num]
     font = fonts[0]
-    w = min(bmp.width, varinit.if_long)          # the bitmap is wider than the screen
+    w = bmp.width
     while name and _text_width(name, font) > w - 4: name = name[:-1]
-    if not name: return
-    keep = displayio.Bitmap(bmp.width, bmp.height, 16)
-    if not _copy_window(keep, bmp, 0, 0, 0, bmp.width): return
-    _scroll_name["saved"][num] = (bmp, keep)
-    x = max(0, (w - _text_width(name, font)) // 2)
-    if num == "2": varinit.scroll_target = (varinit.top2, varinit.bottom2)
-    try: renderstring(_top_colour() + name, 1, 0, large=True, _cls=bmp, start_x=x)
-    finally: varinit.scroll_target = None
+    bmp.fill(0)
+    _scroll_name["text"][num] = None
+    for _ in _render_iter([0], _top_colour() + name, 1, 0, large=True, target_bmp=bmp,
+                          start_x=max(0, (w - _text_width(name, font)) // 2)): yield
+    _scroll_name["text"][num] = key
+
+def _scroll_name_draw(num):
+    if "n" + num in _sf["jobs"]:
+        while "n" + num in _sf["jobs"]: _job_step("n" + num)
+    else:
+        for _ in _scroll_name_iter(num): pass
+    tg = _scroll_name["tg"].get(num)
+    if tg is not None and _scroll_name["text"].get(num): tg.hidden = False
 
 def scroll_name_show():
     varinit.scroll_name_due = False
-    _scroll_name["saved"] = {}
     _scroll_name["until"] = time.monotonic() + SCROLL_NAME_SECS
-    _scroll_name_draw(top, "1")
-    if scroll_two() and varinit.top2 is not None and varinit.scroll2_on: _scroll_name_draw(varinit.top2, "2")
-    refresh()
+    _scroll_name_draw("1")
+    if scroll_two() and varinit.scroll2_on: _scroll_name_draw("2")
+
+def scroll_name_hide():
+    _scroll_name["until"] = 0
+    for tg in _scroll_name["tg"].values(): tg.hidden = True
 
 def _scroll_name_tick():
-    late = time.monotonic() - _scroll_name["until"]
-    if late < 0: return
-    # Put the first departures back (not when the scroll view was left in between).
-    if late < 5:
-        for bmp, keep in _scroll_name["saved"].values(): _copy_window(bmp, keep, 0, 0, 0, bmp.width)
-    _scroll_name["until"] = 0
-    _scroll_name["saved"] = {}
+    if time.monotonic() >= _scroll_name["until"]: scroll_name_hide()
 
 def scroll_two():
     # Two stations in the scroll view: 2X only (128x64, not rotated), with "Multiple stations" on
@@ -1572,6 +1760,7 @@ def _scroll2_layers():
     varinit.tg1b.hidden = True; varinit.tg2b.hidden = True
     _g = displayio.Group()
     _g.append(varinit.tg1b); _g.append(varinit.tg2b)
+    varinit.scroll2_group = _g
     # above the (empty) list layer, below everything drawn on top
     _above = []
     while len(varinit.group) > 3: _above.insert(0, varinit.group.pop())
@@ -1579,34 +1768,320 @@ def _scroll2_layers():
     for _layer in _above: varinit.group.append(_layer)
 
 def scroll_second(message=None):
-    # Draws rows 3 and 4: the departures of station 2, or a traffic message on the last row.
-    _scroll2_layers()
-    if message is None: cls(varinit.top2)       # a message leaves the next departure above it in place
-    cls(varinit.bottom2)
-    varinit.scroll_target = (varinit.top2, varinit.bottom2)
-    try:
-        if message is not None: _data = [["1", str(message), "***", "", ""]]
-        else: _data = get_departure(num="2")
-        _text = reformat_data(_data, colored=True) if _data else varinit.text[6]
-        varinit.scrollsum2 = renderstring(_text, large=True)
-    except Exception as e:
-        print("Scroll, station 2:", e)
-        varinit.scrollsum2 = 0
-    varinit.scroll_target = None
-    varinit.tg2b.x = varinit.if_long
-    varinit.scroll2_on = True
-    if message is None and _scroll_name["until"]: _scroll_name_draw(varinit.top2, "2")
+    # A traffic message for the last row (2X with two stations). It follows the departures
+    # that are moving there now.
+    if message is not None: _sf["msg4"] = str(message)
 
-def scroll_second_tick():
-    # Every turn of the main loop in the scroll view: moves the last row one pixel.
+# ── Scroll view: a steady frame clock ─────────────────────────────────────────────────────
+# Every SCROLL_FRAME seconds (twice that at "Low" scroll speed) the moving rows go one pixel to
+# the left and the screen is refreshed once. Everything else is done in the time between two
+# frames, never instead of one:
+# - The next text of a row is fetched SCROLL_PREP seconds before the row is empty, while the
+#   rows keep moving (fetch_data and traffic_parser call _scroll_idle while they work).
+# - When the row is empty it starts over, and its new text is drawn into it a few characters
+#   per frame, well ahead of the part that is coming onto the screen.
+# - Station 2 (rows 3 and 4 of a 2X) is fetched at most every updatedelay seconds, as station 1.
+# A row never changes its text in the middle of a pass.
+SCROLL_FRAME = 0.04
+SCROLL_PREP = 10
+GC_EVERY = 20             # seconds: the memory's clean-up runs when row 1 starts over (every pass, as a rule)
+_sf = {"next": None, "jobs": {}, "pending": {}, "prepped": {}, "busy": False, "gc_at": 0, "spare": {},
+       "prep_due": None, "prep_left": 0,
+       "s2_at": None, "s2_data": None, "msg4": None, "show4": None}
+
+# The frame clock counts in the board's milliseconds (a small number: reading it leaves nothing
+# for the memory's clean-up, as time.monotonic_ns() does). It wraps after 2**29 ms.
+try: from supervisor import ticks_ms as _ticks
+except ImportError: _ticks = lambda: (time.monotonic_ns() // 1000000) & 0x1FFFFFFF
+def _tdiff(a, b): return ((a - b + 0x10000000) & 0x1FFFFFFF) - 0x10000000
+def _tadd(a, ms): return (a + ms) & 0x1FFFFFFF
+
+def _period_ms():
+    return int(SCROLL_FRAME * 1000) * scroll_factor()
+
+def _row_tg(r): return varinit.tg2 if r == "1" else varinit.tg2b
+def _row_sum(r): return varinit.scrollsum if r == "1" else varinit.scrollsum2
+def _set_sum(r, w):
+    if r == "1": varinit.scrollsum = w
+    else: varinit.scrollsum2 = w
+
+def _layers_visibility():
+    # Station 2 of the scroll view (2X) is only on screen while the scroll view itself is.
+    if varinit.tg2b is not None:
+        _h = not (varinit.scroll2_on and varinit.tg3.y == 32)
+        if varinit.tg2b.hidden != _h: varinit.tg1b.hidden = _h; varinit.tg2b.hidden = _h
+        if _h and "2" in _scroll_name["tg"]: _scroll_name["tg"]["2"].hidden = True
+    if _scroll_name["until"] and varinit.tg3.y != 32: scroll_name_hide()
+
+# Drawing in the background: "1" and "2" are the moving texts of rows 2 and 4 (drawn from the left
+# while they come onto the screen), "1t" and "2t" the next top rows, in a spare bitmap each.
+JOB_KEYS = ("1", "2", "1t", "2t", "n1", "n2")     # (n1, n2: the station names, see _scroll_name_iter)
+
+def _job_start(r, text, bmp):
+    bmp.fill(0)
+    res = [0]
+    _sf["jobs"][r] = (_render_iter(res, text, large=True, target_bmp=bmp), res)
+    _set_sum(r, 100000)                  # its end is known once it is drawn
+    until = _tadd(_ticks(), 3)
+    while r in _sf["jobs"] and _tdiff(until, _ticks()) > 0: _job_step(r)
+
+def _job_step(key):
+    gen, res = _sf["jobs"][key]
+    try:
+        next(gen); next(gen)             # two characters
+    except StopIteration:
+        del _sf["jobs"][key]
+        if res is not None: _set_sum(key, res[0])
+
+def _jobs_work(until):
+    # The drawings take turns, two characters each, until the given tick.
+    jobs = _sf["jobs"]
+    while jobs:
+        for key in JOB_KEYS:
+            if key in jobs:
+                if _tdiff(until, _ticks()) <= 0: return
+                gen, res = jobs[key]
+                try:
+                    next(gen); next(gen)
+                except StopIteration:
+                    del jobs[key]
+                    if res is not None: _set_sum(key, res[0])
+
+def _spare(r):
+    b = _sf["spare"].get(r)
+    if b is None:
+        b = displayio.Bitmap(top.width, 16, 10)
+        _sf["spare"][r] = b
+    return b
+
+def _top_bmp(r): return top if r == "1" else varinit.top2
+
+def _ops_iter(ops, bmp):
+    # The top row's texts, one after the other into bmp, as reformat_data() draws them.
+    bmp.fill(0)
+    for op in ops:
+        if op is None: bmp.fill(0); continue
+        for _ in _render_iter([0], op, 1, target_bmp=bmp): yield
+
+def _compose(r, kind, data):
+    # The moving text of the row's next pass. Its top row (when it changes) is drawn into a spare
+    # bitmap in the background and copied into place when the row starts over.
+    global _top_defer
+    ops = None
+    if kind == "msg":
+        # (the departure above a message stays)
+        text = reformat_data([["1", str(data), "***", "", ""]], colored=(r == "2"))
+    elif r == "2" and not data:
+        text = varinit.text[6]; ops = []
+    else:
+        _top_defer = []
+        try: text = reformat_data(data, colored=True)
+        finally: ops = _top_defer; _top_defer = None
+        if r == "1" and not ops: ops = None            # a status text: row 1 stays as it is
+    if ops is not None: _sf["jobs"][r + "t"] = (_ops_iter(ops, _spare(r)), None)
+    return text, ops is not None
+
+def _frame_due(now, period):
+    # The tick of the frame to show now: the planned one, or now if the plan is far off.
+    nxt = _sf["next"]
+    if nxt is None or not -period <= _tdiff(now, nxt) <= 3 * period: return now
+    return nxt
+
+def scroll_frame():
+    # One turn of the main loop in the scroll view (code.py): waits for the next frame, drawing
+    # meanwhile, then moves the rows one pixel.
+    period = _period_ms()
+    nxt = _frame_due(_ticks(), period)
+    if _sf["jobs"]: _jobs_work(_tadd(nxt, -3))
+    rest = _tdiff(nxt, _ticks())
+    # time.sleep() on the board wakes up in steps of about 10 ms: the last of the wait is
+    # counted out on the millisecond clock.
+    if rest > 12: time.sleep((rest - 10) / 1000)
+    while _tdiff(nxt, _ticks()) > 0: pass
+    _sf["next"] = _tadd(nxt, period)
+    _scroll_step()
+    _scroll_rows(True)
+    # The next text of a row, when due (see _row_logic): fetched here, at the top of the frame,
+    # so that what runs during the fetch (_scroll_idle) does not go deep into the Python stack.
+    r = _sf.get("prep_due")
+    if r:
+        _sf["prep_due"] = None
+        _prep_guarded(r, _sf.get("prep_left", 0))
+
+def _scroll_idle():
+    # Called again and again while the board waits for the server or reads its answer: moves
+    # the rows and goes on drawing their texts, nothing else. A row that runs empty meanwhile
+    # starts over once the fetch is done. (Anything going wrong here must not break the fetch.)
+    try:
+        now = _ticks()
+        period = _period_ms()
+        nxt = _frame_due(now, period)
+        rest = _tdiff(nxt, now)
+        if rest > 0:
+            if _sf["jobs"] and rest > 3: _jobs_work(_tadd(now, min(2, rest - 3)))
+            return
+        _sf["next"] = _tadd(nxt, period)
+        _scroll_step()
+    except Exception as e: print("Scroll, frame during a fetch:", e)
+
+def _bg_tick():
+    f = _smooth.get("fn")
+    if f: f()
+
+def _scroll_step():
+    varinit.tg2.x -= 1
+    if varinit.scroll2_on and varinit.tg2b is not None: varinit.tg2b.x -= 1
     if _scroll_name["until"]: _scroll_name_tick()
-    if not scroll_two() or varinit.shared["loop_counter"] <= 0:
+    _layers_visibility()
+    display.refresh(minimum_frames_per_second=0)
+
+def _scroll_rows(prep):
+    lc = varinit.shared["loop_counter"]
+    if lc <= 0:
+        varinit.scroll2_on = False
+        if _sf["busy"]: return
+        if lc == 0 and prep and (time.monotonic() > varinit.shared["scroll_timer"] + varinit.updatedelay
+                                 or varinit.tg2.x < -varinit.scrollsum):
+            # The first departures (after the start-up pages, or after a change of the settings):
+            # fetched while the text on row 2 goes on, then row 2 starts over with them.
+            varinit.shared["loop_counter"] = 1
+            for k in ("1", "1t"): _sf["jobs"].pop(k, None)
+            _sf["pending"].pop("1", None); _sf["prepped"]["1"] = True
+            varinit.shared["scroll_timer"] = 0
+            _prep_guarded("1", 0)
+            _row_end("1")
+        elif varinit.tg2.x < -varinit.scrollsum: scroll_mode()      # the next start-up page
+        return
+    _row_logic("1", prep)
+    if not scroll_two():
         varinit.scroll2_on = False
         return
-    if not varinit.scroll2_on or varinit.tg2b.x < -varinit.scrollsum2: scroll_second()
-    else: varinit.tg2b.x -= 1
+    if varinit.scroll2_on: _row_logic("2", prep)
+    elif prep and not _sf["busy"]:
+        # Rows 3 and 4 start: station 2's departures are fetched while rows 1 and 2 go on.
+        _scroll2_layers()
+        _sf["s2_at"] = None; _sf["show4"] = None
+        _sf["jobs"].pop("2", None); _sf["pending"].pop("2", None)
+        _prep_guarded("2", 0)
+        varinit.scroll2_on = True
+        _row_end("2")
+
+def _row_logic(r, prep):
+    if r in _sf["jobs"]: return
+    left = _row_tg(r).x + _row_sum(r)      # pixels until the row is empty
+    if left < 0:
+        _row_end(r)
+        return
+    if prep and not _sf["busy"] and not _sf["prepped"].get(r) and r not in _sf["pending"] \
+            and not _sf.get("prep_due") and left * SCROLL_FRAME * scroll_factor() <= SCROLL_PREP:
+        _sf["prepped"][r] = True
+        _sf["prep_due"] = r; _sf["prep_left"] = left         # (scroll_frame fetches it)
+
+def _prep_guarded(r, left):
+    _sf["busy"] = True
+    _smooth["fn"] = _scroll_idle; _smooth["idle"] = True; _smooth["poll"] = 0.003
+    try:
+        c = _prep(r, left)
+        if c:
+            text, has_top = _compose(r, c[0], c[1])
+            _sf["pending"][r] = (c[0], text, has_top, c[2], c[3])
+        if int(varinit.settings.get("show_my_station", 0)) and ("n" + r) not in _sf["jobs"]:
+            _sf["jobs"]["n" + r] = (_scroll_name_iter(r), None)
+    except Exception as e: print("Scroll, next text:", e)
+    finally:
+        _sf["busy"] = False
+        _smooth["fn"] = None; _smooth["idle"] = False; _smooth["poll"] = 0.01
+
+def _rows_copy(data):
+    # (reformat_data() changes the rows it is given)
+    try: return [list(x) for x in data]
+    except Exception: return data
+
+def _prep(r, left):
+    # What the row shows on its next pass: (kind, data, status text, after a message), or None
+    # for the same text once more.
+    now = time.monotonic()
+    if r == "2":
+        if _sf["msg4"] is not None:
+            m = _sf["msg4"]; _sf["msg4"] = None
+            return ("msg", m, False, False)
+        if _sf["s2_at"] is None or now - _sf["s2_at"] >= varinit.updatedelay:
+            # get_departure() marks a status text (instead of departures) in active_message
+            before = varinit.active_message; varinit.active_message = False
+            try: data = get_departure(num="2")
+            finally: status = varinit.active_message; varinit.active_message = before
+            _sf["s2_at"] = None if status else time.monotonic()
+            _sf["s2_data"] = _rows_copy(data)
+        elif _sf["show4"] == "msg": data, status = _rows_copy(_sf["s2_data"]), False
+        else: return None                               # the same departures once more
+        return ("dep", data, status, False)
+    after_msg = varinit.active_message
+    # New departures when the loaded ones are due for an update before the middle of the next
+    # pass (a row does not change in the middle of a pass, so waiting would mean a whole pass more).
+    _pass = (varinit.if_long + varinit.scrollsum) * SCROLL_FRAME * scroll_factor()
+    if not after_msg and now + (left * SCROLL_FRAME * scroll_factor()) + _pass / 2 <= varinit.shared["scroll_timer"] + varinit.updatedelay:
+        return None                                     # not due: the same departures once more
+    if not after_msg:
+        if now > varinit.ad_timer + varinit.ad_delay * 60 and varinit.shared["nightcount"] < 2:
+            try:
+                ad = ad_message()
+                if ad: return ("msg", ad, False, False)
+            except Exception as e: print("Scroll, ad:", e)
+        elif now > varinit.deviations_timer + (varinit.deviations_delay * 60) \
+                and int(varinit.settings["show_msgs"]) and varinit.shared["nightcount"] < 2 \
+                and varinit.settings["stations"]["1"]["operator"] in ["sl","vt"]:
+            if scroll_two():
+                # two stations: the message goes on the last row, station 1 keeps its departures
+                try: _sf["msg4"] = str(get_deviations())
+                except Exception as e: print("Scroll, message:", e)
+                varinit.deviations_timer = now
+            else:
+                try: m = get_deviations()
+                except: m = " "
+                varinit.deviations_timer = now
+                return ("msg", m, False, False)
+    before = varinit.active_message; varinit.active_message = False
+    try: data = get_departure(num="1")
+    finally: status = varinit.active_message; varinit.active_message = before
+    return ("dep", data, status, after_msg)
+
+def _row_end(r):
+    # The row is empty: it starts over at the right edge, with its new text if there is one.
+    _row_tg(r).x = varinit.if_long
+    _sf["prepped"][r] = False
+    c = _sf["pending"].pop(r, None)
+    if r == "1":
+        nightcheck()
+        varinit.tg1.y, varinit.tg2.y, varinit.tg3.y = 0, 16, 32
+        cls(topbottom)
+    if c is None: return
+    kind, text, has_top, status, after_msg = c
+    if has_top:
+        while r + "t" in _sf["jobs"]: _job_step(r + "t")          # (drawn long before, as a rule)
+        _copy_window(_top_bmp(r), _spare(r), 0, 0, 0, top.width)
+    if r == "2":
+        _sf["show4"] = kind
+        _job_start("2", text, varinit.bottom2)
+        return
+    if after_msg or varinit.active_message:
+        varinit.active_message = False
+        varinit.deviations_timer = time.monotonic()
+    varinit.active_message = True if kind == "msg" else status
+    _job_start("1", text, bottom)
+    varinit.shared["scroll_timer"] = time.monotonic() + random.randint(0, 10)
+    if varinit.scroll_name_due: scroll_name_show()
+    # The memory's clean-up stops everything for about 0.2 s. On its own it comes about once a pass
+    # (each fetch leaves a lot behind), at any moment; this way it comes while row 2 has just
+    # started over and is still empty (with two stations, only row 4 stands still).
+    if time.monotonic() - _sf["gc_at"] >= GC_EVERY:
+        _sf["gc_at"] = time.monotonic()
+        gc.collect()
 
 def scroll_mode():
+    # The start-up pages, and the first departures after a change of the settings (at once). In
+    # between, rows 1 and 2 start over through the frame clock (_row_end).
+    for k in ("1", "1t"): _sf["jobs"].pop(k, None)
+    _sf["pending"].pop("1", None); _sf["prepped"]["1"] = False
     if varinit.matrix.height == 64: microcontroller.cpu.frequency = 180000000
     if varinit.if_long > 128: version_delay(slowdown=2)
     nightcheck()

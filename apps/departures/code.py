@@ -69,11 +69,13 @@ while not varinit.exit:
     if varinit.settings["listmode"] and not varinit.tg3.y == 0: functions.switch(force=False, _cls=bottom, animate=False)
     varinit.first_start = False
     if stop_wifi and not __import__("__main__").settings.get("keep_setup_network", 1): wifi.radio.stop_ap()
-    x = 1
+    x = 1; _skin = get_skin()
     while wifi.radio.connected == True and not varinit.exit:            # MAINLOOP ###########################
-        x = 1 - x
-        if x: 
-            ampule.listen(socket)
+        # The button every second turn. The web page too, but in the scroll view every fourth (a turn
+        # there is one frame, and each look at the web page leaves garbage for the memory's clean-up).
+        x = (x + 1) % 4
+        if not x % 2:
+            if not x or _skin != "scroll": ampule.listen(socket)
             check_button()
         if low_fetch():              # screen dark: nothing to fetch or draw; web page and button stay live
             time.sleep(0.02)
@@ -86,12 +88,8 @@ while not varinit.exit:
             # (waits for a moment when no text is moving; see list_update_due)
             if functions.list_update_due(): varinit.shared["scroll_timer"] = list_mode()
         elif _skin == "scroll":
-            if varinit.display.width > 64:
-                varinit.tg2.x -= 1
-                functions.scroll_second_tick()      # 2X with two stations: rows 3 and 4
-                refresh(int(delay + varinit.settings["scroll"]) + 1 * (delay*2))
-                if varinit.tg2.x < -varinit.scrollsum: scroll_mode()
-                elif time.monotonic() > varinit.shared["scroll_timer"] + updatedelay and shared["loop_counter"] >= 0: scroll_mode()
+            # one pixel per frame, at a steady pace; rows 3 and 4 of a 2X with two stations too
+            if varinit.display.width > 64: functions.scroll_frame()
         elif varinit.active_skin_ns:
             _ns = varinit.active_skin_ns
             if not _ns["animate_tick"]():
