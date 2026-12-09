@@ -1371,6 +1371,8 @@ def get_departure(num = "1", dataout = [["1", "Data error...","","",""]], _singl
         try:
             if not data["departures"] and "msg" in data: return _server_msg_row(data)
         except: pass
+        # (the scroll view moves "***" instead of "No data available...")
+        if get_skin() == "scroll" and varinit.display.width > 64: return [["1", "***", "", "", ""]]
         return _status(dicts.language[varinit.settings["language"]]["settings"]["no_data"])
     return dataout
 
