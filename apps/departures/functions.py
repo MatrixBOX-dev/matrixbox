@@ -253,7 +253,9 @@ def scroll_factor():
     # see _period_ms(); everything else moves as at Normal.)
     try: return 2 if int(varinit.settings.get("scroll", 0)) == 1 else 1
     except: return 1
-_ticker = {"msgs": [], "idx": 0, "fetched": -100000, "w": 0, "x": 0, "loaded": False, "step_at": 0, "gap_at": 0}
+_ticker = {"msgs": [], "idx": 0, "fetched": -100000, "w": 0, "x": 0, "loaded": False, "step_at": 0, "gap_at": 0,
+           "ad": None,          # an ad waiting for its pass on the message row
+           "ad_on": False}      # the ad is the text on the row now
 
 # ── Updates without a visible stop ────────────────────────────────────────────────────────
 # Fetching and redrawing the list takes a moment in which nothing can move. So the update
@@ -355,12 +357,16 @@ def _fetch_idle():
     ticker_tick(_hold=False)
     dest_scroll_tick()
 
+def _msgs_on():
+    # Traffic messages: switched on, and an operator that sends them.
+    try: return bool(int(varinit.settings.get("show_msgs", 0)) and varinit.settings["stations"]["1"]["operator"] in ("sl", "vt"))
+    except: return False
+
 def ticker_wanted():
+    # The message row: for traffic messages, and for an ad (also with the messages switched off).
     try:
-        return (int(varinit.settings.get("show_msgs", 0))
-                and varinit.settings["stations"]["1"]["operator"] in ("sl", "vt")
-                and varinit.shared["nightcount"] < 2
-                and getattr(varinit, "ticker_tg", None) is not None)
+        if getattr(varinit, "ticker_tg", None) is None or varinit.shared["nightcount"] >= 2: return False
+        return bool(_ticker["ad"] or _ticker["ad_on"] or _msgs_on())
     except Exception as e:
         print("ticker:", e)
         return False
@@ -371,7 +377,7 @@ def ticker_hide():
 
 def ticker_reset():
     # Station, operator or the setting changed: forget the messages and fetch again.
-    _ticker["msgs"] = []; _ticker["idx"] = 0; _ticker["fetched"] = -100000; _ticker["loaded"] = False
+    _ticker["msgs"] = []; _ticker["idx"] = 0; _ticker["fetched"] = -100000; _ticker["loaded"] = False; _ticker["ad_on"] = False
     ticker_hide()
 
 def ticker_color():
@@ -381,6 +387,7 @@ def ticker_color():
     except: pass
 
 def _ticker_fetch():
+    if not _msgs_on(): return
     now = time.monotonic()
     if now < _ticker["fetched"] + TICKER_REFETCH: return
     _ticker["fetched"] = now
@@ -394,10 +401,15 @@ def _ticker_fetch():
         print("ticker fetch:", e)      # keep showing the messages we already have
 
 def _ticker_load():
-    msgs = _ticker["msgs"]
-    if not msgs: return False
-    text = msgs[_ticker["idx"] % len(msgs)]
-    _ticker["idx"] = (_ticker["idx"] + 1) % len(msgs)
+    # The next text of the message row: an ad that waits, else the next traffic message.
+    if _ticker["ad"]:
+        text = _ticker["ad"]; _ticker["ad"] = None; _ticker["ad_on"] = True
+    else:
+        _ticker["ad_on"] = False
+        msgs = _ticker["msgs"] if _msgs_on() else []
+        if not msgs: return False
+        text = msgs[_ticker["idx"] % len(msgs)]
+        _ticker["idx"] = (_ticker["idx"] + 1) % len(msgs)
     bmp = varinit.ticker_bmp
     _fi = _list_rows()[2]
     if _fi >= len(fonts): _fi = 1
@@ -419,7 +431,7 @@ def ticker_rows(trainlist):
         ticker_hide()
         return False
     _ticker_fetch()
-    if not _ticker["msgs"]:
+    if not (_ticker["ad"] or _ticker["ad_on"] or (_ticker["msgs"] and _msgs_on())):
         ticker_hide()
         return False
     rows, step, _fi = _list_rows()
@@ -448,7 +460,11 @@ def ticker_tick(_hold=True):
             _soon = now > varinit.shared["scroll_timer"] + varinit.updatedelay - FETCH_EARLY
             if _soon and now < _ticker["gap_at"] + GAP_MAX: return
             _ticker["gap_at"] = 0
-            _ticker_load()
+            if not _ticker_load():
+                # (an ad has passed and there are no messages: the list gets its last row back)
+                _ticker["loaded"] = False; tg.hidden = True
+                varinit.shared["scroll_timer"] = now - varinit.updatedelay
+                return
         else:
             _ticker["x"] -= 1
             tg.x = _ticker["x"]
@@ -2074,9 +2090,12 @@ def _prep(r, left):
         return None                                     # not due: the same departures once more
     if not after_msg:
         if now > varinit.ad_timer + varinit.ad_delay * 60 and varinit.shared["nightcount"] < 2:
+            # an ad goes where the traffic messages go, in their colour
             try:
                 ad = ad_message()
-                if ad: return ("msg", ad, False, False)
+                if ad:
+                    if scroll_two(): _sf["msg4"] = str(ad)
+                    else: return ("dev", ad, False, False)
             except Exception as e: print("Scroll, ad:", e)
         elif _dev:
             _sf["passes"] = 0
@@ -2256,8 +2275,11 @@ def scroll_mode():
             if time.monotonic() > varinit.ad_timer + varinit.ad_delay * 60 and varinit.shared["nightcount"] < 2:
                 try: 
                     ad = ad_message() 
-                    if ad: 
-                        varinit.scrollsum = renderstring(reformat_data([["1", ad,"***","",""]]), large=True, _cls=bottom)
+                    if ad and scroll_two():
+                        scroll_second(message=ad)
+                        varinit.scrollsum = renderstring(reformat_data(get_departure(), colored=True), large=True)
+                    elif ad:
+                        varinit.scrollsum = renderstring(_msg_colour() + reformat_data([["1", ad,"***","",""]]), large=True, _cls=bottom)
                         varinit.active_message = True
                     else: varinit.scrollsum = renderstring(reformat_data(get_departure(), colored=True), large=True)
                 except: varinit.scrollsum = renderstring(reformat_data(get_departure(), colored=True), large=True)
@@ -2411,8 +2433,7 @@ def _list_mode(mini=False, half=False):
         except: pass
         return _os
 
-    if varinit.shared["startup"] or varinit.shared["loop_counter"] == -7 \
-            or (time.monotonic() > varinit.ad_timer + varinit.ad_delay * 60 and varinit.shared["nightcount"] < 2):
+    if varinit.shared["startup"] or varinit.shared["loop_counter"] == -7:
         _old_scroll = _clear()
         ticker_hide()
 
@@ -2422,18 +2443,11 @@ def _list_mode(mini=False, half=False):
         return time.monotonic() - varinit.updatedelay + 2
     if varinit.shared["loop_counter"] == -7: reset()
     if time.monotonic() > varinit.ad_timer + varinit.ad_delay * 60 and varinit.shared["nightcount"] < 2:
-        try: 
+        # An ad goes along the message row at the bottom, like a traffic message (ticker_rows).
+        try:
             ad = ad_message()
-            if ad:
-                index = 0
-                for i in range(0, 4):
-                    _ad = ad[index:index+15].lstrip(" ")
-                    renderstring(str(_ad), 100+i, shading=True, smallfont=True)
-                    refresh()
-                    index += 15
-            else: return 0
-        except: pass
-        return time.monotonic() - varinit.updatedelay + 2
+            if ad: _ticker["ad"] = " ".join(str(ad).split())
+        except Exception as e: print("ad:", e)
     
     # trainlist = reformat_data(get_departure())
     ### DEBUG
