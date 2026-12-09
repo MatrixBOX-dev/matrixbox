@@ -102,7 +102,7 @@ microcontroller.reset()
 If you wish to contribute to this project, simply open a PR here. You can also
 reach us at
 
-- Our <a href="https://discord.com/channels/1541765567902650499/1579863891603619870"> Discord server</a>
+- Our <a href="https://discord.gg/69WRVDja"> Discord server</a>
 - [@matrixbox.app] on Instagram
 - [matrixbox.app]
 - [info@matrixbox.app][email]
