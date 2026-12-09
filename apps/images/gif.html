@@ -14,8 +14,11 @@
 .img-main{display:flex;align-items:center;gap:8px;min-width:0;flex:1;cursor:pointer}
 .img-name{font-size:.9rem;font-weight:500;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .img-meta{font-size:.72rem;color:var(--muted);margin-top:2px}
-.img-now{font-size:.62rem;font-weight:700;letter-spacing:.8px;text-transform:uppercase;color:#000;background:var(--accent);border-radius:5px;padding:2px 6px;flex-shrink:0}
-.img-row:not(.current) .img-now{display:none}
+.device{margin:0 auto 12px;padding:10px;border-radius:12px;background:linear-gradient(160deg,#2b2b2b,#141414);box-shadow:0 4px 14px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.08)}
+.preview{position:relative;width:100%;background:#000;border-radius:3px;overflow:hidden}
+.preview img{position:absolute;left:0;top:0;image-rendering:pixelated}
+/* thin dark lines between the pixels, like the gaps between LEDs */
+.preview::after{content:"";position:absolute;inset:0;pointer-events:none;background-image:linear-gradient(to right,rgba(0,0,0,.45) 1px,transparent 1px),linear-gradient(to bottom,rgba(0,0,0,.45) 1px,transparent 1px);background-size:var(--grid)}
 .img-row.current .img-name{color:var(--accent)}
 .img-actions{display:flex;align-items:center;gap:8px;flex-shrink:0}
 .img-empty{font-size:.85rem;color:var(--muted);padding:6px 0}
@@ -37,6 +40,9 @@
 
 <div class="card">
   <div class="section-title">Playback</div>
+  <div id="preview-wrap" style="display:none">
+    <div class="device" id="device"><div class="preview" id="preview"></div></div>
+  </div>
   <button class="btn btn-full btn-ghost" id="next-btn">Next image</button>
 </div>
 
@@ -154,7 +160,7 @@
     b.addEventListener("click", function(){
       markBrightness(parseFloat(b.getAttribute("data-v")));
       fetch("/?brightness=" + b.getAttribute("data-v"), {method: "POST"})
-        .then(json).then(function(d){ showWarning(d.warning); }).catch(function(){});
+        .then(json).then(function(d){ showWarning(d.warning); loadImages(); }).catch(function(){});
     });
   });
   document.getElementById("next-btn").addEventListener("click", function(){
@@ -181,6 +187,7 @@
       fetch("/state").then(json)
     ]).then(function(res){
       var items = res[0], current = res[1].current;
+      showPreview(current, res[1].width || 64, res[1].height || 32, res[1].level);
       var list = document.getElementById("img-list");
       list.textContent = "";
       if(!items.length){ list.appendChild(el("p", "img-empty", "No images uploaded yet.")); return; }
@@ -194,7 +201,6 @@
         text.appendChild(el("div", "img-name", it.n));
         text.appendChild(el("div", "img-meta", fmtSize(it.s)));
         main.appendChild(text);
-        main.appendChild(el("span", "img-now", "Showing"));
         var actions = el("div", "img-actions");
         var del = el("button", "btn btn-sm btn-ghost", "Delete");
         del.type = "button";
@@ -209,6 +215,33 @@
       list.textContent = "";
       list.appendChild(el("p", "img-empty", "Could not load the list."));
     });
+  }
+  // The image as it sits on the panel: a black box with the panel's shape, the GIF from its top left corner at the same scale
+  var MAX_PREVIEW_HEIGHT = 240;
+  var previewName = null;
+  function showPreview(name, panelWidth, panelHeight, level){
+    var wrap = document.getElementById("preview-wrap");
+    var box = document.getElementById("preview");
+    if(!name){ wrap.style.display = "none"; previewName = null; return; }
+    wrap.style.display = "block";
+    box.style.aspectRatio = panelWidth + " / " + panelHeight;
+    // Full width, but a square or tall panel stops at a set height (plus the casing's padding)
+    document.getElementById("device").style.width = "min(100%, " + (MAX_PREVIEW_HEIGHT * panelWidth / panelHeight + 20) + "px)";
+    box.style.setProperty("--grid", (100 / panelWidth) + "% " + (100 / panelHeight) + "%");
+    // The board scales the colours down by the brightness setting; a screen only hints at how LEDs look
+    box.style.filter = level ? "brightness(" + level + ")" : "";
+    if(name === previewName) return;
+
+    previewName = name;
+    box.textContent = "";
+    var img = el("img");
+    img.alt = name;
+    img.addEventListener("load", function(){
+      img.style.width = (img.naturalWidth / panelWidth * 100) + "%";
+      img.style.height = (img.naturalHeight / panelHeight * 100) + "%";
+    });
+    img.src = "/gifs/file?name=" + encodeURIComponent(name);
+    box.appendChild(img);
   }
   function selectImage(name){
     fetch("/gifs/select?name=" + encodeURIComponent(name), {method: "POST"})

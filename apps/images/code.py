@@ -109,7 +109,24 @@ def gif_webinterface(request):
 
 @ampule.route("/state", method="GET")
 def webinterface_state(request):
-    return (200, {}, json.dumps({"brightness": brightness, "current": selected_gif}))
+    return (200, {}, json.dumps({"brightness": brightness, "current": selected_gif,
+                                 "width": display.width, "height": display.height,
+                                 # how bright the panel is compared with Full, for the page's preview
+                                 "level": brightness_factor() / MAX_GIF_BRIGHTNESS}))
+
+@ampule.route("/gifs/file", method="GET")
+def webinterface_image_file(request):
+    # The page's preview of the image on the panel. The whole file is read at once: the board has the RAM for it.
+    name = safe_name(ampule.url_decoder(request.params.get("name", "")))
+    if not name:
+        return (404, {}, "")
+    try:
+        with open("images/" + name, "rb") as f:
+            data = f.read()
+    except OSError:
+        return (404, {}, "")
+    # An upload can replace a file under the same name, so the browser asks again every time
+    return (200, {"Content-Type": "image/gif", "Cache-Control": "no-cache"}, data)
 
 @ampule.route("/gifs", method="GET")
 def webinterface_list_images(request):
