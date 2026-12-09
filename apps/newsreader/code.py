@@ -5,6 +5,8 @@ from check_button import check_if_button_pressed
 from load_screen import *
 try: import bitmaptools
 except: bitmaptools = None
+try: from font_compact import font_compact    # (a draft font kept in the app's folder for now)
+except ImportError: font_compact = font_small
 try: from supervisor import ticks_ms         # a small int: no memory used per call
 except: ticks_ms = lambda: int(time.monotonic() * 1000) & 0x1FFFFFFF
 
@@ -76,8 +78,9 @@ cfg.setdefault("custom", [])          # [{"name": ..., "url": ...}]
 cfg.setdefault("mode", "feed")
 if "font" in cfg:                     # v0.2 had one font for everything
     cfg.setdefault("hl_font", cfg["font"]); cfg.setdefault("body_font", cfg.pop("font"))
-cfg.setdefault("hl_font", "small")    # headlines (and source, age): small or mini
-cfg.setdefault("body_font", "small")  # the text under headlines
+cfg.setdefault("hl_font", "small")    # headlines: small, compact or mini
+cfg.setdefault("body_font", "compact")  # the text under headlines
+# (the source and the age are always in Mini)
 cfg.pop("clock", None)                # (v0.3 had a clock and weather row at the top)
 cfg.pop("wx", None); cfg.pop("wx_place", None); cfg.pop("txt_color", None)
 cfg.setdefault("age", 1)
@@ -98,7 +101,7 @@ cfg.setdefault("interval", 10)        # minutes between updates
 cfg.setdefault("tz", 60)              # minutes east of UTC, used only if the time server is out
 if cfg["mode"] not in MODES: cfg["mode"] = "list"
 for _k in ("hl_font", "body_font"):
-    if cfg[_k] not in ("small", "mini"): cfg[_k] = "small"
+    if cfg[_k] not in ("small", "compact", "mini"): cfg[_k] = "small"
 
 def save_cfg():
     try:
@@ -178,6 +181,13 @@ _OVR_S = {
     '"': [".#.#", ".#.#", "....", "....", "....", "....", "....", "...."],
     "$": ["..#..", ".####", "#.#..", ".###.", "..#.#", "####.", "..#..", "....."],
 }
+_OVR_C = {        # Compact: its ( is empty and it has no ) ; " $
+    "(": ["...#", "..#.", "..#.", "..#.", "..#.", "...#", "...."],
+    ")": [".#..", "..#.", "..#.", "..#.", "..#.", ".#..", "...."],
+    ";": ["...", "..#", "...", "...", "..#", "..#", ".#."],
+    '"': [".#.#", ".#.#", "....", "....", "....", "....", "...."],
+    "$": ["...#.", "..###", ".##..", "..##.", "...##", ".###.", "...#."],
+}
 _OVR_M = {
     '"': ["#.#.", "#.#.", "....", "....", "....", "...."],
     "$": [".##.", "##..", ".#..", "..##", "##..", "...."],
@@ -199,6 +209,7 @@ _ENT = {"amp": "&", "lt": "<", "gt": ">", "quot": '"', "apos": "'", "nbsp": " ",
 def _overrides(f):
     if f is font_small: return _OVR_S
     if f is font_mini: return _OVR_M
+    if f is font_compact: return _OVR_C
     return None
 
 _GL = {}
@@ -347,17 +358,19 @@ def wrap(s, f, width):
 
 # Row heights: the letters plus a gap
 def pitch(f):
-    return 7 if f is font_mini else 9
+    return 7 if f is font_mini else 8 if f is font_compact else 9
+
+FONTS = {"small": font_small, "compact": font_compact, "mini": font_mini}
 
 def hl_font():
-    return font_mini if cfg.get("hl_font") == "mini" else font_small
+    return FONTS.get(cfg.get("hl_font"), font_small)
 
 def bd_font():
-    return font_mini if cfg.get("body_font") == "mini" else font_small
+    return FONTS.get(cfg.get("body_font"), font_small)
 
 def base(f):
     """Rows from the top of a letter to its baseline."""
-    return 5 if f is font_mini else 7
+    return 5 if f is font_mini else 6 if f is font_compact else 7
 
 def line_fonts(with_body):
     """(row height, {font: y offset}) of a line with the headline font and maybe the body font,
@@ -729,12 +742,16 @@ L = {"start": 0, "row": -1, "phase": "", "t": 0.0, "pos": 0, "rows": [], "full":
      "version": -1}
 
 def _row_parts(h, f, avail_w, tag_w):
-    """(age text, text area x0, x1) of one row."""
+    """(age text, its width, text area x0, x1) of one row; the age is in Mini."""
     age = "" if DISP_W <= 64 else age_text(h[2], short=True)
-    aw = text_w(age, f) if age else 0
+    aw = text_w(age, font_mini) if age else 0
     x0 = tag_w + 3 if tag_w else 0
     x1 = avail_w - (aw + 4 if aw else 0)
     return age, aw, x0, x1
+
+def box_top(y_text, f):
+    """Top of a source box (HDR_H high) beside letters of font f drawn at y_text: centred on the capitals."""
+    return y_text + (base(f) - 1) // 2 - HDR_H // 2
 
 _LIST_SEP = "   "
 
@@ -753,18 +770,19 @@ def list_build(root):
     # XS (64 wide) with the Small font: a bar instead of the source's name, and no age, to leave room
     compact = DISP_W <= 64 and hf is font_small
     tag_w = 2 if compact and page else 0
-    for h in page:
-        if not compact: tag_w = max(tag_w, text_w(_src(h[0])[0], hf) + 1)    # +1: a column of box on the left
+    for h in page:     # the source in Mini, 2 px of box on each side (Mini letters start with a blank column)
+        if not compact: tag_w = max(tag_w, text_w(_src(h[0])[0], font_mini) + 3)
     base_bmp = displayio.Bitmap(DISP_W, DISP_H - top, 16)
     rows = []
     for r, h in enumerate(page):
         y = r * p + 1
+        bt = box_top(y + oh, hf)
         if compact: rect(base_bmp, 0, y + oh, 2, y + oh + pitch(hf) - 2, C_BAR)
         else:
-            rect(base_bmp, 0, y - 1, tag_w, y - 1 + p, C_BAR)
-            draw_text(base_bmp, _src(h[0])[0], 1, y + oh, C_SRC, hf)
+            rect(base_bmp, 0, bt, tag_w, bt + HDR_H, C_BAR)
+            draw_text(base_bmp, _src(h[0])[0], 1, bt + 1, C_SRC, font_mini)
         age, aw, x0, x1 = _row_parts(h, hf, DISP_W, tag_w)
-        if age: draw_text(base_bmp, age, DISP_W - aw, y + oh, C_AGE, hf)
+        if age: draw_text(base_bmp, age, DISP_W - 1 - aw, bt + 1, C_AGE, font_mini)
         draw_text(base_bmp, h[1], x0, y + oh, C_HL, hf, x_max=x1)
         tw = text_w(h[1], hf)
         b = body_of(h)
@@ -856,10 +874,10 @@ def _ticker_job(job, h, f):
     # one line: source, headline, age (headline font), then the text under the headline if chosen
     hf, bf = hl_font(), bd_font()
     tag = _src(h[0])[0]
-    box = text_w(tag, hf) + 1                     # the source in a box of the header colours
+    box = text_w(tag, font_mini) + 3              # the source in Mini in a box of the header colours
     parts = [(h[1], C_HL, hf)]
     age = age_text(h[2])
-    if age: parts.append(("   " + age, C_AGE, hf))
+    if age: parts.append(("   " + age, C_AGE, font_mini))
     b = body_of(h)
     if b: parts.append(("   " + " ".join(b), C_BODY, bf))
     p, off = TK["p"], TK["off"]
@@ -869,12 +887,14 @@ def _ticker_job(job, h, f):
         for _ in _measure_steps(s, pf, acc): yield
     bmp = displayio.Bitmap(max(1, acc[0]), p, 16)
     yield
-    rect(bmp, 0, 0, box, p, C_BAR)
-    # all letters one row down, so the box has a row of background above them
-    for x in _draw_steps(bmp, tag, 1, off.get(id(hf), 0) + 1, C_SRC, hf): pass
+    yh = off.get(id(hf), 0) + 1                   # the headline's letters, one row down
+    bt = max(0, box_top(yh, hf))
+    rect(bmp, 0, bt, box, bt + HDR_H, C_BAR)
+    for x in _draw_steps(bmp, tag, 1, bt + 1, C_SRC, font_mini): pass
     x = box + 4
     for s, c, pf in parts:
-        for x in _draw_steps(bmp, s, x, off.get(id(pf), 0) + 1, c, pf): yield
+        y = bt + 1 if pf is font_mini and c == C_AGE else off.get(id(pf), 0) + 1
+        for x in _draw_steps(bmp, s, x, y, c, pf): yield
     job["bmp"] = bmp
 
 def _next_headline():
@@ -933,6 +953,8 @@ def ticker_tick(now, root):
 # -- FEED MODE (upwards) -------------------------------------------------------
 FD = {"items": [], "cursor": 0, "hold": 0.0}
 
+HDR_H = 7              # the header bar: Mini letters (5 px) and a row above and below
+
 def _feed_job(job, h, f):
     bf = bd_font()
     p, pb = pitch(f), pitch(bf)
@@ -946,30 +968,30 @@ def _feed_job(job, h, f):
         bl = []
         for _ in wrap_steps(para, bf, DISP_W - 1, bl): yield
         blines.append(bl)
-    hh = p + len(lines) * p + 5 + sum([3 + len(bl) * pb for bl in blines])
+    # header bar, 2 px, headline lines, each paragraph after 2 px, then 2 px before the next bar
+    hh = HDR_H + 2 + len(lines) * p + sum([2 + len(bl) * pb for bl in blines]) + 2
     job["st"] = "alloc"
     bmp = displayio.Bitmap(DISP_W, hh, 16)
     yield
     job["st"] = "head"
-    # the header: a bar the width of the screen, the source on the left, the age on the right
-    rect(bmp, 0, 0, DISP_W, p, C_BAR)
-    for x in _draw_steps(bmp, _src(h[0])[0], 1, 1, C_SRC, f): yield
+    # the header: a bar the width of the screen in Mini, the source on the left, the age on the
+    # right, 2 px from the ends and 1 px above and below the letters
+    rect(bmp, 0, 0, DISP_W, HDR_H, C_BAR)
+    for x in _draw_steps(bmp, _src(h[0])[0], 1, 1, C_SRC, font_mini): yield    # (Mini letters start with a blank column)
     age = age_text(h[2])
     if age:
-        for x in _draw_steps(bmp, age, DISP_W - 1 - text_w(age, f), 1, C_SRC, f): yield
+        for x in _draw_steps(bmp, age, DISP_W - 2 - text_w(age, font_mini), 1, C_SRC, font_mini): yield
     job["st"] = "hl"
-    y = p + 1
+    y = HDR_H + 2
     for ln in lines:
         for x in _draw_steps(bmp, ln, 0, y, C_HL, f): yield
         y += p
     job["st"] = "body"
     for bl in blines:
-        y += 3
+        y += 2
         for ln in bl:
             for x in _draw_steps(bmp, ln, 0, y, C_BODY, bf): yield
             y += pb
-    for xx in range(0, DISP_W, 2):          # dotted line between headlines
-        bmp[xx, hh - 2] = C_DIM
     job["bmp"] = bmp
 
 def feed_build(root):
@@ -1117,7 +1139,7 @@ def post(request):
     if "mode" in q and q["mode"] in MODES:
         cfg["mode"] = q["mode"]; rebuild = True
     for k in ("hl_font", "body_font"):
-        if k in q and q[k] in ("small", "mini"):
+        if k in q and q[k] in FONTS:
             cfg[k] = q[k]; rebuild = True
     if "age" in q:
         cfg["age"] = 1 if q["age"] == "1" else 0; rebuild = True

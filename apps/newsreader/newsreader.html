@@ -18,14 +18,16 @@
 <label style="margin-top:14px">Headline font</label>
 <div class="seg">
 <button id="hf_small" onclick="sfont('hl_font','hf_','small')">Small</button>
+<button id="hf_compact" onclick="sfont('hl_font','hf_','compact')">Compact</button>
 <button id="hf_mini" onclick="sfont('hl_font','hf_','mini')">Mini</button>
 </div>
 <label style="margin-top:14px">Body text font <span class="lbl-note">text under headlines</span></label>
 <div class="seg">
 <button id="bf_small" onclick="sfont('body_font','bf_','small')">Small</button>
+<button id="bf_compact" onclick="sfont('body_font','bf_','compact')">Compact</button>
 <button id="bf_mini" onclick="sfont('body_font','bf_','mini')">Mini</button>
 </div>
-<p class="hint">Mini is smaller, so more text fits on the board.</p>
+<p class="hint">Compact is a little smaller than Small, Mini much smaller: more text fits on the board. The source and the age are always in Mini.</p>
 <label style="margin-top:14px">Text under each headline</label>
 <div class="seg">
 <button id="s_0" onclick="ss(0)">Off</button>
@@ -216,7 +218,7 @@ function delOwn(i){p("del_custom="+i).then(function(){ls();setTimeout(lh,4000)})
 
 fetch("/settings").then(function(r){return r.json()}).then(function(d){
  setOn("m_",d.mode);document.getElementById("mode_hint").textContent=HINT[d.mode]||"";
- setOn("hf_",d.hl_font||"small");setOn("bf_",d.body_font||"small");setOn("st_",d.stop);
+ setOn("hf_",d.hl_font||"small");setOn("bf_",d.body_font||"compact");setOn("st_",d.stop);
 setOn("n",d.per_source);setOn("i",d.interval);
  markC("hl_color",d.hl_color);markC("body_color",d.body_color);setOn("s_",d.summary||0);markC("src_color",d.src_color);markC("bar_color",d.bar_color||"darkred");
  document.getElementById("age").checked=d.age!==0;
