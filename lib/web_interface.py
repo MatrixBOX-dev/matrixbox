@@ -354,7 +354,7 @@ def _app_row(dir, remote_vers):
         ver_info = 'v' + l_ver if l_ver else sz
         if r_ver and l_ver and r_ver != l_ver:
             ver_info += ' &#x2192; v' + r_ver
-            upd_btn = '<button class="btn btn-sm ibtn" style="background:var(--accent);color:#000"' + _ibtn_attrs("Update") + ' onclick="install'+dir+'(event)">' + _ibtn_inner("Update") + '</button>'
+            upd_btn = '<button class="btn btn-sm ibtn btn-update"' + _ibtn_attrs("Update") + ' onclick="install'+dir+'(event)">' + _ibtn_inner("Update") + '</button>'
         else:
             upd_btn = '<button class="btn btn-sm btn-warning ibtn"' + _ibtn_attrs("Reinstall") + ' onclick="install'+dir+'(event)">' + _ibtn_inner("Reinstall") + '</button>'
         _vd = getattr(load_settings, 'remote_ver_data', {}).get(dir, {}) or _app_ver_data(dir)
@@ -395,7 +395,7 @@ def list_available_apps(apps):
     _sys_update = bool(sys_r and sys_l and sys_r != sys_l)
     if _sys_update:
         sys_ver += ' &#x2192; v' + sys_r
-        sys_btn = '<button class="btn btn-sm ibtn" style="background:var(--accent);color:#000"' + _ibtn_attrs("Update") + ' onclick="installsystem(event)">' + _ibtn_inner("Update") + '</button>'
+        sys_btn = '<button class="btn btn-sm ibtn btn-update"' + _ibtn_attrs("Update") + ' onclick="installsystem(event)">' + _ibtn_inner("Update") + '</button>'
     else:
         sys_btn = '<button class="btn btn-sm btn-warning ibtn"' + _ibtn_attrs("Reinstall") + ' onclick="installsystem(event)">' + _ibtn_inner("Reinstall") + '</button>'
     # What is new, under the row, as for the apps: with an update waiting the changes of every
@@ -1083,7 +1083,7 @@ def _third_party_cards(items):
             update_note = f'<div style="font-size:.7rem;color:var(--accent);margin-top:1px">&#x2192; v{remote_version} available</div>' if update_available else ""
             install_label = "Update" if update_available else "Reinstall"
             install_button = (
-                f"<button class=\"btn btn-sm ibtn\" style=\"background:var(--accent);color:#000\"{_ibtn_attrs(install_label)} onclick=\"installthirdparty('{app}',event)\">{_ibtn_inner(install_label)}</button>"
+                f"<button class=\"btn btn-sm ibtn btn-update\"{_ibtn_attrs(install_label)} onclick=\"installthirdparty('{app}',event)\">{_ibtn_inner(install_label)}</button>"
                 if update_available else
                 f"<button class=\"btn btn-sm btn-warning ibtn\"{_ibtn_attrs(install_label)} onclick=\"installthirdparty('{app}',event)\">{_ibtn_inner(install_label)}</button>"
             )

@@ -42,12 +42,15 @@ function _rowRefresh(row,app){
 }
 function _busyWait(url,btn){
     var row=btn.closest?btn.closest('.download-item'):null;
-    var old=btn.innerHTML;btn.disabled=true;btn.innerHTML='<span style="display:inline-block;width:14px;height:14px;border:2px solid var(--accent);border-top-color:transparent;border-radius:50%;animation:spin .6s linear infinite"></span>';
+    // The button keeps its size while it works: a ring turns where the icon was.
+    var old=btn.innerHTML,bw=btn.style.width,bh=btn.style.height,r=btn.getBoundingClientRect();btn.style.width=r.width+'px';btn.style.height=r.height+'px';btn.disabled=true;btn.innerHTML='<span class="btn-spin"></span>';
     var w=document.createElement('div');w.className='busy-warn';w.textContent='\\u26A0 Writing to disk \\u2014 do not turn off!';document.body.appendChild(w);
     var warn=w.textContent;
-    function fail(){w.remove();btn.innerHTML=old;btn.disabled=false}
-    function done(){w.remove();var m=/[?&](install|delete)=([^&]+)/.exec(url);if(m&&m[2]!=='system'&&row&&row.parentNode){_rowRefresh(row,decodeURIComponent(m[2]))}else nav('/f/download')}
-    // A running app is closed first (installing needs the start page), and started again afterwards.
+    function fail(){w.remove();btn.innerHTML=old;btn.style.width=bw;btn.style.height=bh;btn.disabled=false}
+    // After an install the whole page loads again (new version, notes, buttons); after a delete only its row.
+    function done(){w.remove();var m=/[?&](install|delete)=([^&]+)/.exec(url);if(m&&m[1]==='delete'&&row&&row.parentNode){_rowRefresh(row,decodeURIComponent(m[2]))}else nav('/f/download')}
+    // A running app is closed first (installing needs the start page). It is not started again: the
+    // board stays on the start page (a started app takes over the board, and the page would wait for ever).
     // After a system update the board restarts by itself: the page waits for it and reloads.
     function askRestart(){
         w.remove();
@@ -59,15 +62,13 @@ function _busyWait(url,btn){
         var inst=/[?&]install=/.test(url),sep=url.indexOf('?')<0?'?':'&';
         function after(){
             if(url.indexOf('install=system')>=0)askRestart();
-            else if(was&&url.indexOf('delete='+was)<0)fetch('/?run='+encodeURIComponent(was)).then(done,done);
             else done();
         }
         if(!inst){fetch(url,{method:"POST"}).then(after).catch(fail);return}
-        // Install in two steps: the download (spinner), then the write (bar). A failed download is
+        // Install in two steps: the download, then the write (the ring turns through both). A failed download is
         // already shown on the display, so the page only goes back to the list.
         fetch(url+sep+'phase=download',{method:"POST"}).then(function(r){return r.text()}).then(function(t){
             if(t!=='ready'){w.remove();done();return}
-            btn.innerHTML='<span class="busy-bar"></span>';
             return fetch(url+sep+'phase=write',{method:"POST"}).then(after);
         }).catch(fail);
     }
