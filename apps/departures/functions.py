@@ -1400,6 +1400,10 @@ _SEG_CHARS = {chr(0xE100 + _i): _i for _i in (1, 2, 8, 9)}
 def _seg_char(idx):
     return chr(0xE100 + idx)
 
+def _msg_colour():
+    # The traffic messages of the scroll view take the "Message color" setting, as in the list.
+    return _seg_char(_SEG_CODE.get(varinit.settings.get("msgs_color", "white"), 8))
+
 def _top_colour():
     # The static station name at the top of the scroll view takes the destination colour too,
     # the same as the scrolling destination names (orange when the setting is not set).
@@ -1891,9 +1895,10 @@ def _compose(r, kind, data):
     # bitmap in the background and copied into place when the row starts over.
     global _top_defer
     ops = None
-    if kind == "msg":
-        # (the departure above a message stays)
-        text = reformat_data([["1", str(data), "***", "", ""]], colored=(r == "2"))
+    if kind in ("msg", "dev"):
+        # (the departure above a message stays.) "dev": a traffic message, in the message colour
+        text = reformat_data([["1", str(data), "***", "", ""]], colored=(r == "2" and kind == "msg"))
+        if kind == "dev": text = _msg_colour() + text
     elif r == "2" and not data:
         text = varinit.text[6]; ops = []
     else:
@@ -2037,6 +2042,8 @@ def _rows_copy(data):
     try: return [list(x) for x in data]
     except Exception: return data
 
+MSG_EVERY = 3        # scroll view: a traffic message every third pass (two passes of departures between)
+
 def _prep(r, left):
     # What the row shows on its next pass: (kind, data, status text, after a message), or None
     # for the same text once more.
@@ -2044,7 +2051,7 @@ def _prep(r, left):
     if r == "2":
         if _sf["msg4"] is not None:
             m = _sf["msg4"]; _sf["msg4"] = None
-            return ("msg", m, False, False)
+            return ("dev", m, False, False)
         if _sf["s2_at"] is None or now - _sf["s2_at"] >= varinit.updatedelay:
             # get_departure() marks a status text (instead of departures) in active_message
             before = varinit.active_message; varinit.active_message = False
@@ -2052,14 +2059,18 @@ def _prep(r, left):
             finally: status = varinit.active_message; varinit.active_message = before
             _sf["s2_at"] = None if status else time.monotonic()
             _sf["s2_data"] = _rows_copy(data)
-        elif _sf["show4"] == "msg": data, status = _rows_copy(_sf["s2_data"]), False
+        elif _sf["show4"] in ("msg", "dev"): data, status = _rows_copy(_sf["s2_data"]), False
         else: return None                               # the same departures once more
         return ("dep", data, status, False)
     after_msg = varinit.active_message
+    # Traffic messages: every MSG_EVERY-th pass of row 1 (counted here: one call per pass).
+    _sf["passes"] = _sf.get("passes", 0) + 1
+    _dev = not after_msg and _sf["passes"] >= MSG_EVERY and int(varinit.settings["show_msgs"]) \
+        and varinit.shared["nightcount"] < 2 and varinit.settings["stations"]["1"]["operator"] in ["sl","vt"]
     # New departures when the loaded ones are due for an update before the middle of the next
     # pass (a row does not change in the middle of a pass, so waiting would mean a whole pass more).
     _pass = (varinit.if_long + varinit.scrollsum) * _px_secs()
-    if not after_msg and now + (left * _px_secs()) + _pass / 2 <= varinit.shared["scroll_timer"] + varinit.updatedelay:
+    if not _dev and not after_msg and now + (left * _px_secs()) + _pass / 2 <= varinit.shared["scroll_timer"] + varinit.updatedelay:
         return None                                     # not due: the same departures once more
     if not after_msg:
         if now > varinit.ad_timer + varinit.ad_delay * 60 and varinit.shared["nightcount"] < 2:
@@ -2067,9 +2078,8 @@ def _prep(r, left):
                 ad = ad_message()
                 if ad: return ("msg", ad, False, False)
             except Exception as e: print("Scroll, ad:", e)
-        elif now > varinit.deviations_timer + (varinit.deviations_delay * 60) \
-                and int(varinit.settings["show_msgs"]) and varinit.shared["nightcount"] < 2 \
-                and varinit.settings["stations"]["1"]["operator"] in ["sl","vt"]:
+        elif _dev:
+            _sf["passes"] = 0
             if scroll_two():
                 # two stations: the message goes on the last row, station 1 keeps its departures
                 try: _sf["msg4"] = str(get_deviations())
@@ -2079,7 +2089,7 @@ def _prep(r, left):
                 try: m = get_deviations()
                 except: m = " "
                 varinit.deviations_timer = now
-                return ("msg", m, False, False)
+                return ("dev", m, False, False)
     before = varinit.active_message; varinit.active_message = False
     try: data = get_departure(num="1")
     finally: status = varinit.active_message; varinit.active_message = before
@@ -2106,7 +2116,7 @@ def _row_end(r):
     if after_msg or varinit.active_message:
         varinit.active_message = False
         varinit.deviations_timer = time.monotonic()
-    varinit.active_message = True if kind == "msg" else status
+    varinit.active_message = True if kind in ("msg", "dev") else status
     _job_start("1", text, bottom)
     varinit.shared["scroll_timer"] = time.monotonic() + random.randint(0, 10)
     if varinit.scroll_name_due: scroll_name_show()
@@ -2263,7 +2273,7 @@ def scroll_mode():
             elif time.monotonic() > varinit.deviations_timer + (varinit.deviations_delay * 60) \
                 and int(varinit.settings["show_msgs"]) and varinit.shared["nightcount"] < 2 \
                 and varinit.settings["stations"]["1"]["operator"] in ["sl","vt"]:
-                try: varinit.scrollsum = renderstring(reformat_data([["1", get_deviations(),"***","",""]]), large=True, _cls=bottom)
+                try: varinit.scrollsum = renderstring(_msg_colour() + reformat_data([["1", get_deviations(),"***","",""]]), large=True, _cls=bottom)
                 except: varinit.scrollsum = renderstring(reformat_data([["1", " ","***","",""]]), large=True, _cls=bottom)
                 varinit.deviations_timer = time.monotonic()
                 varinit.active_message = True
