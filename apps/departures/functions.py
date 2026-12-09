@@ -1198,7 +1198,10 @@ def get_departure(num = "1", dataout = [["1", "Data error...","","",""]], _singl
         if "demo" in os.listdir() or int(settings["show_my_station"]):
             _out = varinit.text[4]+ settings["stations"][num]["mystation"]
             if "demo" in os.listdir(): _out = "%-Skylt.se"
-            if not varinit.settings["listmode"]: renderstring(_top_colour() + _out, 1, 0, _cls=top, _refresh=True)   # at once, not column by column
+            if not varinit.settings["listmode"]:
+                # The scroll view shows it once the new departures are drawn (scroll_name_show).
+                if get_skin() == "scroll": varinit.scroll_name_due = True
+                else: renderstring(_top_colour() + _out, 1, 0, _cls=top, _refresh=True)   # at once, not column by column
             elif "demo" not in os.listdir(): show_station_name()
         varinit.show_station_timer = time.monotonic()
     if varinit.use_cached_data and num in varinit.cached_departure_data:
@@ -1515,6 +1518,45 @@ def renderstring(_string, screen_partition = 0, min = 0, slow = 0, invertcolor =
     if sys_msg: varinit.currentfont = font_before
     return(pixwidth)
 
+# ── Station name in the scroll view ("Periodically show station name") ────────────────────
+# The name takes the top row of the station (rows 1 and, on a 2X with two stations, row 3) for
+# SCROLL_NAME_SECS, centred, while the departures below keep moving. The top row then shows
+# the first departure again.
+SCROLL_NAME_SECS = 3
+_scroll_name = {"until": 0, "saved": {}}
+
+def _scroll_name_draw(bmp, num):
+    if "demo" in os.listdir(): name = "%-Skylt.se" if num == "1" else ""
+    else: name = str(varinit.settings["stations"][num]["mystation"]).strip()
+    font = fonts[0]
+    w = min(bmp.width, varinit.if_long)          # the bitmap is wider than the screen
+    while name and _text_width(name, font) > w - 4: name = name[:-1]
+    if not name: return
+    keep = displayio.Bitmap(bmp.width, bmp.height, 16)
+    if not _copy_window(keep, bmp, 0, 0, 0, bmp.width): return
+    _scroll_name["saved"][num] = (bmp, keep)
+    x = max(0, (w - _text_width(name, font)) // 2)
+    if num == "2": varinit.scroll_target = (varinit.top2, varinit.bottom2)
+    try: renderstring(_top_colour() + name, 1, 0, large=True, _cls=bmp, start_x=x)
+    finally: varinit.scroll_target = None
+
+def scroll_name_show():
+    varinit.scroll_name_due = False
+    _scroll_name["saved"] = {}
+    _scroll_name["until"] = time.monotonic() + SCROLL_NAME_SECS
+    _scroll_name_draw(top, "1")
+    if scroll_two() and varinit.top2 is not None and varinit.scroll2_on: _scroll_name_draw(varinit.top2, "2")
+    refresh()
+
+def _scroll_name_tick():
+    late = time.monotonic() - _scroll_name["until"]
+    if late < 0: return
+    # Put the first departures back (not when the scroll view was left in between).
+    if late < 5:
+        for bmp, keep in _scroll_name["saved"].values(): _copy_window(bmp, keep, 0, 0, 0, bmp.width)
+    _scroll_name["until"] = 0
+    _scroll_name["saved"] = {}
+
 def scroll_two():
     # Two stations in the scroll view: 2X only (128x64, not rotated), with "Multiple stations" on
     # and "Merged list" off. Rows 1-2 are station 1, rows 3-4 station 2; traffic messages take the last row.
@@ -1553,9 +1595,11 @@ def scroll_second(message=None):
     varinit.scroll_target = None
     varinit.tg2b.x = varinit.if_long
     varinit.scroll2_on = True
+    if message is None and _scroll_name["until"]: _scroll_name_draw(varinit.top2, "2")
 
 def scroll_second_tick():
     # Every turn of the main loop in the scroll view: moves the last row one pixel.
+    if _scroll_name["until"]: _scroll_name_tick()
     if not scroll_two() or varinit.shared["loop_counter"] <= 0:
         varinit.scroll2_on = False
         return
@@ -1651,6 +1695,7 @@ def scroll_mode():
             rnd = random.randint(0, 10)
             varinit.shared["scroll_timer"] = time.monotonic() + rnd
             print("RND: ", rnd)
+            if varinit.scroll_name_due: scroll_name_show()
 
 CLOCK_ROW_MARK = "__clock__"
 MSG_ROW_MARK = "__msg__"

@@ -65,6 +65,7 @@ show_station_timer = time.monotonic()
 show_station_interval = 120      # seconds between two showings of the station name
 list_fetching = False            # the list is loading departures (show_station_name keeps the name up)
 station_name_until = 0           # until when a shown station name stays before the list replaces it
+scroll_name_due = False          # the scroll view shows the station name after its next fetch
 cpver = 8
 settings = {}
 
