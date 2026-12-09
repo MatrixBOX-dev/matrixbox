@@ -91,10 +91,11 @@ def version_delay(slowdown=False):
     return 100
 
 def _full_speed():
-    # 240 MHz (the chip's top speed, as flights and weather use): a refresh of the scroll view
-    # takes about 15 ms instead of 21 on a 2X. The XL keeps its own speeds (it slows down to 80 MHz
-    # while fetching). The chip only knows 80, 160 and 240: the old 180 MHz became 160.
-    try: microcontroller.cpu.frequency = 240000000 if varinit.if_long <= 128 else 160000000
+    # 160 MHz on every board. (240 MHz made the scroll view a little faster, but some panels
+    # showed stray red pixels in the list.) The XL keeps its own speeds: 160, and 80 MHz in the
+    # list and while fetching. The chip only knows 80, 160 and 240: the old 180 MHz was 160 too.
+    try:
+        if microcontroller.cpu.frequency != 160000000: microcontroller.cpu.frequency = 160000000
     except: pass
 
 def reset_scroll(_delay=0):
