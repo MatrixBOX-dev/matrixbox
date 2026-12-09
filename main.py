@@ -10,11 +10,17 @@ import patches
 import storage
 
 if "apps" in os.listdir():
-    for file in os.listdir("apps"):
-        try: os.rename("apps/" + file, file)
-        except: pass
-    try: os.rmdir("apps")
-    except: pass
+    # One blackout for the whole move rather than one per app
+    with patches._Quiet():
+        for file in os.listdir("apps"):
+            try:
+                os.rename("apps/" + file, file)
+            except:
+                pass
+        try:
+            os.rmdir("apps")
+        except:
+            pass
 
 # Logo: rows 1-2 of the panel (y 1..12). "Matrix" is bright white, "BOX" orange
 # (red while the filesystem is read-only). Words are placed by their ink, so the
@@ -160,7 +166,15 @@ def logo_intro():
     # Always push the final state to the panel: a skipped intro would otherwise
     # stay on its last mid-drop frame until the home screen next refreshes.
     load_screen.display.refresh()
-logo_intro()
+
+# The simulator is restarted often while developing, so it skips straight to the final logo
+# unless MATRIXBOX_LOGO_INTRO is set
+if sys.implementation.name == "circuitpython" or os.getenv("MATRIXBOX_LOGO_INTRO"):
+    logo_intro()
+else:
+    load_screen.window.fill(0)
+    logo_static()
+    load_screen.display.refresh()
 
 wifi.radio.tx_power = 9.0
 pool = socketpool.SocketPool(wifi.radio)
