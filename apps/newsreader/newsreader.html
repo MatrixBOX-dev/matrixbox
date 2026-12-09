@@ -7,12 +7,6 @@
 </header>
 
 <div class="card">
-<div class="section-title">On the board <span id="upd" class="qt"></span></div>
-<div id="hl"><p class="qempty">Loading&hellip;</p></div>
-<button class="btn btn-sm btn-ghost" style="margin-top:10px" onclick="refreshNow()">Update now</button>
-</div>
-
-<div class="card">
 <div class="section-title">Display</div>
 <label>Mode</label>
 <div class="seg">
@@ -27,8 +21,17 @@
 <button id="f_mini" onclick="sf('mini')">Mini</button>
 </div>
 <p class="hint">Mini is half as tall, so more headlines fit on the board.</p>
+<label style="margin-top:14px">Text under each headline</label>
+<div class="seg">
+<button id="s_0" onclick="ss(0)">Off</button>
+<button id="s_1" onclick="ss(1)">1 paragraph</button>
+<button id="s_2" onclick="ss(2)">2 paragraphs</button>
+</div>
+<p class="hint">The start of the news story, from the source, after each headline on the board. Not every source has it, and some give only one paragraph.</p>
 <label style="margin-top:14px">Headline colour</label>
 <div class="swatches" data-k="hl_color"></div>
+<label style="margin-top:14px">Body text colour <span class="lbl-note">text under headlines</span></label>
+<div class="swatches" data-k="body_color"></div>
 <label style="margin-top:14px">Source colour</label>
 <div class="swatches" data-k="src_color"></div>
 <label style="margin-top:14px">Text colour <span class="lbl-note">clock and age</span></label>
@@ -76,6 +79,12 @@
 </div>
 </div>
 
+<div class="card">
+<div class="section-title">On the board <span id="upd" class="qt"></span></div>
+<div id="hl" class="hl-list"><p class="qempty">Loading&hellip;</p></div>
+<button class="btn btn-sm btn-ghost" style="margin-top:10px" onclick="refreshNow()">Update now</button>
+</div>
+
 <style>
 .brand-header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 6px 12px}
 .brand-lockup{display:flex;align-items:center;gap:10px;color:var(--text)}
@@ -87,6 +96,9 @@
 .page .brand-header a.app-close:hover{background:#e03c3c}
 html.dark .page .brand-header a.app-close{background:#fff;color:#000}
 .qt{float:right;text-transform:none;letter-spacing:0;font-weight:500;color:var(--muted)}
+.hl-list{max-height:420px;overflow-y:auto;padding-right:8px;scrollbar-width:thin}
+.hl-list::-webkit-scrollbar{width:8px}
+.hl-list::-webkit-scrollbar-thumb{background:var(--border);border-radius:4px}
 .qempty{color:var(--muted);font-size:.88rem;padding:8px 0}
 .hint{color:var(--muted);font-size:.78rem;margin-top:8px}
 label{display:block;font-size:.67rem;color:var(--muted);text-transform:uppercase;letter-spacing:.9px;margin:0 0 6px;font-weight:600}
@@ -127,6 +139,7 @@ function setOn(prefix,val){document.querySelectorAll(".seg button[id^='"+prefix+
 function rv(id,v){document.getElementById(id).textContent=v}
 function sm(m){p("mode="+m);setOn("m_",m);document.getElementById("mode_hint").textContent=HINT[m]}
 function sf(f){p("font="+f);setOn("f_",f)}
+function ss(n){p("summary="+n);setOn("s_",n)}
 function sn(n){p("per_source="+n);setOn("n",n)}
 function si(n){p("interval="+n);setOn("i",n)}
 var COLORS=[["orange","#ff6a00"],["amber","#e08a00"],["yellow","#f0c000"],["green","#2bd94a"],["cyan","#00c8dc"],["blue","#3a78ff"],["red","#ff2a1e"],["pink","#ff4fa3"],["white","#e8e8e8"],["grey","#8a8a8a"]];
@@ -184,7 +197,7 @@ function delOwn(i){p("del_custom="+i).then(function(){ls();setTimeout(lh,4000)})
 fetch("/settings").then(function(r){return r.json()}).then(function(d){
  setOn("m_",d.mode);document.getElementById("mode_hint").textContent=HINT[d.mode]||"";
  setOn("f_",d.font==="mini"?"mini":"small");setOn("n",d.per_source);setOn("i",d.interval);
- markC("hl_color",d.hl_color);markC("src_color",d.src_color);markC("txt_color",d.txt_color);
+ markC("hl_color",d.hl_color);markC("body_color",d.body_color);setOn("s_",d.summary||0);markC("src_color",d.src_color);markC("txt_color",d.txt_color);
  document.getElementById("clock").checked=d.clock!==0;
  document.getElementById("age").checked=d.age!==0;
  document.getElementById("pause").checked=d.pause!==0;

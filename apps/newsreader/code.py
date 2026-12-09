@@ -56,19 +56,21 @@ try:
         cfg = json.loads(f.read())
 except:
     cfg = {}
-cfg.setdefault("sources", ["svt", "ekot", "bbc", "aj"])
+cfg.setdefault("sources", ["svt", "ekot", "svd", "ab", "bbc"])
 cfg.setdefault("custom", [])          # [{"name": ..., "url": ...}]
-cfg.setdefault("mode", "list")
+cfg.setdefault("mode", "feed")
 cfg.setdefault("font", "small")       # small, mini
 cfg.setdefault("clock", 1)
 cfg.setdefault("age", 1)
 if "color" in cfg:                    # v0.1 had one text colour: it was the headlines' colour
     cfg.setdefault("hl_color", cfg.pop("color"))
-cfg.setdefault("hl_color", "orange")  # headlines
-cfg.setdefault("src_color", "white")  # source names (SVT, BBC ...)
-cfg.setdefault("txt_color", "white")  # clock and how old a headline is
-cfg.setdefault("speed", 3)
-cfg.setdefault("brightness", 3)
+cfg.setdefault("hl_color", "white")   # headlines
+cfg.setdefault("src_color", "yellow") # source names (SVT, BBC ...)
+cfg.setdefault("txt_color", "grey")   # clock and how old a headline is
+cfg.setdefault("body_color", "orange")  # the text under a headline
+cfg.setdefault("summary", 0)          # paragraphs of text shown under each headline: 0, 1 or 2
+cfg.setdefault("speed", 5)
+cfg.setdefault("brightness", 1)
 cfg.setdefault("pause", 1)            # feed: stop for a moment at each headline
 cfg.setdefault("per_source", 5)
 cfg.setdefault("interval", 10)        # minutes between updates
@@ -104,14 +106,15 @@ def enabled_sources():
     return out
 
 # -- PALETTE -------------------------------------------------------------------
-# Three colours to choose on the web page: headlines, source names, other text (clock, age).
+# Colours to choose on the web page: headlines, the text under them, source names,
+# other text (clock, age).
 # The age is drawn in a dimmer shade of the text colour. Brightness 1-5 scales them all.
-C_BLACK, C_HL, C_SRC, C_TXT, C_AGE, C_DIM = 0, 1, 2, 3, 4, 5
+C_BLACK, C_HL, C_SRC, C_TXT, C_AGE, C_DIM, C_BODY = 0, 1, 2, 3, 4, 5, 6
 T = 15                # "no pixel" in the letter bitmaps (never shown)
 COLORS = {"orange": (250, 100, 0), "amber": (220, 140, 0), "yellow": (230, 190, 0), "green": (40, 220, 60),
           "cyan": (0, 200, 220), "blue": (50, 110, 255), "red": (255, 30, 20), "pink": (255, 70, 160),
           "white": (170, 170, 170), "grey": (80, 80, 80)}
-COLOR_KEYS = ("hl_color", "src_color", "txt_color")
+COLOR_KEYS = ("hl_color", "src_color", "txt_color", "body_color")
 
 def _scale(rgb, k=1.0):
     b = min(5, max(1, int(cfg.get("brightness", 3)))) / 5 * k
@@ -123,10 +126,11 @@ def _rgb(key, dflt):
 
 def setup_palette():
     palette[C_BLACK] = (0, 0, 0)
-    palette[C_HL] = _scale(_rgb("hl_color", "orange"))
-    palette[C_SRC] = _scale(_rgb("src_color", "white"))
-    palette[C_TXT] = _scale(_rgb("txt_color", "white"))
-    palette[C_AGE] = _scale(_rgb("txt_color", "white"), 0.5)
+    palette[C_HL] = _scale(_rgb("hl_color", "white"))
+    palette[C_SRC] = _scale(_rgb("src_color", "yellow"))
+    palette[C_TXT] = _scale(_rgb("txt_color", "grey"))
+    palette[C_AGE] = _scale(_rgb("txt_color", "grey"), 0.5)
+    palette[C_BODY] = _scale(_rgb("body_color", "orange"))
     palette[C_DIM] = _scale((22, 22, 22))
     palette[T] = (0, 0, 0)
 
@@ -155,7 +159,7 @@ _FOLD = {"ñ": "n", "Ñ": "N", "ç": "c", "Ç": "C", "à": "a", "À": "A", "ã":
 # Typographic characters in headlines, mapped before anything is drawn
 _REPL = {"’": "'", "‘": "'", "“": '"', "”": '"', "„": '"', "«": '"', "»": '"',
          "–": "-", "—": "-", "…": "...", " ": " ", "′": "'", "″": '"', "​": "",
-         "‐": "-", "‑": "-", "•": "-", "·": "-", "\t": " ", "\n": " ", "\r": " "}
+         "‐": "-", "‑": "-", "•": "-", "·": "-", "✓": "-", "✔": "-", "►": "-", "▶": "-", "\t": " ", "\n": " ", "\r": " "}
 _ENT = {"amp": "&", "lt": "<", "gt": ">", "quot": '"', "apos": "'", "nbsp": " ", "ndash": "-", "mdash": "-",
         "hellip": "...", "rsquo": "'", "lsquo": "'", "ldquo": '"', "rdquo": '"', "laquo": '"', "raquo": '"'}
 
@@ -482,13 +486,36 @@ def _tag(block, name):
     try: return v.decode("utf-8")
     except: return None
 
+PARA_MAX = 320        # letters kept of each paragraph of a news text
+
+def paragraphs(raw, title):
+    """The first two paragraphs of a news text (RSS description or Atom summary, often HTML)."""
+    if not raw: return ()
+    s = _unent(raw)
+    if "&" in s: s = _unent(s)
+    for br in ("</p>", "</P>", "<br>", "<br/>", "<br />", "<BR>"):
+        if br in s: s = s.replace(br, "\n")
+    out = []
+    for para in clean_lines(s):
+        if para == title or len(para) < 3: continue
+        if len(para) > PARA_MAX:
+            cut = para.rfind(" ", 0, PARA_MAX - 3)
+            para = para[:cut if cut > 40 else PARA_MAX - 3] + "..."
+        out.append(para)
+        if len(out) == 2: break
+    return tuple(out)
+
+def clean_lines(s):
+    return [clean(x) for x in s.split("\n") if x.strip()]
+
 def _item(block):
     t = _tag(block, b"title")
     if not t: return None
     title = clean(t)
     if not title: return None
     d = _tag(block, b"pubDate") or _tag(block, b"published") or _tag(block, b"dc:date") or _tag(block, b"updated")
-    return [title, parse_date(d)[0] if d else 0]
+    body = paragraphs(_tag(block, b"description") or _tag(block, b"summary"), title)
+    return [title, parse_date(d)[0] if d else 0, body]
 
 _OPEN = (b"<item>", b"<item ", b"<entry>", b"<entry ")
 
@@ -533,10 +560,10 @@ def fetch_source(sid):
         if resp.status_code != 200: raise ValueError("HTTP " + str(resp.status_code))
         _time_from_header(resp)
         if s[3] == "hn":
-            items = [[clean(h.get("title", "")), int(h.get("created_at_i", 0))] for h in resp.json().get("hits", [])[:n]]
+            items = [[clean(h.get("title", "")), int(h.get("created_at_i", 0)), ()] for h in resp.json().get("hits", [])[:n]]
         else:
             items = parse_feed(resp, n)
-        by_source[sid] = [[sid, it[0], it[1]] for it in items if it[0]]
+        by_source[sid] = [[sid, it[0], it[1], it[2]] for it in items if it[0]]
         status[sid] = "ok " + str(len(items))
         print("News:", sid, len(items), "headlines in", int((time.monotonic() - t0) * 1000), "ms")
     except Exception as e:
@@ -682,6 +709,8 @@ def _row_parts(h, f, avail_w, tag_w):
     x1 = avail_w - (aw + 4 if aw else 0)
     return age, aw, x0, x1
 
+_LIST_SEP = "   "
+
 def list_build(root):
     f = body_font()
     p = pitch(f)
@@ -704,7 +733,10 @@ def list_build(root):
         age, aw, x0, x1 = _row_parts(h, f, DISP_W, tag_w)
         if age: draw_text(base, age, DISP_W - aw, y, C_AGE, f)
         draw_text(base, h[1], x0, y, C_HL, f, x_max=x1)
-        rows.append((h, y, x0, x1, text_w(h[1], f)))
+        tw = text_w(h[1], f)
+        b = body_of(h)
+        if b: tw += text_w(_LIST_SEP + " ".join(b), f)
+        rows.append((h, y, x0, x1, tw))
     tg = displayio.TileGrid(base, pixel_shader=palette)
     tg.y = top
     root.append(tg)
@@ -730,7 +762,9 @@ def list_tick(now, root):
         f = L["f"]
         p = pitch(f)
         full = displayio.Bitmap(tw, p, 16)
-        draw_text(full, h[1], 0, 0, C_HL, f)
+        x = draw_text(full, h[1], 0, 0, C_HL, f)
+        b = body_of(h)
+        if b: draw_text(full, _LIST_SEP + " ".join(b), x, 0, C_BODY, f)
         win = displayio.Bitmap(x1 - x0, p, 16)
         bitmaptools.blit(win, full, 0, 0, x1=0, y1=0, x2=x1 - x0, y2=p)
         wtg = displayio.TileGrid(win, pixel_shader=palette)
@@ -771,35 +805,37 @@ def list_tick(now, root):
 TK = {"lanes": [], "cursor": 0}
 TK_GAP = 24           # pixels between two headlines in a row
 
-def _ticker_job(job, h, f):
-    tag = _src(h[0])[0] + " "
-    yield
-    age = age_text(h[2])
-    if age: age = "   " + age
-    yield
-    job["st"] = "w0"
-    w = text_w(tag, f)
-    yield
-    if age: w += text_w(age, f)
-    yield
-    job["st"] = "w1"
+def body_of(h):
+    """The paragraphs to show under a headline: none unless chosen on the web page."""
+    n = int(cfg.get("summary", 0))
+    if not n or len(h) < 4: return ()
+    return h[3][:n]
+
+def _measure_steps(s, f, acc):
+    """Adds the width of s to acc[0], a few letters per step (a generator)."""
     ov = _overrides(f) or {}
     n = 0
-    for ch in _chars(h[1], f):
-        w += ch_w(f, ch, ov)
+    for ch in _chars(s, f):
+        acc[0] += ch_w(f, ch, ov)
         n += 1
         if n % 8 == 0: yield
-    job["st"] = "alloc"
-    bmp = displayio.Bitmap(max(1, w), pitch(f), 16)
+
+def _ticker_job(job, h, f):
+    # one line: source, headline, age, then the text under the headline if chosen
+    parts = [(_src(h[0])[0] + " ", C_SRC), (h[1], C_HL)]
+    age = age_text(h[2])
+    if age: parts.append(("   " + age, C_AGE))
+    b = body_of(h)
+    if b: parts.append(("   " + " ".join(b), C_BODY))
     yield
-    job["st"] = "tag"
+    acc = [0]
+    for s, c in parts:
+        for _ in _measure_steps(s, f, acc): yield
+    bmp = displayio.Bitmap(max(1, acc[0]), pitch(f), 16)
+    yield
     x = 0
-    for x in _draw_steps(bmp, tag, x, 0, C_SRC, f): pass
-    job["st"] = "hl"
-    for x in _draw_steps(bmp, h[1], x, 0, C_HL, f): yield
-    job["st"] = "age"
-    if age:
-        for x in _draw_steps(bmp, age, x, 0, C_AGE, f): yield
+    for s, c in parts:
+        for x in _draw_steps(bmp, s, x, 0, c, f): yield
     job["bmp"] = bmp
 
 def _next_headline():
@@ -861,7 +897,13 @@ def _feed_job(job, h, f):
     p = pitch(f)
     lines = []
     for _ in wrap_steps(h[1], f, DISP_W - 1, lines): yield
-    hh = p + len(lines) * p + 5
+    # the text under the headline: each paragraph wrapped, a small gap before each
+    blines = []
+    for para in body_of(h):
+        bl = []
+        for _ in wrap_steps(para, f, DISP_W - 1, bl): yield
+        blines.append(bl)
+    hh = p + len(lines) * p + 5 + sum([3 + len(bl) * p for bl in blines])
     bmp = displayio.Bitmap(DISP_W, hh, 16)
     yield
     for x in _draw_steps(bmp, _src(h[0])[0], 0, 1, C_SRC, f): yield
@@ -872,6 +914,11 @@ def _feed_job(job, h, f):
     for ln in lines:
         for x in _draw_steps(bmp, ln, 0, y, C_HL, f): yield
         y += p
+    for bl in blines:
+        y += 3
+        for ln in bl:
+            for x in _draw_steps(bmp, ln, 0, y, C_BODY, f): yield
+            y += p
     for xx in range(0, DISP_W, 2):          # dotted line between headlines
         bmp[xx, hh - 2] = C_DIM
     job["bmp"] = bmp
@@ -1025,6 +1072,8 @@ def post(request):
         cfg["clock"] = 1 if q["clock"] == "1" else 0; rebuild = True
     if "age" in q:
         cfg["age"] = 1 if q["age"] == "1" else 0; rebuild = True
+    if "summary" in q:
+        cfg["summary"] = _int(q["summary"], 0, 2, 0); rebuild = True
     if "pause" in q:
         cfg["pause"] = 1 if q["pause"] == "1" else 0
     for k in COLOR_KEYS:
