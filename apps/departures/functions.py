@@ -87,9 +87,15 @@ def version_delay(slowdown=False):
         wifi.radio.tx_power = 17.0
     
     varinit.button_delay = 20000 #varinit.debounce_delay = 0.5  
-    try: microcontroller.cpu.frequency = 180000000
-    except: pass
+    _full_speed()
     return 100
+
+def _full_speed():
+    # 240 MHz (the chip's top speed, as flights and weather use): a refresh of the scroll view
+    # takes about 15 ms instead of 21 on a 2X. The XL keeps its own speeds (it slows down to 80 MHz
+    # while fetching). The chip only knows 80, 160 and 240: the old 180 MHz became 160.
+    try: microcontroller.cpu.frequency = 240000000 if varinit.if_long <= 128 else 160000000
+    except: pass
 
 def reset_scroll(_delay=0):
     varinit.deviations_timer = time.monotonic()
@@ -241,9 +247,9 @@ TICKER_REFETCH = 600      # seconds between fetches of the message list
 TICKER_STEP = 0.03        # seconds per pixel
 
 def scroll_factor():
-    # "Scroll speed": Normal 1, Low 2 (twice as long per pixel). Also slows the moving
-    # destination names and the traffic messages in the list. (Fast, 2, is for the scroll
-    # view only: see scroll_px(); everything else moves as at Normal.)
+    # "Scroll speed": Normal 1, Slow 2 (twice as long per pixel). Also slows the moving
+    # destination names and the traffic messages in the list. (Max is for the scroll view only:
+    # see _period_ms(); everything else moves as at Normal.)
     try: return 2 if int(varinit.settings.get("scroll", 0)) == 1 else 1
     except: return 1
 _ticker = {"msgs": [], "idx": 0, "fetched": -100000, "w": 0, "x": 0, "loaded": False, "step_at": 0, "gap_at": 0}
@@ -862,7 +868,7 @@ def refresh(times = 2):
         display.refresh(minimum_frames_per_second=0)
         return
 
-    if cpver == 9 and microcontroller.cpu.frequency == 160000000:
+    if cpver == 9 and microcontroller.cpu.frequency >= 160000000:
         if varinit.if_long > 128: return display.refresh(minimum_frames_per_second=0)
         if varinit.tg2.x > 64:
             time.sleep(0.001) ########## REMOVED for smoother scroll
@@ -1787,7 +1793,7 @@ SCROLL_FRAME = 0.04
 SCROLL_PREP = 10
 GC_EVERY = 20             # seconds: the memory's clean-up runs when row 1 starts over (every pass, as a rule)
 _sf = {"next": None, "jobs": {}, "pending": {}, "prepped": {}, "busy": False, "gc_at": 0, "spare": {},
-       "prep_due": None, "prep_left": 0,
+       "prep_due": None, "prep_left": 0, "hold": False, "intro_until": None, "refresh8": 22 * 8,
        "s2_at": None, "s2_data": None, "msg4": None, "show4": None}
 
 # The frame clock counts in the board's milliseconds (a small number: reading it leaves nothing
@@ -1797,18 +1803,23 @@ except ImportError: _ticks = lambda: (time.monotonic_ns() // 1000000) & 0x1FFFFF
 def _tdiff(a, b): return ((a - b + 0x10000000) & 0x1FFFFFFF) - 0x10000000
 def _tadd(a, ms): return (a + ms) & 0x1FFFFFFF
 
+MAX_SLACK_MS = 6          # "Max": time per frame beyond the refresh, for drawing the next texts
+MAX_MIN_MS = 16
+
 def _period_ms():
+    # "Max" (3): a frame as short as the board's refresh allows (its time measured in _scroll_step).
+    if _speed() == 3: return max(MAX_MIN_MS, (_sf["refresh8"] >> 3) + MAX_SLACK_MS)
     return int(SCROLL_FRAME * 1000) * scroll_factor()
 
-def scroll_px():
-    # Pixels per frame in the scroll view: 2 at "Fast" (a frame cannot be much shorter than 40 ms:
-    # the refresh alone takes about 22 ms on a 2X), else 1.
-    try: return 2 if int(varinit.settings.get("scroll", 0)) == 2 else 1
-    except: return 1
+def _speed():
+    # The saved "Scroll speed": 0 Normal, 1 Slow, 3 Max. (2 was "Fast" in v1.011: now Max.)
+    try: v = int(varinit.settings.get("scroll", 0))
+    except: return 0
+    return 3 if v == 2 else v
 
 def _px_secs():
     # Seconds per pixel of movement in the scroll view.
-    return SCROLL_FRAME * scroll_factor() / scroll_px()
+    return _period_ms() / 1000
 
 def _row_tg(r): return varinit.tg2 if r == "1" else varinit.tg2b
 def _row_sum(r): return varinit.scrollsum if r == "1" else varinit.scrollsum2
@@ -1903,7 +1914,11 @@ def scroll_frame():
     # meanwhile, then moves the rows one pixel.
     period = _period_ms()
     nxt = _frame_due(_ticks(), period)
-    if _sf["jobs"]: _jobs_work(_tadd(nxt, -3))
+    if _sf["jobs"]:
+        _jobs_work(_tadd(nxt, -3))
+        # At "Max" there may be no time left before the frame: the texts still get a little, so
+        # that they stay ahead of the part coming onto the screen.
+        if _sf["jobs"] and _speed() == 3: _jobs_work(_tadd(_ticks(), 2))
     rest = _tdiff(nxt, _ticks())
     # time.sleep() on the board wakes up in steps of about 10 ms: the last of the wait is
     # counted out on the millisecond clock.
@@ -1940,19 +1955,29 @@ def _bg_tick():
     if f: f()
 
 def _scroll_step():
-    _px = scroll_px()
+    _px = 0 if _sf["hold"] else 1
     varinit.tg2.x -= _px
     if varinit.scroll2_on and varinit.tg2b is not None: varinit.tg2b.x -= _px
     if _scroll_name["until"]: _scroll_name_tick()
     _layers_visibility()
+    t = _ticks()
     display.refresh(minimum_frames_per_second=0)
+    # (an average of the refresh's time, times 8, for "Max")
+    _sf["refresh8"] += _tdiff(_ticks(), t) - (_sf["refresh8"] >> 3)
 
 def _scroll_rows(prep):
     lc = varinit.shared["loop_counter"]
     if lc <= 0:
-        varinit.scroll2_on = False
+        varinit.scroll2_on = bool(_sf.get("intro2"))       # (rows 3-4: station 2's start-up page)
         if _sf["busy"]: return
-        if lc == 0 and prep and (time.monotonic() > varinit.shared["scroll_timer"] + varinit.updatedelay
+        _intro = intro_active()
+        if _intro:
+            # the stations' names stay until their time is up (or the line has moved through);
+            # the first departures are fetched while they are still on the screen
+            if _sf["intro_until"] is not None: _done = time.monotonic() >= _sf["intro_until"]
+            else: _done = varinit.tg2.x < -varinit.scrollsum
+            if not _done: return
+        if lc == 0 and prep and (_intro or time.monotonic() > varinit.shared["scroll_timer"] + varinit.updatedelay
                                  or varinit.tg2.x < -varinit.scrollsum):
             # The first departures (after the start-up pages, or after a change of the settings):
             # fetched while the text on row 2 goes on, then row 2 starts over with them.
@@ -1961,8 +1986,10 @@ def _scroll_rows(prep):
             _sf["pending"].pop("1", None); _sf["prepped"]["1"] = True
             varinit.shared["scroll_timer"] = 0
             _prep_guarded("1", 0)
+            if _intro: intro_end()
             _row_end("1")
-        elif varinit.tg2.x < -varinit.scrollsum: scroll_mode()      # the next start-up page
+        elif varinit.tg2.x < -varinit.scrollsum and not (_sf.get("intro2") and varinit.tg2b.x >= -varinit.scrollsum2):
+            scroll_mode()                                           # the next start-up page
         return
     _row_logic("1", prep)
     if not scroll_two():
@@ -2089,64 +2116,125 @@ def _row_end(r):
         _sf["gc_at"] = time.monotonic()
         gc.collect()
 
+def _intro_stations():
+    # The stations the scroll view shows (station 1, and those set of 2 and 3 when they are shown).
+    if merged_list(): nums = merge_stations()
+    elif scroll_two(): nums = ("1", "2")
+    else: nums = ("1",)
+    out = []
+    for n in nums:
+        st = varinit.settings["stations"].get(n)
+        if not st: continue
+        if n != "1" and (str(st.get("siteid", "")) in ("", "0", "00", "000") or not str(st.get("mystation", "")).strip()): continue
+        out.append(n)
+    return out
+
+INTRO_SECS = 3
+INTRO_DOT = "  *  "         # (the large font's star, in the text colour, between names on one line)
+
+def _intro_fit(text, w):
+    _f = fonts[0]
+    while text and _text_width(text, _f) > w: text = text[:-1]
+    return text
+
+def _intro_line(bmp, text, tg, y):
+    # One station name, centred, standing still.
+    _w = varinit.display.width
+    text = _intro_fit(text, _w - 2)
+    x = max(0, (_w - _text_width(text, fonts[0])) // 2)
+    renderstring(_top_colour() + text, 1, 0, large=True, _cls=bmp, target_bmp=bmp, start_x=x)
+    tg.x = 0; tg.y = y
+
+def intro_names():
+    # Start-up of the scroll view: the chosen stations' names, centred, for INTRO_SECS seconds.
+    # Several stations: one per line (a 2X has room for three, an X or XL for two). Three on an
+    # X or XL: on one line in the middle, with dots between, moving once through when they don't fit.
+    names = [str(varinit.settings["stations"][n]["mystation"]).strip() for n in _intro_stations()]
+    names = [n for n in names if n] or [""]
+    _h = varinit.display.height; _w = varinit.display.width
+    cls(top); cls(bottom)
+    varinit.scrollsum = 0
+    _sf["hold"] = True; _sf["intro_until"] = time.monotonic() + INTRO_SECS
+    if _h >= 64:
+        names = names[:3]
+        y0 = (_h - 16 * len(names)) // 2
+        rows = [(top, varinit.tg1)]
+        if len(names) > 1:
+            # (the 2nd and 3rd names go on the layers of rows 3 and 4: the lower half of the
+            # screen's own layer lies above row 2's)
+            _scroll2_layers()
+            for k in ("2", "2t"): _sf["jobs"].pop(k, None)
+            _sf["pending"].pop("2", None); _sf["prepped"]["2"] = False
+            cls(varinit.top2); cls(varinit.bottom2)
+            rows += [(varinit.top2, varinit.tg1b), (varinit.bottom2, varinit.tg2b)]
+            _sf["intro2"] = True; varinit.scroll2_on = True
+        for i, n in enumerate(names): _intro_line(rows[i][0], n, rows[i][1], y0 + 16 * i)
+    elif len(names) == 2:
+        _intro_line(top, names[0], varinit.tg1, 0)
+        _intro_line(bottom, names[1], varinit.tg2, 16)
+    else:
+        line = INTRO_DOT.join(names)
+        if _text_width(line, fonts[0]) <= _w - 2: _intro_line(top, line, varinit.tg1, 8)
+        else:
+            # too long to stand still: moves through once, on the middle of the screen
+            _sf["hold"] = False; _sf["intro_until"] = None; _sf["intro_pass"] = True
+            varinit.tg2.y = 8
+            varinit.scrollsum = renderstring(_top_colour() + line, large=True, _cls=bottom)
+            varinit.tg2.x = varinit.if_long
+
+def intro_active():
+    return _sf.get("intro_until") is not None or bool(_sf.get("intro_pass"))
+
+def intro_end():
+    # Back to the scroll view's own layout (before its first departures come in).
+    _sf["hold"] = False; _sf["intro_until"] = None; _sf["intro_pass"] = False
+    varinit.tg1.x = 0; varinit.tg1.y = 0; varinit.tg2.y = 16
+    if varinit.tg1b is not None: varinit.tg1b.y = 32; varinit.tg2b.y = 48; varinit.tg2b.x = varinit.if_long
+    if _sf.get("intro2"):
+        _sf["intro2"] = False; varinit.scroll2_on = False
+        cls(varinit.top2); cls(varinit.bottom2)
+
 def scroll_mode():
     # The start-up pages, and the first departures after a change of the settings (at once). In
     # between, rows 1 and 2 start over through the frame clock (_row_end).
     for k in ("1", "1t"): _sf["jobs"].pop(k, None)
     _sf["pending"].pop("1", None); _sf["prepped"]["1"] = False
-    if varinit.matrix.height == 64: microcontroller.cpu.frequency = 180000000
+    _full_speed()
     if varinit.if_long > 128: version_delay(slowdown=2)
     nightcheck()
     varinit.tg1.y, varinit.tg2.y, varinit.tg3.y = 0, 16, 32
     cls(topbottom)
-    direction = varinit.text[9]
-    scroll_buff = varinit.text[1]
-    if varinit.shared["loop_counter"] == -7: reset()
-    elif varinit.shared["loop_counter"] == -5:
+    if intro_active(): intro_end()
+    lc = varinit.shared["loop_counter"]
+    _intro = False
+    if lc == -7: reset()
+    elif lc == -5:
         varinit.font = varinit.fonts[0]
-        _logo = varinit.text[0]# if "boot.py" in os.listdir() else "% DEBUG"
-        
-        # (the app name is no longer drawn here: the start-up screen follows right away)
         wifiattempt()
         #check_version()
         varinit.first_start = False
         if varinit.settings["long"] == -1:
             varinit.settings["listmode"] = 1
-
-        if varinit.new_version_available == 1: scroll_buff += " -    ^ " + dicts.language[varinit.settings["language"]]["display"]["new_version_available"] + str(varinit.new_ver)
-        varinit.scrollsum = renderstring(scroll_buff, _cls=bottom)
-        
-    elif varinit.shared["loop_counter"] == -4:        
-        if "textfil.txt" in os.listdir():
-            
-            try:
-                varinit.scrollsum = renderstring(varinit.textfil.pop(0), _cls=bottom)
-            except: 
-                renderstring("Loading text...", 1, 0, large=True, _cls=top)
-                varinit.scrollsum = renderstring("***", _cls=bottom)
-                with open("textfil.txt") as f:
-                    varinit.textfil = f.read().splitlines()
-                print(varinit.textfil)
-                renderstring("", 1, 0, large=True, _cls=top)
-            varinit.shared["loop_counter"] = -5
-            
-            print("TEXT")
-        else:
-            renderstring(str(varinit.text[2]), 1, 0, large=True)
-            varinit.scrollsum = renderstring(varinit.text[3]+str(wifi.radio.ipv4_address)+"         ", _cls=bottom)
-
-
-    elif varinit.shared["loop_counter"] == -3:   
-        
-        
-        renderstring(_top_colour() + varinit.text[4]+ varinit.settings["stations"]["1"]["mystation"][:16], 1, 0, large=True, _cls=top)
-        if varinit.settings["direction"] == 1: direction = varinit.text[10]
-        elif varinit.settings["direction"] == 2: direction = varinit.text[11]
-        ifoffset = " + " + str(varinit.settings["stations"]["1"]["offset"]) + varinit.settings["mins"] if int(varinit.settings["stations"]["1"]["offset"]) else ""
-        varinit.text[5] = direction + "   >   " + str(varinit.settings["maxdest"]) + dicts.language[varinit.settings["language"]]["display"]["departures"] + ifoffset
-        varinit.scrollsum = renderstring(varinit.text[5], large=True, _cls=bottom)
-        varinit.shared["loop_counter"] = -2
-    varinit.tg2.x = varinit.if_long
+        # (the WiFi name and the IP address are on the board's home page; not shown here)
+        if "textfil.txt" in os.listdir(): varinit.scrollsum = -varinit.if_long - 1   # (on to the text at once)
+        else: _intro = True
+    elif lc == -4 and "textfil.txt" in os.listdir():
+        try:
+            varinit.scrollsum = renderstring(varinit.textfil.pop(0), _cls=bottom)
+        except: 
+            renderstring("Loading text...", 1, 0, large=True, _cls=top)
+            varinit.scrollsum = renderstring("***", _cls=bottom)
+            with open("textfil.txt") as f:
+                varinit.textfil = f.read().splitlines()
+            print(varinit.textfil)
+            renderstring("", 1, 0, large=True, _cls=top)
+        varinit.shared["loop_counter"] = -5
+        print("TEXT")
+    elif lc in (-4, -3): _intro = True
+    if _intro:
+        intro_names()
+        varinit.shared["loop_counter"] = -1          # (-> 0: the first departures come next)
+    if not intro_active(): varinit.tg2.x = varinit.if_long
     varinit.shared["loop_counter"]+=1
     if varinit.shared["loop_counter"] > 0:
         if varinit.active_message == True:
