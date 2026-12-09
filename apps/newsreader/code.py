@@ -45,9 +45,24 @@ SOURCES = {
     "sky": ("SKY", "Sky News World", "World", "rss", "https://feeds.skynews.com/feeds/rss/world.xml"),
     "wsj": ("WSJ", "Wall Street Journal World", "World", "rss", "https://feeds.a.dj.com/rss/RSSWorldNews.xml"),
     "ts": ("TS", "Tagesschau", "World", "rss", "https://www.tagesschau.de/xml/rss2/"),
+    "euro": ("EURO", "Euronews", "Europe", "rss", "https://www.euronews.com/rss"),
+    "f24": ("F24", "France 24", "Europe", "rss", "https://www.france24.com/en/rss"),
+    "dw": ("DW", "Deutsche Welle", "Europe", "rss", "https://rss.dw.com/rdf/rss-en-all"),
+    "pol": ("POL", "Politico Europe", "Europe", "rss", "https://www.politico.eu/feed/"),
+    "gue": ("GU", "The Guardian Europe", "Europe", "rss", "https://www.theguardian.com/world/europe-news/rss"),
+    "lm": ("LM", "Le Monde (FR)", "Europe", "rss", "https://www.lemonde.fr/rss/une.xml"),
+    "spi": ("SPI", "Der Spiegel (DE)", "Europe", "rss", "https://www.spiegel.de/schlagzeilen/index.rss"),
+    "pais": ("PAIS", "El País (ES)", "Europe", "rss", "https://feeds.elpais.com/mrss-s/pages/ep/site/elpais.com/portada"),
+    "cds": ("CDS", "Corriere della Sera (IT)", "Europe", "rss", "https://xml2.corriereobjects.it/rss/homepage.xml"),
+    "nos": ("NOS", "NOS Nieuws (NL)", "Europe", "rss", "https://feeds.nos.nl/nosnieuwsalgemeen"),
+    "nrk": ("NRK", "NRK (NO)", "Europe", "rss", "https://www.nrk.no/toppsaker.rss"),
+    "dr": ("DR", "DR Nyheder (DK)", "Europe", "rss", "https://www.dr.dk/nyheder/service/feeds/senestenyt"),
+    "yle": ("YLE", "Yle Uutiset (FI)", "Europe", "rss", "https://yle.fi/rss/uutiset/paauutiset"),
     "hn": ("HN", "Hacker News", "Tech", "hn", "https://hn.algolia.com/api/v1/search?tags=front_page"),
 }
-SOURCE_ORDER = ("svt", "ekot", "dn", "svd", "ab", "exp", "bbc", "aj", "gu", "nyt", "npr", "sky", "wsj", "ts", "hn")
+SOURCE_ORDER = ("svt", "ekot", "dn", "svd", "ab", "exp",
+                "euro", "f24", "dw", "pol", "gue", "lm", "spi", "pais", "cds", "nos", "nrk", "dr", "yle",
+                "bbc", "aj", "gu", "nyt", "npr", "sky", "wsj", "ts", "hn")
 MAX_CUSTOM = 3
 
 # -- SETTINGS ------------------------------------------------------------------
@@ -59,7 +74,10 @@ except:
 cfg.setdefault("sources", ["svt", "ekot", "svd", "ab", "bbc"])
 cfg.setdefault("custom", [])          # [{"name": ..., "url": ...}]
 cfg.setdefault("mode", "feed")
-cfg.setdefault("font", "small")       # small, mini
+if "font" in cfg:                     # v0.2 had one font for everything
+    cfg.setdefault("hl_font", cfg["font"]); cfg.setdefault("body_font", cfg.pop("font"))
+cfg.setdefault("hl_font", "small")    # headlines (and source, age): small or mini
+cfg.setdefault("body_font", "small")  # the text under headlines
 cfg.setdefault("clock", 1)
 cfg.setdefault("age", 1)
 if "color" in cfg:                    # v0.1 had one text colour: it was the headlines' colour
@@ -71,12 +89,17 @@ cfg.setdefault("body_color", "orange")  # the text under a headline
 cfg.setdefault("summary", 0)          # paragraphs of text shown under each headline: 0, 1 or 2
 cfg.setdefault("speed", 5)
 cfg.setdefault("brightness", 1)
-cfg.setdefault("pause", 1)            # feed: stop for a moment at each headline
+if "pause" in cfg:                    # v0.2: a feed stop on/off
+    cfg.setdefault("stop", 3 if cfg.pop("pause") else 0)
+cfg.setdefault("stop", 3)             # seconds a headline stands still (feed at the top, list before it scrolls)
+cfg.setdefault("wx", 0)               # weather in the top bar
+cfg.setdefault("wx_place", None)      # {"name": ..., "lat": ..., "lon": ...}
 cfg.setdefault("per_source", 5)
 cfg.setdefault("interval", 10)        # minutes between updates
 cfg.setdefault("tz", 60)              # minutes east of UTC, used only if the time server is out
 if cfg["mode"] not in MODES: cfg["mode"] = "list"
-if cfg["font"] not in ("small", "mini"): cfg["font"] = "small"
+for _k in ("hl_font", "body_font"):
+    if cfg[_k] not in ("small", "mini"): cfg[_k] = "small"
 
 def save_cfg():
     try:
@@ -155,6 +178,7 @@ _FOLD = {"ñ": "n", "Ñ": "N", "ç": "c", "Ç": "C", "à": "a", "À": "A", "ã":
          "ï": "i", "ò": "o", "õ": "o", "ù": "u", "û": "u", "ê": "e", "È": "E", "Ê": "E", "ş": "s", "Ş": "S",
          "ğ": "g", "ı": "i", "İ": "I", "ț": "t", "ș": "s", "ā": "a", "ē": "e", "ī": "i", "ō": "o", "ū": "u",
          "[": "(", "]": ")", "{": "(", "}": ")", "<": "(", "=": "-", "@": "a", "|": "/", "~": "-", "\\": "/",
+         "ÿ": "y", "œ": "oe", "Œ": "OE", "Î": "I", "Ù": "U", "Û": "U", "Ì": "I", "Ò": "O",
          "½": " 1/2", "¼": " 1/4", "¾": " 3/4", "×": "x", "€": "EUR", "£": "GBP", "¤": "", "°": "", "ʼ": "'", "´": "'", "`": "'", '"': "'"}
 # Typographic characters in headlines, mapped before anything is drawn
 _REPL = {"’": "'", "‘": "'", "“": '"', "”": '"', "„": '"', "«": '"', "»": '"',
@@ -313,8 +337,23 @@ def wrap(s, f, width):
 def pitch(f):
     return 7 if f is font_mini else 9
 
-def body_font():
-    return font_mini if cfg.get("font") == "mini" else font_small
+def hl_font():
+    return font_mini if cfg.get("hl_font") == "mini" else font_small
+
+def bd_font():
+    return font_mini if cfg.get("body_font") == "mini" else font_small
+
+def base(f):
+    """Rows from the top of a letter to its baseline."""
+    return 5 if f is font_mini else 7
+
+def line_fonts(with_body):
+    """(row height, {font: y offset}) of a line with the headline font and maybe the body font,
+    their letters on one baseline."""
+    fs = [hl_font()]
+    if with_body and bd_font() is not fs[0]: fs.append(bd_font())
+    b = max([base(f) for f in fs])
+    return max([pitch(f) for f in fs]), {id(f): b - base(f) for f in fs}
 
 # -- TIME ----------------------------------------------------------------------
 # The clock comes from the Date header of the T-skylt time server (local time with
@@ -547,6 +586,7 @@ def parse_feed(resp, n):
     return items
 
 def fetch_source(sid):
+    if sid == "_wx": return fetch_weather()
     s = _src(sid)
     if not s: return
     n = int(cfg.get("per_source", 5))
@@ -587,7 +627,7 @@ def merge():
     fetch["updated"] = clock_text()
 
 def start_fetch():
-    fetch_queue[:] = enabled_sources()
+    fetch_queue[:] = enabled_sources() + (["_wx"] if wx_on() else [])
     fetch["last"] = fetch["next_step"] = time.monotonic()
     fetch["busy"] = bool(fetch_queue)
 
@@ -618,35 +658,87 @@ def fetch_step(now):
         if clock["src"] != "t-skylt": sync_time()
     return True
 
-# -- CLOCK ROW -----------------------------------------------------------------
-# The clock is written in the chosen font, so with Mini the row is 7 px high instead of 9.
-CLK = {"f": None, "bmp": None, "tg": None, "drawn": None}
+# -- TOP BAR -------------------------------------------------------------------
+# One row in the Mini font (7 px): the weather on the left, the clock on the right.
+BAR_H = 7
+BAR = {"bmp": None, "tg": None, "drawn": None}
+WX = {"temp": None, "code": None, "at": 0}
 
-def clock_layer():
-    f = body_font()
-    if CLK["f"] is not f:
-        CLK["tg"] = CLK["bmp"] = None
-        gc.collect()
-        CLK["bmp"] = displayio.Bitmap(DISP_W, pitch(f), 16)
-        CLK["tg"] = displayio.TileGrid(CLK["bmp"], pixel_shader=palette)
-        CLK["f"], CLK["drawn"] = f, None
-    return CLK["tg"]
+def wx_on():
+    return bool(cfg.get("wx") and cfg.get("wx_place"))
+
+def bar_on():
+    return bool(cfg.get("clock", 1) or wx_on())
 
 def top_h():
-    return pitch(body_font()) if cfg.get("clock", 1) else 0
+    return BAR_H if bar_on() else 0
 
-def draw_clock(force=False):
-    bmp = CLK["bmp"]
+def bar_layer():
+    if BAR["bmp"] is None:
+        BAR["bmp"] = displayio.Bitmap(DISP_W, BAR_H, 16)
+        BAR["tg"] = displayio.TileGrid(BAR["bmp"], pixel_shader=palette)
+    BAR["drawn"] = None
+    return BAR["tg"]
+
+# Open-Meteo weather codes, in words
+_WX_WORDS = ((0, "clear"), (1, "mostly clear"), (2, "partly cloudy"), (3, "cloudy"), (45, "fog"), (48, "fog"),
+             (51, "drizzle"), (56, "freezing drizzle"), (61, "rain"), (66, "freezing rain"), (71, "snow"),
+             (77, "snow grains"), (80, "showers"), (85, "snow showers"), (95, "thunder"))
+
+def wx_word(code):
+    w = ""
+    for c, word in _WX_WORDS:
+        if code is not None and code >= c: w = word
+    return w
+
+def wx_texts():
+    """The weather from longest to shortest, the first that fits is shown."""
+    if not wx_on() or WX["temp"] is None: return ()
+    t = str(int(WX["temp"] + (0.5 if WX["temp"] >= 0 else -0.5))) + "°"
+    name = cfg["wx_place"].get("name", "")
+    word = wx_word(WX["code"])
+    return (name + " " + t + " " + word, name + " " + t, t + " " + word, t)
+
+def draw_bar(force=False):
+    bmp = BAR["bmp"]
     if bmp is None: return False
-    key = (clock_text(), fetch["busy"])
-    if key == CLK["drawn"] and not force: return False
-    CLK["drawn"] = key
-    f = CLK["f"]
+    key = (clock_text() if cfg.get("clock", 1) else None, fetch["busy"], WX["at"])
+    if key == BAR["drawn"] and not force: return False
+    BAR["drawn"] = key
+    f = font_mini
     bmp.fill(C_BLACK)
-    t = key[0] or "--:--"
-    draw_text(bmp, t, (DISP_W - text_w(t, f)) // 2, 0, C_TXT, f)
-    if key[1]: rect(bmp, DISP_W - 2, 0, DISP_W, 2, C_HL)     # a dot while news is loading
+    right = DISP_W
+    if key[0] is not None:
+        t = key[0] or "--:--"
+        right = DISP_W - text_w(t, f)
+        draw_text(bmp, t, right, 0, C_TXT, f)
+    if key[1]: rect(bmp, right - 4, 2, right - 2, 4, C_HL)     # a dot while news is loading
+    for w in wx_texts():
+        if text_w(w, f) <= right - 6:
+            draw_text(bmp, w, 0, 0, C_TXT, f)
+            break
     return True
+
+def fetch_weather():
+    pl = cfg.get("wx_place")
+    if not pl: return
+    resp = None
+    try:
+        url = ("https://api.open-meteo.com/v1/forecast?latitude=" + str(pl["lat"]) + "&longitude=" + str(pl["lon"]) +
+               "&current=temperature_2m,weather_code")
+        resp = requests.get(url, headers={"User-Agent": "MatrixBOX-Newsreader/0.2"}, timeout=10)
+        if resp.status_code != 200: raise ValueError("HTTP " + str(resp.status_code))
+        cur = resp.json()["current"]
+        WX["temp"], WX["code"] = float(cur["temperature_2m"]), int(cur["weather_code"])
+        WX["at"] = time.monotonic()
+        status["_wx"] = "ok"
+    except Exception as e:
+        status["_wx"] = "error: " + str(e)
+        print("Weather:", e)
+    finally:
+        try: resp.close()
+        except: pass
+    gc.collect()
 
 # -- DRAWING BETWEEN FRAMES ----------------------------------------------------
 # Drawing a whole headline takes longer than one frame, so the next headline of each
@@ -711,40 +803,44 @@ def _row_parts(h, f, avail_w, tag_w):
 
 _LIST_SEP = "   "
 
+def stop_s():
+    return max(0, int(cfg.get("stop", 3)))
+
 def list_build(root):
-    f = body_font()
-    p = pitch(f)
+    hf, bf = hl_font(), bd_font()
+    p, off = line_fonts(int(cfg.get("summary", 0)) > 0)
+    oh = off[id(hf)]
     top = top_h()
     nrows = max(1, (DISP_H - top) // p)
     n = len(headlines)
     if L["start"] >= n: L["start"] = 0
     page = [headlines[(L["start"] + i) % n] for i in range(min(nrows, n))]
     # XS (64 wide) with the Small font: a bar instead of the source's name, and no age, to leave room
-    compact = DISP_W <= 64 and f is font_small
+    compact = DISP_W <= 64 and hf is font_small
     tag_w = 2 if compact and page else 0
     for h in page:
-        if not compact: tag_w = max(tag_w, text_w(_src(h[0])[0], f))
-    base = displayio.Bitmap(DISP_W, DISP_H - top, 16)
+        if not compact: tag_w = max(tag_w, text_w(_src(h[0])[0], hf))
+    base_bmp = displayio.Bitmap(DISP_W, DISP_H - top, 16)
     rows = []
     for r, h in enumerate(page):
         y = r * p + 1
-        if compact: rect(base, 0, y, 2, y + p - 2, C_SRC)
-        else: draw_text(base, _src(h[0])[0], 0, y, C_SRC, f)
-        age, aw, x0, x1 = _row_parts(h, f, DISP_W, tag_w)
-        if age: draw_text(base, age, DISP_W - aw, y, C_AGE, f)
-        draw_text(base, h[1], x0, y, C_HL, f, x_max=x1)
-        tw = text_w(h[1], f)
+        if compact: rect(base_bmp, 0, y + oh, 2, y + oh + pitch(hf) - 2, C_SRC)
+        else: draw_text(base_bmp, _src(h[0])[0], 0, y + oh, C_SRC, hf)
+        age, aw, x0, x1 = _row_parts(h, hf, DISP_W, tag_w)
+        if age: draw_text(base_bmp, age, DISP_W - aw, y + oh, C_AGE, hf)
+        draw_text(base_bmp, h[1], x0, y + oh, C_HL, hf, x_max=x1)
+        tw = text_w(h[1], hf)
         b = body_of(h)
-        if b: tw += text_w(_LIST_SEP + " ".join(b), f)
+        if b: tw += text_w(_LIST_SEP + " ".join(b), bf)
         rows.append((h, y, x0, x1, tw))
-    tg = displayio.TileGrid(base, pixel_shader=palette)
+    tg = displayio.TileGrid(base_bmp, pixel_shader=palette)
     tg.y = top
     root.append(tg)
-    L["rows"], L["row"], L["phase"], L["t"], L["f"] = rows, -1, "next", time.monotonic(), f
+    L["rows"], L["row"], L["phase"], L["t"], L["f"], L["p"], L["off"] = rows, -1, "next", time.monotonic(), hf, p, off
     L["win"] = L["win_tg"] = L["full"] = None
     if not page:
         msg = "Loading news..." if fetch["busy"] or not by_source else "No headlines"
-        draw_text(base, msg, 0, 1, C_HL, f)
+        draw_text(base_bmp, msg, 0, 1, C_HL, hf)
 
 def list_tick(now, root):
     """One row at a time: a headline too long for its row scrolls to its end, then back."""
@@ -759,12 +855,11 @@ def list_tick(now, root):
             L["phase"], L["t"] = "page", now
             return False
         h, y, x0, x1, tw = L["rows"][L["row"]]
-        f = L["f"]
-        p = pitch(f)
+        hf, bf, p, off = L["f"], bd_font(), L["p"], L["off"]
         full = displayio.Bitmap(tw, p, 16)
-        x = draw_text(full, h[1], 0, 0, C_HL, f)
+        x = draw_text(full, h[1], 0, off[id(hf)], C_HL, hf)
         b = body_of(h)
-        if b: draw_text(full, _LIST_SEP + " ".join(b), x, 0, C_BODY, f)
+        if b: draw_text(full, _LIST_SEP + " ".join(b), x, off.get(id(bf), 0), C_BODY, bf)
         win = displayio.Bitmap(x1 - x0, p, 16)
         bitmaptools.blit(win, full, 0, 0, x1=0, y1=0, x2=x1 - x0, y2=p)
         wtg = displayio.TileGrid(win, pixel_shader=palette)
@@ -774,7 +869,7 @@ def list_tick(now, root):
         L["phase"], L["t"] = "hold", now
         return True
     if ph == "hold":
-        if now - L["t"] > 2.0: L["phase"] = "scroll"
+        if now - L["t"] > stop_s(): L["phase"] = "scroll"
         return False
     if ph == "scroll":
         full, win = L["full"], L["win"]
@@ -791,10 +886,10 @@ def list_tick(now, root):
             return True
         return False
     if ph == "page":
-        # a page with nothing to scroll stays for 6 s, then the next headlines come
-        if now - L["t"] > (6.0 if not any(r[4] > r[3] - r[2] for r in L["rows"]) else 2.0):
+        # a page with nothing to scroll stays a little longer, then the next headlines come
+        if now - L["t"] > (stop_s() + 3 if not any(r[4] > r[3] - r[2] for r in L["rows"]) else 2.0):
             n = len(headlines)
-            per = max(1, (DISP_H - top_h()) // pitch(L["f"]))
+            per = max(1, (DISP_H - top_h()) // L["p"])
             if n > per: L["start"] = (L["start"] + per) % n
             else: L["start"] = 0
             build_mode()
@@ -821,21 +916,23 @@ def _measure_steps(s, f, acc):
         if n % 8 == 0: yield
 
 def _ticker_job(job, h, f):
-    # one line: source, headline, age, then the text under the headline if chosen
-    parts = [(_src(h[0])[0] + " ", C_SRC), (h[1], C_HL)]
+    # one line: source, headline, age (headline font), then the text under the headline if chosen
+    hf, bf = hl_font(), bd_font()
+    parts = [(_src(h[0])[0] + " ", C_SRC, hf), (h[1], C_HL, hf)]
     age = age_text(h[2])
-    if age: parts.append(("   " + age, C_AGE))
+    if age: parts.append(("   " + age, C_AGE, hf))
     b = body_of(h)
-    if b: parts.append(("   " + " ".join(b), C_BODY))
+    if b: parts.append(("   " + " ".join(b), C_BODY, bf))
+    p, off = TK["p"], TK["off"]
     yield
     acc = [0]
-    for s, c in parts:
-        for _ in _measure_steps(s, f, acc): yield
-    bmp = displayio.Bitmap(max(1, acc[0]), pitch(f), 16)
+    for s, c, pf in parts:
+        for _ in _measure_steps(s, pf, acc): yield
+    bmp = displayio.Bitmap(max(1, acc[0]), p, 16)
     yield
     x = 0
-    for s, c in parts:
-        for x in _draw_steps(bmp, s, x, 0, c, f): yield
+    for s, c, pf in parts:
+        for x in _draw_steps(bmp, s, x, off.get(id(pf), 0), c, pf): yield
     job["bmp"] = bmp
 
 def _next_headline():
@@ -845,8 +942,9 @@ def _next_headline():
     return h
 
 def ticker_build(root):
-    f = body_font()
-    p = pitch(f)
+    f = hl_font()
+    p, off = line_fonts(int(cfg.get("summary", 0)) > 0)
+    TK["p"], TK["off"] = p, off
     top = top_h()
     n = max(1, min(3, (DISP_H - top) // p))
     space = (DISP_H - top) // n
@@ -894,16 +992,17 @@ def ticker_tick(now, root):
 FD = {"items": [], "cursor": 0, "hold": 0.0}
 
 def _feed_job(job, h, f):
-    p = pitch(f)
+    bf = bd_font()
+    p, pb = pitch(f), pitch(bf)
     lines = []
     for _ in wrap_steps(h[1], f, DISP_W - 1, lines): yield
     # the text under the headline: each paragraph wrapped, a small gap before each
     blines = []
     for para in body_of(h):
         bl = []
-        for _ in wrap_steps(para, f, DISP_W - 1, bl): yield
+        for _ in wrap_steps(para, bf, DISP_W - 1, bl): yield
         blines.append(bl)
-    hh = p + len(lines) * p + 5 + sum([3 + len(bl) * p for bl in blines])
+    hh = p + len(lines) * p + 5 + sum([3 + len(bl) * pb for bl in blines])
     bmp = displayio.Bitmap(DISP_W, hh, 16)
     yield
     for x in _draw_steps(bmp, _src(h[0])[0], 0, 1, C_SRC, f): yield
@@ -917,14 +1016,14 @@ def _feed_job(job, h, f):
     for bl in blines:
         y += 3
         for ln in bl:
-            for x in _draw_steps(bmp, ln, 0, y, C_BODY, f): yield
-            y += p
+            for x in _draw_steps(bmp, ln, 0, y, C_BODY, bf): yield
+            y += pb
     for xx in range(0, DISP_W, 2):          # dotted line between headlines
         bmp[xx, hh - 2] = C_DIM
     job["bmp"] = bmp
 
 def feed_build(root):
-    FD["items"], FD["f"], FD["hold"], FD["job"] = [], body_font(), 0.0, None
+    FD["items"], FD["f"], FD["hold"], FD["job"] = [], hl_font(), 0.0, None
     if not headlines:
         f = FD["f"]
         bmp = displayio.Bitmap(DISP_W, pitch(f), 16)
@@ -962,10 +1061,10 @@ def feed_tick(now, root):
         drop(root, items[0])
         items.pop(0)
     # a headline that has reached the top stays there for a moment
-    if cfg.get("pause", 1) and len(items) > 0:
+    if stop_s() and len(items) > 0:
         for tg in items:
             if tg.y == top:
-                FD["hold"] = now + 2.5
+                FD["hold"] = now + stop_s()
                 break
     return True
 
@@ -994,9 +1093,9 @@ def build_mode():
     elif m == "ticker": ticker_build(root)
     else: feed_build(root)
     screen.append(root)
-    if cfg.get("clock", 1):
-        screen.append(clock_layer())
-        draw_clock(force=True)
+    if bar_on():
+        screen.append(bar_layer())
+        draw_bar(force=True)
     display.root_group = screen
     display.refresh()
     gc.collect()
@@ -1054,6 +1153,7 @@ def get_headlines(request):
         s = _src(h[0])
         if s: out.append([s[0], h[1], age_text(h[2]), s[1]])
     return (200, {}, json.dumps({"items": out, "busy": fetch["busy"], "updated": fetch["updated"], "clock": clock_text(),
+                              "wx": wx_texts()[:1], "wx_status": status.get("_wx", ""),
                               "fps": fetch.get("fps", 0), "mem": gc.mem_free(), "perf": PERF}))
 
 def _int(v, lo, hi, dflt):
@@ -1066,16 +1166,27 @@ def post(request):
     rebuild = refetch = pal = False
     if "mode" in q and q["mode"] in MODES:
         cfg["mode"] = q["mode"]; rebuild = True
-    if "font" in q and q["font"] in ("small", "mini"):
-        cfg["font"] = q["font"]; rebuild = True
+    for k in ("hl_font", "body_font"):
+        if k in q and q[k] in ("small", "mini"):
+            cfg[k] = q[k]; rebuild = True
     if "clock" in q:
         cfg["clock"] = 1 if q["clock"] == "1" else 0; rebuild = True
     if "age" in q:
         cfg["age"] = 1 if q["age"] == "1" else 0; rebuild = True
     if "summary" in q:
         cfg["summary"] = _int(q["summary"], 0, 2, 0); rebuild = True
-    if "pause" in q:
-        cfg["pause"] = 1 if q["pause"] == "1" else 0
+    if "stop" in q: cfg["stop"] = _int(q["stop"], 0, 30, 3)
+    wx = False
+    if "wx_lat" in q and "wx_lon" in q:
+        try:
+            cfg["wx_place"] = {"name": ampule.url_decoder(q.get("wx_name", "")).strip()[:20],
+                               "lat": round(float(q["wx_lat"]), 3), "lon": round(float(q["wx_lon"]), 3)}
+            cfg["wx"] = 1
+            WX["temp"] = None
+            wx = rebuild = True
+        except: return (200, {}, "badplace")
+    if "wx" in q:
+        cfg["wx"] = 1 if q["wx"] == "1" else 0; wx = rebuild = True
     for k in COLOR_KEYS:
         if k in q and q[k] in COLORS:
             cfg[k] = q[k]; pal = True
@@ -1114,6 +1225,9 @@ def post(request):
     if "refresh" in q: refetch = True
     if pal: setup_palette()
     if refetch: start_fetch()
+    elif wx and wx_on() and "_wx" not in fetch_queue:
+        fetch_queue.append("_wx")
+        fetch["busy"], fetch["next_step"] = True, time.monotonic()
     if rebuild: build_mode()
     elif pal: display.refresh()
     save_cfg()
@@ -1150,6 +1264,7 @@ sync_time()
 for sid in enabled_sources():
     startup("Loading " + _src(sid)[0] + "...")
     fetch_source(sid)
+if wx_on(): fetch_weather()
 merge()
 fetch["last"] = time.monotonic()
 build_mode()
@@ -1214,7 +1329,7 @@ while load_settings.app_running:
     if m == "list": changed = list_tick(now, root)
     elif m == "ticker": changed = ticker_tick(now, root)
     else: changed = feed_tick(now, root)
-    if frame % 20 == 0 and cfg.get("clock", 1) and draw_clock(): changed = True
+    if frame % 20 == 0 and bar_on() and draw_bar(): changed = True
     if changed: display.refresh()
     PERF["work"] = ticks_diff(ticks_ms(), t0)
 
@@ -1227,5 +1342,5 @@ while load_settings.app_running:
             if m == "list" and L["phase"] in ("page", "next"): build_mode()
             elif m == "ticker" and TK.get("empty") and headlines: build_mode()
             elif m == "feed" and not FD["items"]: build_mode()
-        if cfg.get("clock", 1) and draw_clock(): display.refresh()
+        if bar_on() and draw_bar(): display.refresh()
         next_t = prev_t = ticks_ms()        # a still moment: no frame counts as late

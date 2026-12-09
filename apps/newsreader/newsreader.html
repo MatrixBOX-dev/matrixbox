@@ -15,12 +15,17 @@
 <button id="m_feed" onclick="sm('feed')">Feed</button>
 </div>
 <p class="hint" id="mode_hint"></p>
-<label style="margin-top:14px">Font</label>
+<label style="margin-top:14px">Headline font</label>
 <div class="seg">
-<button id="f_small" onclick="sf('small')">Small</button>
-<button id="f_mini" onclick="sf('mini')">Mini</button>
+<button id="hf_small" onclick="sfont('hl_font','hf_','small')">Small</button>
+<button id="hf_mini" onclick="sfont('hl_font','hf_','mini')">Mini</button>
 </div>
-<p class="hint">Mini is half as tall, so more headlines fit on the board.</p>
+<label style="margin-top:14px">Body text font <span class="lbl-note">text under headlines</span></label>
+<div class="seg">
+<button id="bf_small" onclick="sfont('body_font','bf_','small')">Small</button>
+<button id="bf_mini" onclick="sfont('body_font','bf_','mini')">Mini</button>
+</div>
+<p class="hint">Mini is smaller, so more text fits on the board. The clock is always in Mini.</p>
 <label style="margin-top:14px">Text under each headline</label>
 <div class="seg">
 <button id="s_0" onclick="ss(0)">Off</button>
@@ -40,13 +45,33 @@
 <label class="switch"><input type="checkbox" id="clock" onchange="p('clock='+(this.checked?1:0))"><span class="slider"></span></label></div>
 <div class="toggle-row"><span class="toggle-label">Show how old each headline is</span>
 <label class="switch"><input type="checkbox" id="age" onchange="p('age='+(this.checked?1:0))"><span class="slider"></span></label></div>
-<div class="toggle-row" id="pause_row"><span class="toggle-label">Feed: stop at each headline</span>
-<label class="switch"><input type="checkbox" id="pause" onchange="p('pause='+(this.checked?1:0))"><span class="slider"></span></label></div>
+<label style="margin-top:8px">Stop time</label>
+<div class="seg">
+<button id="st_0" onclick="sst(0)">Off</button>
+<button id="st_1" onclick="sst(1)">1 s</button>
+<button id="st_2" onclick="sst(2)">2 s</button>
+<button id="st_3" onclick="sst(3)">3 s</button>
+<button id="st_5" onclick="sst(5)">5 s</button>
+<button id="st_10" onclick="sst(10)">10 s</button>
+</div>
+<p class="hint">How long a headline stands still: in Feed when it reaches the top, in List before a long headline starts to scroll.</p>
 <label style="margin-top:8px">Scroll speed</label>
 <div class="range-wrap"><input type="range" id="spd" min="1" max="5" step="1" oninput="rv('spd_v',this.value)" onchange="p('speed='+this.value)"><span class="range-val" id="spd_v">3</span></div>
 <div class="cap"><span>Slow</span><span>Fast</span></div>
 <label style="margin-top:12px">Brightness</label>
 <div class="range-wrap"><input type="range" id="bri" min="1" max="5" step="1" oninput="rv('bri_v',this.value)" onchange="p('brightness='+this.value)"><span class="range-val" id="bri_v">3</span></div>
+</div>
+
+<div class="card">
+<div class="section-title">Weather</div>
+<div class="toggle-row"><span class="toggle-label">Show the weather next to the clock</span>
+<label class="switch"><input type="checkbox" id="wx" onchange="p('wx='+(this.checked?1:0))"><span class="slider"></span></label></div>
+<p class="hint" style="margin-top:0" id="wx_now">No place chosen yet.</p>
+<div class="form-row" style="margin-top:8px">
+<div class="col"><input type="text" id="wxq" class="form-control" placeholder="Search for a city or area" autocomplete="off" onkeydown="if(event.key==='Enter')wxSearch()"></div>
+<button class="btn btn-sm" onclick="wxSearch()">Search</button>
+</div>
+<div id="wxres"></div>
 </div>
 
 <div class="card">
@@ -128,6 +153,9 @@ label{display:block;font-size:.67rem;color:var(--muted);text-transform:uppercase
 .own{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--border)}
 .own .ht{font-size:.8rem;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .qx{width:28px;height:28px;border-radius:50%;border:1px solid var(--border);background:var(--surface2);color:var(--muted);font-size:1.05rem;line-height:1;cursor:pointer;flex-shrink:0;padding:0}
+.wx-hit{display:block;width:100%;text-align:left;padding:9px 10px;margin-top:6px;border-radius:9px;border:1px solid var(--border);background:var(--surface2);color:var(--text);cursor:pointer;font-size:.85rem}
+.wx-hit span{color:var(--muted)}
+.wx-hit:hover{border-color:var(--text)}
 .qx:hover{background:#e04848;border-color:#e04848;color:#fff}
 </style>
 
@@ -138,7 +166,23 @@ function p(d){return fetch("/?"+d,{method:"POST"})}
 function setOn(prefix,val){document.querySelectorAll(".seg button[id^='"+prefix+"']").forEach(function(b){b.classList.toggle("on",b.id===prefix+val)})}
 function rv(id,v){document.getElementById(id).textContent=v}
 function sm(m){p("mode="+m);setOn("m_",m);document.getElementById("mode_hint").textContent=HINT[m]}
-function sf(f){p("font="+f);setOn("f_",f)}
+function sfont(k,pre,v){p(k+"="+v);setOn(pre,v)}
+function sst(n){p("stop="+n);setOn("st_",n)}
+var WXP=null;
+function wxShow(d){var e=document.getElementById("wx_now");
+ if(!WXP){e.textContent="No place chosen yet.";return}
+ e.textContent="Place: "+WXP.name+(d&&d.wx&&d.wx.length?" \u00b7 on the board now: "+d.wx[0]:"")+(d&&d.wx_status&&d.wx_status.indexOf("error")===0?" ("+d.wx_status+")":"")}
+function wxSearch(){
+ var q=document.getElementById("wxq").value.trim();if(!q)return;
+ var r=document.getElementById("wxres");r.innerHTML='<p class="qempty">Searching&hellip;</p>';
+ fetch("https://geocoding-api.open-meteo.com/v1/search?count=6&language=en&name="+encodeURIComponent(q)).then(function(x){return x.json()}).then(function(d){
+  var res=d.results||[];
+  if(!res.length){r.innerHTML='<p class="qempty">No place found.</p>';return}
+  r.innerHTML=res.map(function(x,i){return '<button class="wx-hit" data-i="'+i+'"><b>'+esc(x.name)+'</b> <span>'+esc([x.admin1,x.country].filter(Boolean).join(", "))+'</span></button>'}).join("");
+  r.querySelectorAll(".wx-hit").forEach(function(b){b.onclick=function(){var x=res[+b.getAttribute("data-i")];
+   p("wx_name="+encodeURIComponent(x.name)+"&wx_lat="+x.latitude+"&wx_lon="+x.longitude).then(function(){
+    WXP={name:x.name};document.getElementById("wx").checked=true;r.innerHTML="";document.getElementById("wxq").value="";wxShow();_toast("Weather for "+x.name);setTimeout(lh,6000)})}});
+ }).catch(function(){r.innerHTML='<p class="qempty">The search did not work. Check the internet connection.</p>'})}
 function ss(n){p("summary="+n);setOn("s_",n)}
 function sn(n){p("per_source="+n);setOn("n",n)}
 function si(n){p("interval="+n);setOn("i",n)}
@@ -157,6 +201,7 @@ d.items.forEach(function(it){
 h+='<div class="h"><span class="htag" title="'+esc(it[3])+'">'+esc(it[0])+'</span><span class="ht">'+esc(it[1])+'</span><span class="ha">'+esc(it[2])+'</span></div>'});
 document.getElementById("hl").innerHTML=h;
 document.getElementById("upd").textContent=d.busy?"updating…":(d.updated?"updated "+d.updated:"");
+if(WXP)wxShow(d);
 }).catch(function(){})}
 
 function ls(){
@@ -196,11 +241,11 @@ function delOwn(i){p("del_custom="+i).then(function(){ls();setTimeout(lh,4000)})
 
 fetch("/settings").then(function(r){return r.json()}).then(function(d){
  setOn("m_",d.mode);document.getElementById("mode_hint").textContent=HINT[d.mode]||"";
- setOn("f_",d.font==="mini"?"mini":"small");setOn("n",d.per_source);setOn("i",d.interval);
+ setOn("hf_",d.hl_font||"small");setOn("bf_",d.body_font||"small");setOn("st_",d.stop);
+ WXP=d.wx_place||null;document.getElementById("wx").checked=d.wx===1;wxShow();setOn("n",d.per_source);setOn("i",d.interval);
  markC("hl_color",d.hl_color);markC("body_color",d.body_color);setOn("s_",d.summary||0);markC("src_color",d.src_color);markC("txt_color",d.txt_color);
  document.getElementById("clock").checked=d.clock!==0;
  document.getElementById("age").checked=d.age!==0;
- document.getElementById("pause").checked=d.pause!==0;
  document.getElementById("spd").value=d.speed;rv("spd_v",d.speed);
  document.getElementById("bri").value=d.brightness;rv("bri_v",d.brightness);
  var tz=-new Date().getTimezoneOffset();if(tz!==d.tz)p("tz="+tz);
