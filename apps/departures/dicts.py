@@ -47,6 +47,9 @@ def _make_list_icons():
 try: _make_list_icons()
 except Exception as e: print("List icons not made:", e)
 del _LIST_ICON_ART, _make_list_icons
+# The mini font's 1 was a single line in the middle of its cell, so "14" read as "1 4". In this
+# app it is a full 1 (flag and base) in the same 4 columns as every other digit.
+font_mini["1"] = [4, 0b0100, 0b1100, 0b0100, 0b0100, 0b1110, 0b0000]
 station_names_dict = {
           'Hässelby strand': 'Hässelby str.', 
           'Skärmarbrink': 'Skärmarbr.',

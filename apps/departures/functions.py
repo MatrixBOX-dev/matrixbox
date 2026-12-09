@@ -188,6 +188,8 @@ def _text_width(text, font):
 def show_station_name(seconds=3):
     # "Periodically show station name" in the list view: the name alone on the screen,
     # centred, in the text colour, for a few seconds. The list is drawn again right after.
+    # From the list's own fetch the name stays up while the departures load, and the list
+    # replaces it at once when it is ready (no black moment); see list_mode.
     name = str(varinit.settings["stations"]["1"]["mystation"]).strip()
     if not name: return
     xs = varinit.display.width <= 64
@@ -200,6 +202,9 @@ def show_station_name(seconds=3):
     y = (varinit.display.height - font["fontheight"]) // 2 - varinit.tg3.y
     _blit_text(topbottom, name, font, x, max(0, y), 1)
     refresh()
+    if varinit.list_fetching:
+        varinit.station_name_until = time.monotonic() + seconds
+        return
     time.sleep(seconds)
     cls(topbottom)
 
@@ -1821,6 +1826,7 @@ def _list_mode(mini=False, half=False):
 
     merge_list_mode = merged_list()
     _smooth["idle"] = True         # the moving text goes on while the board waits for the server
+    varinit.list_fetching = True   # a station name shown now stays until the new list replaces it
     try:
         if ticker_wanted(): _ticker_fetch()
         if merge_list_mode:
@@ -1840,6 +1846,11 @@ def _list_mode(mini=False, half=False):
             i = 0
     finally:
         _smooth["idle"] = False
+        varinit.list_fetching = False
+    # A station name on the screen keeps its full time, then the new list takes its place.
+    _wait = varinit.station_name_until - time.monotonic()
+    if _wait > 0: time.sleep(min(_wait, 5))
+    varinit.station_name_until = 0
     # From here on nothing moves until the new picture is complete.
     _old_scroll = _clear() or _old_scroll
     varinit.traindata[i+1] = apply_clock_row(_data, is_clock_station=(i == 0))
