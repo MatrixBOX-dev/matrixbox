@@ -1793,7 +1793,7 @@ SCROLL_FRAME = 0.04
 SCROLL_PREP = 10
 GC_EVERY = 20             # seconds: the memory's clean-up runs when row 1 starts over (every pass, as a rule)
 _sf = {"next": None, "jobs": {}, "pending": {}, "prepped": {}, "busy": False, "gc_at": 0, "spare": {},
-       "prep_due": None, "prep_left": 0, "refresh8": 22 * 8,
+       "prep_due": None, "prep_left": 0, "hold": False, "intro_until": None, "refresh8": 22 * 8,
        "s2_at": None, "s2_data": None, "msg4": None, "show4": None}
 
 # The frame clock counts in the board's milliseconds (a small number: reading it leaves nothing
@@ -1959,7 +1959,7 @@ def _bg_tick():
     if f: f()
 
 def _scroll_step():
-    _px = scroll_px()
+    _px = 0 if _sf["hold"] else scroll_px()
     varinit.tg2.x -= _px
     if varinit.scroll2_on and varinit.tg2b is not None: varinit.tg2b.x -= _px
     if _scroll_name["until"]: _scroll_name_tick()
@@ -1974,7 +1974,14 @@ def _scroll_rows(prep):
     if lc <= 0:
         varinit.scroll2_on = bool(_sf.get("intro2"))       # (rows 3-4: station 2's start-up page)
         if _sf["busy"]: return
-        if lc == 0 and prep and (time.monotonic() > varinit.shared["scroll_timer"] + varinit.updatedelay
+        _intro = intro_active()
+        if _intro:
+            # the stations' names stay until their time is up (or the line has moved through);
+            # the first departures are fetched while they are still on the screen
+            if _sf["intro_until"] is not None: _done = time.monotonic() >= _sf["intro_until"]
+            else: _done = varinit.tg2.x < -varinit.scrollsum
+            if not _done: return
+        if lc == 0 and prep and (_intro or time.monotonic() > varinit.shared["scroll_timer"] + varinit.updatedelay
                                  or varinit.tg2.x < -varinit.scrollsum):
             # The first departures (after the start-up pages, or after a change of the settings):
             # fetched while the text on row 2 goes on, then row 2 starts over with them.
@@ -1983,6 +1990,7 @@ def _scroll_rows(prep):
             _sf["pending"].pop("1", None); _sf["prepped"]["1"] = True
             varinit.shared["scroll_timer"] = 0
             _prep_guarded("1", 0)
+            if _intro: intro_end()
             _row_end("1")
         elif varinit.tg2.x < -varinit.scrollsum and not (_sf.get("intro2") and varinit.tg2b.x >= -varinit.scrollsum2):
             scroll_mode()                                           # the next start-up page
@@ -2125,29 +2133,70 @@ def _intro_stations():
         out.append(n)
     return out
 
-def _intro_page(num, r):
-    # A station's start-up page: its name on the top row, direction and number of departures
-    # moving below. r "2": rows 3 and 4 of a 2X.
-    st = varinit.settings["stations"][num]
-    direction = varinit.text[9]
-    if varinit.settings["direction"] == 1: direction = varinit.text[10]
-    elif varinit.settings["direction"] == 2: direction = varinit.text[11]
-    ifoffset = " + " + str(st["offset"]) + varinit.settings["mins"] if int(st["offset"]) else ""
-    line = direction + "   >   " + str(varinit.settings["maxdest"]) + dicts.language[varinit.settings["language"]]["display"]["departures"] + ifoffset
-    name = _top_colour() + varinit.text[4] + str(st["mystation"])[:16]
-    if r == "1":
-        renderstring(name, 1, 0, large=True, _cls=top)
-        varinit.text[5] = line
-        varinit.scrollsum = renderstring(line, large=True, _cls=bottom)
-        return
-    _scroll2_layers()
-    # (station 2's departures, if they were on their way, would draw over the page)
-    for k in ("2", "2t"): _sf["jobs"].pop(k, None)
-    _sf["pending"].pop("2", None); _sf["prepped"]["2"] = False
-    renderstring(name, 1, 0, large=True, _cls=varinit.top2, target_bmp=varinit.top2)
-    varinit.scrollsum2 = renderstring(line, large=True, _cls=varinit.bottom2, target_bmp=varinit.bottom2)
-    varinit.tg2b.x = varinit.if_long
-    _sf["intro2"] = True; varinit.scroll2_on = True
+INTRO_SECS = 3
+INTRO_DOT = "  #  "         # (the round dot of the large font, between names on one line)
+
+def _intro_fit(text, w):
+    _f = fonts[0]
+    while text and _text_width(text, _f) > w: text = text[:-1]
+    return text
+
+def _intro_line(bmp, text, tg, y):
+    # One station name, centred, standing still.
+    _w = varinit.display.width
+    text = _intro_fit(text, _w - 2)
+    x = max(0, (_w - _text_width(text, fonts[0])) // 2)
+    renderstring(_top_colour() + text, 1, 0, large=True, _cls=bmp, target_bmp=bmp, start_x=x)
+    tg.x = 0; tg.y = y
+
+def intro_names():
+    # Start-up of the scroll view: the chosen stations' names, centred, for INTRO_SECS seconds.
+    # Several stations: one per line (a 2X has room for three, an X or XL for two). Three on an
+    # X or XL: on one line in the middle, with dots between, moving once through when they don't fit.
+    names = [str(varinit.settings["stations"][n]["mystation"]).strip() for n in _intro_stations()]
+    names = [n for n in names if n] or [""]
+    _h = varinit.display.height; _w = varinit.display.width
+    cls(top); cls(bottom)
+    varinit.scrollsum = 0
+    _sf["hold"] = True; _sf["intro_until"] = time.monotonic() + INTRO_SECS
+    if _h >= 64:
+        names = names[:3]
+        y0 = (_h - 16 * len(names)) // 2
+        rows = [(top, varinit.tg1)]
+        if len(names) > 1:
+            # (the 2nd and 3rd names go on the layers of rows 3 and 4: the lower half of the
+            # screen's own layer lies above row 2's)
+            _scroll2_layers()
+            for k in ("2", "2t"): _sf["jobs"].pop(k, None)
+            _sf["pending"].pop("2", None); _sf["prepped"]["2"] = False
+            cls(varinit.top2); cls(varinit.bottom2)
+            rows += [(varinit.top2, varinit.tg1b), (varinit.bottom2, varinit.tg2b)]
+            _sf["intro2"] = True; varinit.scroll2_on = True
+        for i, n in enumerate(names): _intro_line(rows[i][0], n, rows[i][1], y0 + 16 * i)
+    elif len(names) == 2:
+        _intro_line(top, names[0], varinit.tg1, 0)
+        _intro_line(bottom, names[1], varinit.tg2, 16)
+    else:
+        line = INTRO_DOT.join(names)
+        if _text_width(line, fonts[0]) <= _w - 2: _intro_line(top, line, varinit.tg1, 8)
+        else:
+            # too long to stand still: moves through once, on the middle of the screen
+            _sf["hold"] = False; _sf["intro_until"] = None; _sf["intro_pass"] = True
+            varinit.tg2.y = 8
+            varinit.scrollsum = renderstring(_top_colour() + line, large=True, _cls=bottom)
+            varinit.tg2.x = varinit.if_long
+
+def intro_active():
+    return _sf.get("intro_until") is not None or bool(_sf.get("intro_pass"))
+
+def intro_end():
+    # Back to the scroll view's own layout (before its first departures come in).
+    _sf["hold"] = False; _sf["intro_until"] = None; _sf["intro_pass"] = False
+    varinit.tg1.x = 0; varinit.tg1.y = 0; varinit.tg2.y = 16
+    if varinit.tg1b is not None: varinit.tg1b.y = 32; varinit.tg2b.y = 48; varinit.tg2b.x = varinit.if_long
+    if _sf.get("intro2"):
+        _sf["intro2"] = False; varinit.scroll2_on = False
+        cls(varinit.top2); cls(varinit.bottom2)
 
 def scroll_mode():
     # The start-up pages, and the first departures after a change of the settings (at once). In
@@ -2159,29 +2208,20 @@ def scroll_mode():
     nightcheck()
     varinit.tg1.y, varinit.tg2.y, varinit.tg3.y = 0, 16, 32
     cls(topbottom)
-    if _sf.get("intro2"):
-        # (station 2's start-up page on rows 3 and 4 of a 2X is over: those rows start afresh)
-        _sf["intro2"] = False; varinit.scroll2_on = False
-        cls(varinit.top2); cls(varinit.bottom2)
+    if intro_active(): intro_end()
     lc = varinit.shared["loop_counter"]
+    _intro = False
     if lc == -7: reset()
     elif lc == -5:
         varinit.font = varinit.fonts[0]
-        # (the app name is no longer drawn here: the start-up screen follows right away)
         wifiattempt()
         #check_version()
         varinit.first_start = False
         if varinit.settings["long"] == -1:
             varinit.settings["listmode"] = 1
-        # The WiFi name stands still on the top row (left), the IP address moves below it: one pass.
-        _f = fonts[0]; _w = varinit.display.width - 2
-        _wifi = varinit.text[1].strip()
-        if _text_width(_wifi, _f) > _w: _wifi = str(settings["ssid"]).strip()
-        while _wifi and _text_width(_wifi, _f) > _w: _wifi = _wifi[:-1]
-        renderstring(_top_colour() + _wifi, 1, 0, large=True, _cls=top)
-        scroll_buff = varinit.text[3] + str(wifi.radio.ipv4_address)
-        if varinit.new_version_available == 1: scroll_buff += " -    ^ " + dicts.language[varinit.settings["language"]]["display"]["new_version_available"] + str(varinit.new_ver)
-        varinit.scrollsum = renderstring(scroll_buff, large=True, _cls=bottom)
+        # (the WiFi name and the IP address are on the board's home page; not shown here)
+        if "textfil.txt" in os.listdir(): varinit.scrollsum = -varinit.if_long - 1   # (on to the text at once)
+        else: _intro = True
     elif lc == -4 and "textfil.txt" in os.listdir():
         try:
             varinit.scrollsum = renderstring(varinit.textfil.pop(0), _cls=bottom)
@@ -2194,18 +2234,11 @@ def scroll_mode():
             renderstring("", 1, 0, large=True, _cls=top)
         varinit.shared["loop_counter"] = -5
         print("TEXT")
-    else:
-        if lc in (-4, -3):
-            # The stations' pages: every station in use, one after the other. On a 2X with two
-            # stations, station 2's page goes on rows 3 and 4 at the same time.
-            _sf["intro_left"] = _intro_stations()
-            lc = -1
-        if lc == -1 and _sf.get("intro_left"):
-            _intro_page(_sf["intro_left"].pop(0), "1")
-            if scroll_two() and _sf["intro_left"]:
-                _intro_page(_sf["intro_left"].pop(0), "2")
-            varinit.shared["loop_counter"] = -2
-    varinit.tg2.x = varinit.if_long
+    elif lc in (-4, -3): _intro = True
+    if _intro:
+        intro_names()
+        varinit.shared["loop_counter"] = -1          # (-> 0: the first departures come next)
+    if not intro_active(): varinit.tg2.x = varinit.if_long
     varinit.shared["loop_counter"]+=1
     if varinit.shared["loop_counter"] > 0:
         if varinit.active_message == True:
