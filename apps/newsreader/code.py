@@ -193,11 +193,13 @@ def _overrides(f):
     return None
 
 _GL = {}
+GSTAT = [0, 0]        # letter bitmaps made, ms spent making them
 
 def glyph(f, ch, c):
     """The letter as a small bitmap: colour c where it is lit, T elsewhere (None: the font lacks it)."""
     key = (id(f), ch, c)
     if key in _GL: return _GL[key]
+    _t0 = ticks_ms()
     if len(_GL) > 1500: _GL.clear()          # 3 colours x 2 fonts of letters fit well within this
     ov = _overrides(f)
     rows = ov.get(ch) if ov else None
@@ -222,6 +224,7 @@ def glyph(f, ch, c):
                 for y in range(min(fh, len(fg) - 1)):
                     if (fg[y + 1] >> sh) & 1: g[x, y] = c
     _GL[key] = g
+    GSTAT[0] += 1; GSTAT[1] += ticks_diff(ticks_ms(), _t0)
     return g
 
 def f_height(f):
@@ -313,7 +316,7 @@ def wrap_steps(s, f, width, lines):
         if not word: continue
         ww = text_w(word, f)
         n += 1
-        if n % 3 == 0: yield
+        yield
         if cur and cw + sp + ww <= width:
             cur, cw = cur + " " + word, cw + sp + ww
             continue
@@ -752,10 +755,13 @@ def run_jobs(budget_ms):
     while JOBS and budget_ms - ticks_diff(ticks_ms(), t0) >= 3:
         j = JOBS[0]
         t1 = ticks_ms()
+        j["n"] += 1
         try: next(j["gen"])
         except StopIteration:
             j["done"] = True
             JOBS.pop(0)
+            PERF["jobs"].append([j["n"], ticks_diff(ticks_ms(), j["t0"])])
+            if len(PERF["jobs"]) > 8: PERF["jobs"].pop(0)
         d = ticks_diff(ticks_ms(), t1)
         if d > 12:
             PERF["steps"].append([j.get("st"), d])
@@ -765,13 +771,16 @@ def run_jobs(budget_ms):
 def finish(job):
     """The job's bitmap, finishing it now if the spare time did not suffice."""
     if not job["done"]:
+        t0 = ticks_ms()
         for _ in job["gen"]: pass
+        PERF["finish"].append([job.get("st"), ticks_diff(ticks_ms(), t0)])
+        if len(PERF["finish"]) > 8: PERF["finish"].pop(0)
         job["done"] = True
         if job in JOBS: JOBS.remove(job)
     return job["bmp"]
 
 def new_job(gen_fn, *args):
-    job = {"bmp": None, "done": False}
+    job = {"bmp": None, "done": False, "t0": ticks_ms(), "n": 0}
     job["gen"] = gen_fn(job, *args)
     JOBS.append(job)
     return job
@@ -995,7 +1004,9 @@ def _feed_job(job, h, f):
     bf = bd_font()
     p, pb = pitch(f), pitch(bf)
     lines = []
+    job["st"] = "wrap"
     for _ in wrap_steps(h[1], f, DISP_W - 1, lines): yield
+    job["st"] = "bwrap"
     # the text under the headline: each paragraph wrapped, a small gap before each
     blines = []
     for para in body_of(h):
@@ -1003,16 +1014,20 @@ def _feed_job(job, h, f):
         for _ in wrap_steps(para, bf, DISP_W - 1, bl): yield
         blines.append(bl)
     hh = p + len(lines) * p + 5 + sum([3 + len(bl) * pb for bl in blines])
+    job["st"] = "alloc"
     bmp = displayio.Bitmap(DISP_W, hh, 16)
     yield
+    job["st"] = "head"
     for x in _draw_steps(bmp, _src(h[0])[0], 0, 1, C_SRC, f): yield
     age = age_text(h[2])
     if age:
         for x in _draw_steps(bmp, age, DISP_W - text_w(age, f), 1, C_AGE, f): yield
+    job["st"] = "hl"
     y = p + 1
     for ln in lines:
         for x in _draw_steps(bmp, ln, 0, y, C_HL, f): yield
         y += p
+    job["st"] = "body"
     for bl in blines:
         y += 3
         for ln in bl:
@@ -1023,7 +1038,7 @@ def _feed_job(job, h, f):
     job["bmp"] = bmp
 
 def feed_build(root):
-    FD["items"], FD["f"], FD["hold"], FD["job"] = [], hl_font(), 0.0, None
+    FD["items"], FD["f"], FD["hold"], FD["ahead"] = [], hl_font(), 0.0, []
     if not headlines:
         f = FD["f"]
         bmp = displayio.Bitmap(DISP_W, pitch(f), 16)
@@ -1040,14 +1055,18 @@ def _feed_next_job():
     FD["cursor"] = (FD["cursor"] + 1) % len(headlines)
     return new_job(_feed_job, h, FD["f"])
 
+FEED_AHEAD = 2        # items drawn ahead: with text under the headlines one can take longer
+                      # to draw than a short item takes to scroll by
+
 def _feed_append(root, y):
-    if FD["job"] is None: FD["job"] = _feed_next_job()
-    bmp = finish(FD["job"])
+    ahead = FD["ahead"]
+    if not ahead: ahead.append(_feed_next_job())
+    bmp = finish(ahead.pop(0))
     tg = displayio.TileGrid(bmp, pixel_shader=palette)
     tg.y = y
     root.append(tg)
     FD["items"].append(tg)
-    FD["job"] = _feed_next_job()            # drawn while this one moves up
+    while len(ahead) < FEED_AHEAD: ahead.append(_feed_next_job())    # drawn while this one moves up
 
 def feed_tick(now, root):
     items = FD["items"]
@@ -1245,7 +1264,7 @@ FEED_STEP_MS = {1: 80, 2: 70, 3: 60, 4: 52, 5: 48}
 LISTEN_MS = 150       # how often the web page is looked at
 # Frame intervals, for checking smoothness on /headlines: on time (within 3 ms), up to
 # 6, 12, 25, 50, 100, 250 ms late, more
-PERF = {"hist": [0] * 8, "slow": [], "work": 0, "steps": []}
+PERF = {"hist": [0] * 8, "slow": [], "work": 0, "steps": [], "finish": [], "jobs": [], "g": GSTAT, "big": {}}
 _LATE = (3, 6, 12, 25, 50, 100, 250)
 
 def _button():
@@ -1316,6 +1335,9 @@ while load_settings.app_running:
     if b >= 3:                          # 12 ms or more late: remember why
         PERF["slow"].append([d, PERF["work"], op, op_ms])
         if len(PERF["slow"]) > 12: PERF["slow"].pop(0)
+    if b >= 6:                          # 100 ms or more: count by cause
+        k = op if op_ms > 60 else ("frame" if PERF["work"] > 60 else "other")
+        PERF["big"][k] = PERF["big"].get(k, 0) + 1
     op, op_ms = "", 0
     next_t += step
     if ticks_diff(t0, next_t) >= 0: next_t = t0 + step     # far behind: start the rhythm again
