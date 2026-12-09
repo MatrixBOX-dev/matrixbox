@@ -1,0 +1,194 @@
+<header class="brand-header">
+<div class="brand-lockup">
+<svg class="brand-mark" viewBox="0 0 30 30" aria-hidden="true"><rect width="30" height="30" rx="8" fill="#000"/><rect x="6" y="8" width="5" height="5" rx="1" fill="#ff8a1f"/><line x1="13.5" y1="9" x2="24" y2="9" stroke="#fff" stroke-width="2" stroke-linecap="round"/><line x1="13.5" y1="12.5" x2="21" y2="12.5" stroke="#fff" stroke-width="2" stroke-linecap="round"/><line x1="6" y1="17" x2="24" y2="17" stroke="#ff8a1f" stroke-width="2" stroke-linecap="round"/><line x1="6" y1="21.5" x2="19" y2="21.5" stroke="#ff8a1f" stroke-width="2" stroke-linecap="round"/></svg>
+<span class="brand-name">Matrix<b>BOX</b> <span>Newsreader</span></span>
+</div>
+<a class="app-close" href="/exit" title="Exit app" aria-label="Exit app">&times;</a>
+</header>
+
+<div class="card">
+<div class="section-title">On the board <span id="upd" class="qt"></span></div>
+<div id="hl"><p class="qempty">Loading&hellip;</p></div>
+<button class="btn btn-sm btn-ghost" style="margin-top:10px" onclick="refreshNow()">Update now</button>
+</div>
+
+<div class="card">
+<div class="section-title">Display</div>
+<label>Mode</label>
+<div class="seg">
+<button id="m_list" onclick="sm('list')">List</button>
+<button id="m_ticker" onclick="sm('ticker')">Ticker</button>
+<button id="m_feed" onclick="sm('feed')">Feed</button>
+</div>
+<p class="hint" id="mode_hint"></p>
+<label style="margin-top:14px">Font</label>
+<div class="seg">
+<button id="f_auto" onclick="sf('auto')">Auto</button>
+<button id="f_small" onclick="sf('small')">Small</button>
+<button id="f_large" onclick="sf('large')">Large</button>
+</div>
+<label style="margin-top:14px">Text colour</label>
+<div class="swatches">
+<button class="color-swatch-btn" id="c_orange" style="background:#ff6a00" onclick="sc('orange')" title="Orange"></button>
+<button class="color-swatch-btn" id="c_amber" style="background:#e08a00" onclick="sc('amber')" title="Amber"></button>
+<button class="color-swatch-btn" id="c_yellow" style="background:#f0c000" onclick="sc('yellow')" title="Yellow"></button>
+<button class="color-swatch-btn" id="c_white" style="background:#e8e8e8" onclick="sc('white')" title="White"></button>
+</div>
+<div class="toggle-row" style="margin-top:12px"><span class="toggle-label">Show clock</span>
+<label class="switch"><input type="checkbox" id="clock" onchange="p('clock='+(this.checked?1:0))"><span class="slider"></span></label></div>
+<div class="toggle-row"><span class="toggle-label">Show how old each headline is</span>
+<label class="switch"><input type="checkbox" id="age" onchange="p('age='+(this.checked?1:0))"><span class="slider"></span></label></div>
+<div class="toggle-row" id="pause_row"><span class="toggle-label">Feed: stop at each headline</span>
+<label class="switch"><input type="checkbox" id="pause" onchange="p('pause='+(this.checked?1:0))"><span class="slider"></span></label></div>
+<label style="margin-top:8px">Scroll speed</label>
+<div class="range-wrap"><input type="range" id="spd" min="1" max="5" step="1" oninput="rv('spd_v',this.value)" onchange="p('speed='+this.value)"><span class="range-val" id="spd_v">3</span></div>
+<div class="cap"><span>Slow</span><span>Fast</span></div>
+<label style="margin-top:12px">Brightness</label>
+<div class="range-wrap"><input type="range" id="bri" min="1" max="5" step="1" oninput="rv('bri_v',this.value)" onchange="p('brightness='+this.value)"><span class="range-val" id="bri_v">3</span></div>
+</div>
+
+<div class="card">
+<div class="section-title">Sources</div>
+<div id="src"><p class="qempty">Loading&hellip;</p></div>
+<label style="margin-top:14px">Headlines per source</label>
+<div class="seg">
+<button id="n3" onclick="sn(3)">3</button>
+<button id="n5" onclick="sn(5)">5</button>
+<button id="n8" onclick="sn(8)">8</button>
+<button id="n12" onclick="sn(12)">12</button>
+</div>
+<label style="margin-top:14px">Update every</label>
+<div class="seg">
+<button id="i5" onclick="si(5)">5 min</button>
+<button id="i10" onclick="si(10)">10 min</button>
+<button id="i30" onclick="si(30)">30 min</button>
+<button id="i60" onclick="si(60)">1 h</button>
+</div>
+</div>
+
+<div class="card">
+<div class="section-title">Own feed</div>
+<p class="hint" style="margin-top:0">Any RSS or Atom feed. Up to 3.</p>
+<div id="own"></div>
+<div class="form-row" style="margin-top:8px">
+<div class="col" style="flex:0 0 110px"><input type="text" id="oname" class="form-control" placeholder="Name" maxlength="24"></div>
+<div class="col"><input type="text" id="ourl" class="form-control" placeholder="https://example.com/rss.xml" autocomplete="off"></div>
+<button class="btn btn-sm" onclick="addOwn()">Add</button>
+</div>
+</div>
+
+<style>
+.brand-header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 6px 12px}
+.brand-lockup{display:flex;align-items:center;gap:10px;color:var(--text)}
+.brand-mark{width:30px;height:30px;flex-shrink:0}
+.brand-name{font-size:1.45rem;font-weight:800;letter-spacing:-.6px;color:var(--text)}
+.brand-name b{color:var(--accent);font-weight:900}
+.brand-name span{font-weight:500;color:var(--text)}
+.page .brand-header a.app-close{width:34px;height:34px;flex-shrink:0;display:flex;align-items:center;justify-content:center;border-radius:9px;background:#000;color:#fff;text-decoration:none;font-size:1.4rem;line-height:1}
+.page .brand-header a.app-close:hover{background:#e03c3c}
+html.dark .page .brand-header a.app-close{background:#fff;color:#000}
+.qt{float:right;text-transform:none;letter-spacing:0;font-weight:500;color:var(--muted)}
+.qempty{color:var(--muted);font-size:.88rem;padding:8px 0}
+.hint{color:var(--muted);font-size:.78rem;margin-top:8px}
+label{display:block;font-size:.67rem;color:var(--muted);text-transform:uppercase;letter-spacing:.9px;margin:0 0 6px;font-weight:600}
+.h{display:flex;align-items:baseline;gap:10px;padding:8px 0;border-bottom:1px solid var(--border)}
+.h:last-child{border-bottom:none}
+.htag{flex:0 0 42px;font-weight:800;font-size:.72rem;letter-spacing:.4px;font-family:ui-monospace,Menlo,monospace}
+.ht{flex:1;min-width:0;font-size:.88rem;color:var(--text);line-height:1.35}
+.ha{flex-shrink:0;font-size:.72rem;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+.grp-title{font-size:.65rem;text-transform:uppercase;letter-spacing:.9px;color:var(--muted);margin:12px 0 8px;font-weight:700}
+.grp-title:first-child{margin-top:0}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.line-chip{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px 0 8px;border-radius:20px;border:1px solid var(--border);background:var(--surface2);color:var(--muted);cursor:pointer;font-size:.78rem;font-weight:600;transition:all .15s}
+.line-chip .dot{width:12px;height:12px;border-radius:50%;flex-shrink:0;opacity:.35}
+.line-chip.on{color:var(--text);background:var(--surface);border-color:var(--text)}
+.line-chip.on .dot{opacity:1}
+.line-chip .err{color:#e04848;font-weight:800}
+.swatches{display:flex;gap:10px}
+.color-swatch-btn{width:34px;height:34px;border-radius:9px;border:2px solid var(--border);cursor:pointer;padding:0;transition:transform .1s}
+.color-swatch-btn:hover{transform:scale(1.08)}
+.color-swatch-btn.active{border-color:var(--text);box-shadow:0 0 0 2px rgba(0,0,0,.15)}
+.toggle-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:4px 0 10px}
+.toggle-row .toggle-label{font-size:.85rem;color:var(--text);font-weight:500}
+.toggle-row label{margin:0}
+.cap{display:flex;justify-content:space-between;font-size:.7rem;color:var(--muted);margin-top:6px;text-transform:uppercase;letter-spacing:.9px}
+.form-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.form-row .col{flex:1;min-width:120px}
+.form-control{width:100%;height:38px;padding:0 12px;font-size:.88rem}
+.own{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--border)}
+.own .ht{font-size:.8rem;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.qx{width:28px;height:28px;border-radius:50%;border:1px solid var(--border);background:var(--surface2);color:var(--muted);font-size:1.05rem;line-height:1;cursor:pointer;flex-shrink:0;padding:0}
+.qx:hover{background:#e04848;border-color:#e04848;color:#fff}
+</style>
+
+<script>
+var HINT={list:"Rows like the departure list. A long headline scrolls in its row, then the next page of headlines comes.",ticker:"Each row scrolls headlines sideways, one after another.",feed:"Whole headlines scroll upwards, like a news feed."};
+function esc(s){return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;")}
+function p(d){return fetch("/?"+d,{method:"POST"})}
+function setOn(prefix,val){document.querySelectorAll(".seg button[id^='"+prefix+"']").forEach(function(b){b.classList.toggle("on",b.id===prefix+val)})}
+function rv(id,v){document.getElementById(id).textContent=v}
+function sm(m){p("mode="+m);setOn("m_",m);document.getElementById("mode_hint").textContent=HINT[m]}
+function sf(f){p("font="+f);setOn("f_",f)}
+function sn(n){p("per_source="+n);setOn("n",n)}
+function si(n){p("interval="+n);setOn("i",n)}
+function sc(c){p("color="+c);document.querySelectorAll(".color-swatch-btn").forEach(function(b){b.classList.toggle("active",b.id==="c_"+c)})}
+function refreshNow(){p("refresh=1").then(function(){_toast("Updating the news…");setTimeout(lh,4000)})}
+
+function lh(){
+fetch("/headlines").then(function(r){return r.json()}).then(function(d){
+var h="";
+if(!d.items.length){h='<p class="qempty">'+(d.busy?"Loading news…":"No headlines yet.")+'</p>'}
+d.items.forEach(function(it){
+h+='<div class="h"><span class="htag" style="color:'+it[1]+'" title="'+esc(it[4])+'">'+esc(it[0])+'</span><span class="ht">'+esc(it[2])+'</span><span class="ha">'+esc(it[3])+'</span></div>'});
+document.getElementById("hl").innerHTML=h;
+document.getElementById("upd").textContent=d.busy?"updating…":(d.updated?"updated "+d.updated:"");
+}).catch(function(){})}
+
+function ls(){
+fetch("/sources").then(function(r){return r.json()}).then(function(d){
+var groups={},order=[],own="";
+d.forEach(function(s){
+ if(s[3]==="Own"){own+='<div class="own"><span class="htag" style="color:'+s[4]+'">'+esc(s[1])+'</span><span class="ht">'+esc(s[2])+' &middot; '+esc(s[7]||"")+(s[6].indexOf("error")===0?' <b style="color:#e04848">('+esc(s[6])+')</b>':'')+'</span><button class="qx" onclick="delOwn('+s[0].substring(1)+')" title="Remove">&times;</button></div>';return}
+ if(!groups[s[3]]){groups[s[3]]=[];order.push(s[3])}
+ groups[s[3]].push(s)});
+var h="";
+order.forEach(function(g){
+ h+='<div class="grp-title">'+esc(g)+'</div><div class="chips">';
+ groups[g].forEach(function(s){
+  var bad=s[5]&&s[6].indexOf("error")===0;
+  h+='<button class="line-chip'+(s[5]?" on":"")+'" data-id="'+s[0]+'" title="'+esc(s[2]+(s[6]?" ("+s[6]+")":""))+'"><span class="dot" style="background:'+s[4]+'"></span>'+esc(s[2])+(bad?' <span class="err">!</span>':'')+'</button>'});
+ h+='</div>'});
+document.getElementById("src").innerHTML=h;
+document.getElementById("own").innerHTML=own;
+}).catch(function(){})}
+
+document.getElementById("src").addEventListener("click",function(e){
+ var b=e.target.closest(".line-chip");if(!b)return;
+ var on=!b.classList.contains("on");b.classList.toggle("on",on);
+ p((on?"on=":"off=")+b.getAttribute("data-id")).then(function(){setTimeout(ls,on?3000:300);setTimeout(lh,on?4000:300)});
+});
+
+function addOwn(){
+ var n=document.getElementById("oname").value.trim(),u=document.getElementById("ourl").value.trim();
+ if(!u){_toast("Paste the address of an RSS feed","error");return}
+ fetch("/?add_name="+encodeURIComponent(n)+"&add_url="+encodeURIComponent(u),{method:"POST"}).then(function(r){return r.text()}).then(function(t){
+  if(t==="ok"){_toast("Added "+(n||"feed"));document.getElementById("oname").value="";document.getElementById("ourl").value="";setTimeout(ls,300);setTimeout(ls,5000);setTimeout(lh,5000)}
+  else if(t==="full")_toast("You can have 3 own feeds","error");
+  else _toast("The address must start with http:// or https://","error");
+ });
+}
+function delOwn(i){p("del_custom="+i).then(function(){ls();setTimeout(lh,4000)})}
+
+fetch("/settings").then(function(r){return r.json()}).then(function(d){
+ setOn("m_",d.mode);document.getElementById("mode_hint").textContent=HINT[d.mode]||"";
+ setOn("f_",d.font||"auto");setOn("n",d.per_source);setOn("i",d.interval);
+ document.querySelectorAll(".color-swatch-btn").forEach(function(b){b.classList.toggle("active",b.id==="c_"+d.color)});
+ document.getElementById("clock").checked=d.clock!==0;
+ document.getElementById("age").checked=d.age!==0;
+ document.getElementById("pause").checked=d.pause!==0;
+ document.getElementById("spd").value=d.speed;rv("spd_v",d.speed);
+ document.getElementById("bri").value=d.brightness;rv("bri_v",d.brightness);
+ var tz=-new Date().getTimezoneOffset();if(tz!==d.tz)p("tz="+tz);
+}).catch(function(){});
+ls();lh();setInterval(lh,30000);
+</script>
