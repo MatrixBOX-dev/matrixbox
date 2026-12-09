@@ -247,9 +247,9 @@ TICKER_REFETCH = 600      # seconds between fetches of the message list
 TICKER_STEP = 0.03        # seconds per pixel
 
 def scroll_factor():
-    # "Scroll speed": Normal 1, Low 2 (twice as long per pixel). Also slows the moving
-    # destination names and the traffic messages in the list. (Fast, 2, is for the scroll
-    # view only: see scroll_px(); everything else moves as at Normal.)
+    # "Scroll speed": Normal 1, Slow 2 (twice as long per pixel). Also slows the moving
+    # destination names and the traffic messages in the list. (Max is for the scroll view only:
+    # see _period_ms(); everything else moves as at Normal.)
     try: return 2 if int(varinit.settings.get("scroll", 0)) == 1 else 1
     except: return 1
 _ticker = {"msgs": [], "idx": 0, "fetched": -100000, "w": 0, "x": 0, "loaded": False, "step_at": 0, "gap_at": 0}
@@ -1812,18 +1812,14 @@ def _period_ms():
     return int(SCROLL_FRAME * 1000) * scroll_factor()
 
 def _speed():
-    try: return int(varinit.settings.get("scroll", 0))
+    # The saved "Scroll speed": 0 Normal, 1 Slow, 3 Max. (2 was "Fast" in v1.011: now Max.)
+    try: v = int(varinit.settings.get("scroll", 0))
     except: return 0
-
-def scroll_px():
-    # Pixels per frame in the scroll view: 2 at "Fast" (a frame cannot be much shorter than 40 ms:
-    # the refresh alone takes about 22 ms on a 2X), else 1.
-    try: return 2 if int(varinit.settings.get("scroll", 0)) == 2 else 1
-    except: return 1
+    return 3 if v == 2 else v
 
 def _px_secs():
     # Seconds per pixel of movement in the scroll view.
-    return _period_ms() / 1000 / scroll_px()
+    return _period_ms() / 1000
 
 def _row_tg(r): return varinit.tg2 if r == "1" else varinit.tg2b
 def _row_sum(r): return varinit.scrollsum if r == "1" else varinit.scrollsum2
@@ -1959,7 +1955,7 @@ def _bg_tick():
     if f: f()
 
 def _scroll_step():
-    _px = 0 if _sf["hold"] else scroll_px()
+    _px = 0 if _sf["hold"] else 1
     varinit.tg2.x -= _px
     if varinit.scroll2_on and varinit.tg2b is not None: varinit.tg2b.x -= _px
     if _scroll_name["until"]: _scroll_name_tick()
@@ -2134,7 +2130,7 @@ def _intro_stations():
     return out
 
 INTRO_SECS = 3
-INTRO_DOT = "  #  "         # (the round dot of the large font, between names on one line)
+INTRO_DOT = "  *  "         # (the large font's star, in the text colour, between names on one line)
 
 def _intro_fit(text, w):
     _f = fonts[0]
