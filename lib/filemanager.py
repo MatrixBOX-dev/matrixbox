@@ -204,6 +204,18 @@ html.dark .abtn.del:hover{background:#ffe1e1;border-color:#ff6060}
 #path-bar .path-file{color:var(--text);font-weight:700}
 #path-bar .btn{margin-left:6px}
 #editor-area{flex:1;padding-bottom:max(12px,env(safe-area-inset-bottom)) !important;background:var(--bg);color:var(--text);border:none;padding:12px 14px;font-family:'Cascadia Mono','Fira Code','Consolas',monospace;font-size:.84rem;resize:none;outline:none;tab-size:4;line-height:1.5}
+#editor .CodeMirror{flex:1;min-height:0;height:auto;background:var(--bg);color:var(--text);font-family:'Cascadia Mono','Fira Code','Consolas',monospace;font-size:.84rem;line-height:1.5}
+#editor .CodeMirror-gutters{background:var(--surface);border-right:1px solid var(--border)}
+#editor .CodeMirror-linenumber{color:var(--muted)}
+#editor .CodeMirror-cursor{border-left-color:var(--text)}
+#editor .CodeMirror-selected,#editor .CodeMirror-focused .CodeMirror-selected{background:rgba(255,138,31,.25)}
+#editor .cm-keyword{color:#a626a4}#editor .cm-def{color:#4078f2}#editor .cm-variable-2,#editor .cm-builtin{color:#c18401}
+#editor .cm-string,#editor .cm-string-2{color:#50a14f}#editor .cm-number,#editor .cm-atom{color:#986801}
+#editor .cm-comment{color:#a0a1a7;font-style:italic}#editor .cm-tag{color:#e45649}#editor .cm-attribute,#editor .cm-property{color:#986801}
+/* !important: the dark skin forces every plain span white */
+html.dark #editor .cm-keyword{color:#c678dd!important}html.dark #editor .cm-def{color:#61afef!important}html.dark #editor .cm-variable-2,html.dark #editor .cm-builtin{color:#e5c07b!important}
+html.dark #editor .cm-string,html.dark #editor .cm-string-2{color:#98c379!important}html.dark #editor .cm-number,html.dark #editor .cm-atom{color:#d19a66!important}
+html.dark #editor .cm-comment{color:#7f848e!important}html.dark #editor .cm-tag{color:#e06c75!important}html.dark #editor .cm-attribute,html.dark #editor .cm-property{color:#d19a66!important}
 #modal-bg{display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:200;align-items:center;justify-content:center}
 #modal{background:var(--surface2);border:1px solid var(--border);border-radius:var(--r-lg);padding:18px;width:280px;box-shadow:var(--shadow)}
 #modal h3{font-size:.9rem;color:var(--text);margin-bottom:12px}
@@ -320,6 +332,64 @@ function parentDir(){
  return i<=0?"/":p.substring(0,i);
 }
 function edit(fp){location.hash="f:"+enc(fp);}
+
+// Syntax highlighting comes from CodeMirror on cdnjs, pinned to one version with integrity hashes
+// so the browser refuses any file that differs. Without internet the plain textarea stays.
+var CM_BASE="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.21/";
+var CM_CSS=["codemirror.min.css","sha512-yAvYFCgl0jKssk1XXo079Ec7sVXfN3OIotWiUP7zTrHhcRxMgRnEFjYhesnBZSfYPkd3sX7BmVTaWQLXvITMnQ=="];
+// Dependency order: the core first, then xml, javascript and css, which htmlmixed and markdown build on
+var CM_SCRIPTS=[
+ ["codemirror.min.js","sha512-2GhuAIxcoXqN+nBSa8DZSpChVQNliC1wHHgTE6BEkISu+0+3ywUEF5RJrmWyD67Kxm6XjJkULfpU8hdzLMuFhA=="],
+ ["mode/xml/xml.min.js","sha512-AKfonnPRVxSiXGdFWIGewu1j9vgthX1dhL6Q24j/M+YQpxL+ukmwIBmoeVvjY5+UmxBXBCoCXhi2f4EhJvCwkw=="],
+ ["mode/javascript/javascript.min.js","sha512-k1xN8Ok3EjJVqkyue+rrYB9WJi34a101SAdtjJGS4sM0ZSFTb7IBseqeCL4OcKzmQRmtrKIYqVROZYIpHXc3Mg=="],
+ ["mode/css/css.min.js","sha512-MGm8eF2KK4SjMCaW47o79+MO+UnM0x6wG236/AZ9LcOiB+a5BSSeYFKIEj1/Typ4FjFS0fX7teop2/TEMUnNxw=="],
+ ["mode/htmlmixed/htmlmixed.min.js","sha512-8j7xRMYjyMMpQ8lyYEDe+JEQRwFZrGgtSTd22BhjAOQ1aRJjxaskQFjzCVrwagO1lV79RZu1E22Zm9tBmqRJTg=="],
+ ["mode/python/python.min.js","sha512-VAjjIP//8crnQyUdY63+tf+Zfq2OWacLCCTHO3OQNibyAR7KhWZRxMi5QLhoWb6YDChPPpa2FsTFBrVufUgbWw=="],
+ ["mode/markdown/markdown.min.js","sha512-J5HD0WVwi+WiW+ltAZ91Dqlq5PmrbSWgp2myBwFyrxxfghKq6LY+a3T+9Ha5uCYqFifU5BtoVIgt01r29WizXQ=="]
+];
+var codeEditor=null,codeEditorLoading=null;
+function loadCodeEditor(){
+ if(codeEditorLoading)return codeEditorLoading;
+ var link=document.createElement("link");
+ link.rel="stylesheet";link.href=CM_BASE+CM_CSS[0];link.integrity=CM_CSS[1];link.crossOrigin="anonymous";link.referrerPolicy="no-referrer";
+ document.head.appendChild(link);
+ codeEditorLoading=CM_SCRIPTS.reduce(function(previous,file){
+  return previous.then(function(){
+   return new Promise(function(resolve,reject){
+    var script=document.createElement("script");
+    script.src=CM_BASE+file[0];script.integrity=file[1];script.crossOrigin="anonymous";script.referrerPolicy="no-referrer";
+    script.onload=resolve;script.onerror=reject;
+    document.head.appendChild(script);
+   });
+  });
+ },Promise.resolve());
+ return codeEditorLoading;
+}
+function modeForFile(fp){
+ var extension=fp.split("/").pop().split(".").pop().toLowerCase();
+ return {py:"python",js:"javascript",json:{name:"javascript",json:true},css:"css",html:"htmlmixed",htm:"htmlmixed",
+  md:"markdown"}[extension]||null;
+}
+function showInCodeEditor(fp){
+ if(codeEditor){
+  codeEditor.setValue(document.getElementById("editor-area").value);
+  codeEditor.setOption("mode",modeForFile(fp));
+  codeEditor.clearHistory();
+  codeEditor.refresh();
+  return;
+ }
+
+ loadCodeEditor().then(function(){
+  // The textarea may have been edited while the scripts loaded: CodeMirror takes over its current text
+  if(codeEditor||editingFile!==fp)return;
+  codeEditor=CodeMirror.fromTextArea(document.getElementById("editor-area"),
+   {mode:modeForFile(fp),lineNumbers:true,indentUnit:4,tabSize:4,indentWithTabs:false,
+    extraKeys:{Tab:function(cm){cm.execCommand(cm.somethingSelected()?"indentMore":"insertSoftTab")}}});
+ }).catch(function(e){console.log("syntax highlighting unavailable:",e)});
+}
+function editorText(){
+ return codeEditor?codeEditor.getValue():document.getElementById("editor-area").value;
+}
 function openEditor(fp){
  cwd=fp.substring(0,fp.lastIndexOf("/"))||"/";
  editingFile=fp;
@@ -330,13 +400,14 @@ function openEditor(fp){
   document.getElementById("editor").style.display="flex";
   document.getElementById("editor-area").value=d.text;
   document.getElementById("editor-area").dataset.path=fp;
+  showInCodeEditor(fp);
  });
 }
 function saveFile(){
  var ta=document.getElementById("editor-area");
  var btn=document.getElementById("saveTxt");
  btn.textContent="Saving...";
- api("/system/fm/write",ta.dataset.path,ta.value).then(function(d){
+ api("/system/fm/write",ta.dataset.path,editorText()).then(function(d){
   if(d.error){alert(d.error);btn.textContent="Save";}
   else{btn.textContent="Saved";setTimeout(function(){btn.textContent="Save"},1500);}
  });
