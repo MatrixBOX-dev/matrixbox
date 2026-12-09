@@ -31,7 +31,7 @@ def strlen(_string):
 
 LOGO_CHAR = "Ⓜ"
 LOGO_CHAR = "🇹"
-LIST_ICON_W = (15, 11, 9)   # width of a vehicle icon glyph: large, small, mini font (see dicts.LIST_ICONS)
+LIST_ICON_W = (11, 11, 7)   # width of a vehicle icon glyph: large, small, mini font (see dicts.LIST_ICONS)
 
 def temperature_check():
     if round(microcontroller.cpu.temperature) > varinit.temperature_threshold: 
