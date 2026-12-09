@@ -632,6 +632,15 @@ def set_skin(skin_id):
         skin_id = "list"
     varinit.settings["skin"] = skin_id
     varinit.settings["listmode"] = 0 if skin_id == "scroll" else 1
+    if skin_id == "list":
+        # From another view: take the scroll view's rows 3-4 (2X, two stations) off the screen.
+        # The first list then shows every station at once (list_fresh), from the departures
+        # the other view fetched when they are recent.
+        try:
+            if varinit.tg1b is not None: varinit.tg1b.hidden = True; varinit.tg2b.hidden = True
+        except Exception: pass
+        cls(topbottom)
+        varinit.list_fresh = True
     if skin_id in ("scroll", "list"):
         varinit.active_skin_id = None
         varinit.active_skin_ns = None
@@ -2351,6 +2360,16 @@ def _mask_overlay(x0, x1, y0, y1):
         for _xx in range(x0, x1):
             if not _bmp[_xx, _yy]: _bmp[_xx, _yy] = 10
 
+def _recent(num, secs=90):
+    # Use the departures fetched for this station a moment ago (by the scroll view, say)
+    # instead of waiting for the server: get_departure() takes them once.
+    try:
+        if num in varinit.cached_departure_data and time.monotonic() - varinit.cached_departure_at.get(num, -1e9) < secs:
+            varinit.use_cached_data = True
+            return True
+    except Exception: pass
+    return False
+
 def list_mode(mini=False, half=False):
     # The rows of a rotated list may use the Small font (see renderstring); nothing else may.
     try: return _list_mode(mini, half)
@@ -2472,6 +2491,8 @@ def _list_mode(mini=False, half=False):
     COL_MARGIN = 2
 
     merge_list_mode = merged_list()
+    _fresh = getattr(varinit, "list_fresh", False)
+    varinit.list_fresh = False
     _smooth["idle"] = True         # the moving text goes on while the board waits for the server
     varinit.list_fetching = True   # a station name shown now stays until the new list replaces it
     try:
@@ -2483,12 +2504,21 @@ def _list_mode(mini=False, half=False):
         elif half:
             # Round-robin: fetch one station per call instead of all at once, cycling 1..N, N+1=1...
             if not hasattr(varinit, "fetch_cycle"): varinit.fetch_cycle = 0
+            if _fresh:
+                # The first list after a change of view: every column now, not one per update
+                # (the others showed old departures, or none, for half a minute).
+                for _n in range(2, _r + 1):
+                    _recent(str(_n))
+                    varinit.traindata[_n] = apply_clock_row(reformat_data(get_departure(num=str(_n))), is_clock_station=False)
+                varinit.fetch_cycle = 0
             i = varinit.fetch_cycle % _r
             print("Fetching: ", i+1)
+            if _fresh: _recent(str(i + 1))
             _data = reformat_data(get_departure(num = str(i+1)))
             varinit.fetch_cycle = (varinit.fetch_cycle + 1) % _r
         else:
             print("Fetching: ", 1)
+            if _fresh: _recent("1")
             _data = reformat_data(get_departure(num = "1"))
             i = 0
     finally:
