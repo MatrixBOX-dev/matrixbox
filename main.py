@@ -250,7 +250,7 @@ def initialize_app():
 
     try:
         clearscreen(lines=True)
-        pprint(f"> {load_settings.app_running}...", line=0, color="brightwhite")
+        pcenter([(f"{load_settings.app_running}...", "brightwhite")])
         os.chdir(load_settings.app_running)
         # Bluetooth setup is only answered from the home screen
         try: sys.modules["ble_setup"].stop()
@@ -265,7 +265,8 @@ def initialize_app():
     except Exception as e:
         # The display only says that it failed; the reason goes to the web page and the log.
         print(f"{e}")
-        pprint("Start failed", line=1, color="white")
+        clearscreen(lines=True)
+        pcenter([(f"{load_settings.app_running}...", "brightwhite"), ("Start failed", "white")])
         _why = f"{load_settings.app_running} could not start: {type(e).__name__}: {e}"
         load_settings.notify(_why, "error")
         load_settings.log_error(_why)
