@@ -408,7 +408,8 @@ def huvudsidan(request):
         varinit.on_off_counter = 1
         functions.nightcheck()
         functions.refresh()
-        return (200, {}, mkhtml())
+        # The page shows a bar while the skin is deleted, then swaps in the new list.
+        return (200, {}, web.skin_list_html())
     elif "dlr_scroll_delay" in request.params:
         try:
             v = int(request.params["dlr_scroll_delay"])

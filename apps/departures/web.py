@@ -176,7 +176,7 @@ PAGE_TPL = """<!DOCTYPE html>
 <div class="toggle-row" style="align-items:flex-start"><span class="toggle-label">Remove from destination names<br><small>Text to cut from destination names. Separate several with commas, no quote marks. Upper and lower case must match. Typing here replaces the saved list. Example: Brandenburg an der Havel, Brandenburg</small></span><input type="text" id="strip_dest" class="form-control" style="width:160px;flex:none" placeholder="{STRIP_DEST_VAL}" data-p="strip_dest" data-e="blur" data-enc="1"></div>
 <div class="toggle-row" style="align-items:flex-start"><span class="toggle-label">Destination abbreviations<br><small>Short forms used only when a name is too long to fit. Write Long=Short, separated by commas. Upper and lower case must match. Typing here replaces the saved list. Example: Hauptbahnhof=Hbf, Flughafen=Flugh.</small></span><input type="text" id="dest_abbrev" class="form-control" style="width:160px;flex:none" placeholder="{DEST_ABBREV_VAL}" data-p="dest_abbrev" data-e="blur" data-enc="1"></div>
 <div class="toggle-row"><span class="toggle-label">{T_MINS}<br><small>The text after the number of minutes. "min" is standard on the bigger boards; on the XS, leave it empty so only the number shows. At most 5 characters.</small></span><input type="text" id="mins" maxlength="5" class="form-control" style="width:160px" placeholder="{MINS_VAL}" data-p="mins" data-e="blur" data-enc="1"></div>
-<table class="noline" style="width:100%">{SKIN_DELETE_SECTION}</table>
+<table id="skinlist" class="noline" style="width:100%">{SKIN_DELETE_SECTION}</table>
 {DNS_SECTION}
 </details></div>
 <div class="card"><details>
@@ -238,13 +238,29 @@ if(el.dataset.reload)p.then(function(){location.reload();});
 function _skinBusy(p,sel){
 var id=sel.value,dl=(sel.getAttribute('data-dl')||'').split(','),o=sel.options[sel.selectedIndex];
 if(id==='scroll'||id==='list'||dl.indexOf(id)>=0)return;
-var b=document.getElementById('toasts');if(!b){b=document.createElement('div');b.id='toasts';document.body.appendChild(b);}
-var d=document.createElement('div');d.className='toast';d.textContent='Downloading '+(o?o.text:'skin')+'... The board is busy until it is done.';b.appendChild(d);
-function done(t,err){d.textContent=t;if(err)d.className='toast toast-error';d.onclick=function(){d.remove()};setTimeout(function(){d.remove()},err?12000:4000);}
+var done=_busy('Downloading '+(o?o.text:'skin')+'... The board is busy until it is done.');
 p.then(function(r){return r.text()}).then(function(t){
 if(t.indexOf('failed')>=0)done('The skin could not be downloaded. Check the internet connection of the board and select it again.',true);
 else{dl.push(id);sel.setAttribute('data-dl',dl.join(','));done('Skin downloaded.');}
 }).catch(function(){done('No answer from the board while the skin was downloading.',true);});
+}
+function _busy(msg){
+var b=document.getElementById('toasts');if(!b){b=document.createElement('div');b.id='toasts';document.body.appendChild(b);}
+var d=document.createElement('div');d.className='toast';d.textContent=msg;b.appendChild(d);
+return function(t,err){d.textContent=t;if(err)d.className='toast toast-error';d.onclick=function(){d.remove()};setTimeout(function(){d.remove()},err?12000:4000);};
+}
+function _skinDel(btn){
+var id=btn.getAttribute('data-sid'),lab=btn.getAttribute('data-label');
+if(!confirm('Are you sure you want to delete the skin '+lab+'? It will be downloaded again the next time it is selected.'))return;
+btn.disabled=true;
+var done=_busy('Deleting '+lab+'... The board is busy until it is done.');
+fetch('/?skin_delete='+id).then(function(r){return r.text()}).then(function(t){
+var tb=document.getElementById('skinlist');if(tb)tb.innerHTML=t;
+if(t.indexOf('data-sid="'+id+'"')>=0){done('The skin '+lab+' could not be deleted.',true);return;}
+var sel=document.getElementById('skin_select');
+if(sel)sel.setAttribute('data-dl',(sel.getAttribute('data-dl')||'').split(',').filter(function(x){return x&&x!==id}).join(','));
+done('Skin '+lab+' deleted.');
+}).catch(function(){btn.disabled=false;done('No answer from the board while the skin was being deleted.',true);});
 }
 </script>
 </form></div></body></html>"""
@@ -273,6 +289,24 @@ while _tpl_pos < len(PAGE_TPL):
         _tpl_pos = _i + 1
 _PARTS.append((PAGE_TPL[_tpl_last:], ""))
 
+
+def skin_list_html():
+    """Rows of the "Downloaded skins" list (Advanced): a delete button for
+    whichever plugin skins have local files, so a stuck/broken skin can always
+    be force-reinstalled by deleting + reselecting it. Also sent back after a
+    delete, so the page can refresh the list without reloading."""
+    import skinloader
+    rows = ""
+    for sid, sinfo in skinloader.PLUGIN_SKINS.items():
+        if skinloader.is_downloaded(sid):
+            rows += (
+                '<tr data-sid="' + sid + '"><td><b>' + sinfo["label"] + '</b></td><td style="text-align:right">'
+                '<button type="button" class="btn btn-sm" title="Delete" aria-label="Delete ' + sinfo["label"] + '" '
+                'style="background:#000;color:#fff;padding:7px 9px;box-shadow:none" '
+                'data-sid="' + sid + '" data-label="' + sinfo["label"] + '" onclick="_skinDel(this)">'
+                '&#x2715;</button></td></tr>'
+            )
+    return ('<tr><td colspan="2"><b>Downloaded skins</b></td></tr>' + rows) if rows else ""
 
 def html():
     import varinit, functions
@@ -587,25 +621,7 @@ def html():
         '</div>'
     )
 
-    # downloaded skin files (Advanced): a delete button for whichever plugin
-    # skins currently have local files, so a stuck/broken skin can always be
-    # force-reinstalled by deleting + reselecting it - simpler than a
-    # separate "check for update" button now that set_skin() already checks
-    # automatically each time a skin is (re)activated.
-    import skinloader
-    _skin_rows = ""
-    for _sid, _sinfo in skinloader.PLUGIN_SKINS.items():
-        if skinloader.is_downloaded(_sid):
-            _skin_rows += (
-                '<tr><td><b>' + _sinfo["label"] + '</b></td><td style="text-align:right">'
-                '<button type="button" class="btn btn-sm" title="Delete" aria-label="Delete ' + _sinfo["label"] + '" '
-                'style="background:#000;color:#fff;padding:7px 9px;box-shadow:none" '
-                'onclick="if(confirm(\'Are you sure you want to delete the skin ' + _sinfo["label"]
-                + '? It will be downloaded again the next time it is selected.\'))fetch(\'/?skin_delete=' + _sid
-                + '\').then(function(){location.reload()})">'
-                '&#x2715;</button></td></tr>'
-            )
-    skin_delete_html = ('<tr><td colspan="2"><b>Downloaded skins</b></td></tr>' + _skin_rows) if _skin_rows else ""
+    skin_delete_html = skin_list_html()
 
     # clocktime
     # On: minutes left ("3 min"); off: the clock time ("14:05"). The setting stores the opposite (clocktime).
