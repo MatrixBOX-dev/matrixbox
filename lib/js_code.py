@@ -46,8 +46,10 @@ function _busyWait(url,btn){
     var w=document.createElement('div');w.className='busy-warn';w.textContent='\\u26A0 Writing to disk \\u2014 do not turn off!';document.body.appendChild(w);
     var warn=w.textContent;
     function fail(){w.remove();btn.innerHTML=old;btn.disabled=false}
-    function done(){w.remove();var m=/[?&](install|delete)=([^&]+)/.exec(url);if(m&&m[2]!=='system'&&row&&row.parentNode){_rowRefresh(row,decodeURIComponent(m[2]))}else nav('/f/download')}
-    // A running app is closed first (installing needs the start page), and started again afterwards.
+    // After an install the whole page loads again (new version, notes, buttons); after a delete only its row.
+    function done(){w.remove();var m=/[?&](install|delete)=([^&]+)/.exec(url);if(m&&m[1]==='delete'&&row&&row.parentNode){_rowRefresh(row,decodeURIComponent(m[2]))}else nav('/f/download')}
+    // A running app is closed first (installing needs the start page). It is not started again: the
+    // board stays on the start page (a started app takes over the board, and the page would wait for ever).
     // After a system update the board restarts by itself: the page waits for it and reloads.
     function askRestart(){
         w.remove();
@@ -59,7 +61,6 @@ function _busyWait(url,btn){
         var inst=/[?&]install=/.test(url),sep=url.indexOf('?')<0?'?':'&';
         function after(){
             if(url.indexOf('install=system')>=0)askRestart();
-            else if(was&&url.indexOf('delete='+was)<0)fetch('/?run='+encodeURIComponent(was)).then(done,done);
             else done();
         }
         if(!inst){fetch(url,{method:"POST"}).then(after).catch(fail);return}
