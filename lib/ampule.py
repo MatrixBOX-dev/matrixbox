@@ -6,6 +6,7 @@ from errno import EAGAIN, ECONNRESET
 
 BUFFER_SIZE = 1024*8
 _recv_buffer = bytearray(BUFFER_SIZE)
+_recv_view = memoryview(_recv_buffer)   # slices of this do not copy
 routes = []
 system_routes = []
 variable_re = re.compile("^<([a-zA-Z]+)>$")
@@ -113,12 +114,13 @@ def __read_request(client):
             num_received = client.recv_into(_recv_buffer)
             if num_received == 0:
                 break
-            for i in range(num_received):
-                if _recv_buffer[i] == 0x00:
-                    num_received = i
-                    break
+            # Cut the packet at its first NUL byte. One C-level search instead of a
+            # Python loop over every received byte (up to 8 KB per recv).
+            nul = _recv_buffer.find(b'\x00', 0, num_received)
+            if nul >= 0:
+                num_received = nul
             if num_received > 0:
-                message.extend(_recv_buffer[:num_received])
+                message.extend(_recv_view[:num_received])
                 last_data = time.monotonic()
             if hdr_end < 0:
                 hdr_end = message.find(b'\r\n\r\n')
@@ -167,23 +169,22 @@ def __send_response(client, code, headers, data):
     parts.append(b"\r\n")
     parts.append(data)
     parts.append(b"\r\n")
-    response_buffer = b"".join(parts)
+    response_view = memoryview(b"".join(parts))   # slicing a memoryview does not copy the rest of the response
 
     # unreliable sockets on ESP32-S2: see https://github.com/adafruit/circuitpython/issues/4420#issuecomment-814695753
-    response_length = len(response_buffer)
+    response_length = len(response_view)
     bytes_sent_total = 0
     while True:
         try:
-            bytes_sent = client.send(response_buffer)
+            bytes_sent = client.send(response_view[bytes_sent_total:])
             bytes_sent_total += bytes_sent
             if bytes_sent_total >= response_length:
                 return bytes_sent_total
             else:
-                response_buffer = response_buffer[bytes_sent:]
                 continue
         except OSError as e:
             if e.errno == 11:       # EAGAIN: no bytes have been transfered
-                time.sleep(0.1)
+                time.sleep(0.01)   # short: a full send buffer usually drains within milliseconds
                 continue
             else:
                 return bytes_sent_total
