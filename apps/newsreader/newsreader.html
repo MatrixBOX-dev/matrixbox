@@ -10,9 +10,8 @@
 <div class="section-title">Display</div>
 <label>Mode</label>
 <div class="seg">
-<button id="m_list" onclick="sm('list')">List</button>
-<button id="m_ticker" onclick="sm('ticker')">Ticker</button>
 <button id="m_feed" onclick="sm('feed')">Feed</button>
+<button id="m_ticker" onclick="sm('ticker')">Ticker</button>
 </div>
 <p class="hint" id="mode_hint"></p>
 <label style="margin-top:14px">Headline font</label>
@@ -35,15 +34,6 @@
 <button id="s_2" onclick="ss(2)">2 paragraphs</button>
 </div>
 <p class="hint">The start of the news story, from the source, after each headline on the board. Not every source has it, and some give only one paragraph.</p>
-<label style="margin-top:14px">Headline colour</label>
-<div class="swatches" data-k="hl_color"></div>
-<label style="margin-top:14px">Body text colour <span class="lbl-note">text under headlines</span></label>
-<div class="swatches" data-k="body_color"></div>
-<label style="margin-top:14px">Header background <span class="lbl-note">the bar with the source and age</span></label>
-<div class="swatches" data-k="bar_color" data-set="bar"></div>
-<label style="margin-top:14px">Header text colour</label>
-<div class="swatches" data-k="src_color"></div>
-<div class="hdr-prev" id="hdr_prev"><span id="hp_src">SVT</span><span id="hp_age">26 min</span></div>
 <div class="toggle-row" style="margin-top:12px"><span class="toggle-label">Show how old each headline is</span>
 <label class="switch"><input type="checkbox" id="age" onchange="p('age='+(this.checked?1:0))"><span class="slider"></span></label></div>
 <label style="margin-top:8px">Stop time</label>
@@ -55,7 +45,7 @@
 <button id="st_5" onclick="sst(5)">5 s</button>
 <button id="st_10" onclick="sst(10)">10 s</button>
 </div>
-<p class="hint">How long a headline stands still: in Feed when it reaches the top, in List before a long headline starts to scroll.</p>
+<p class="hint">How long a headline stands still in Feed when it reaches the top.</p>
 <label style="margin-top:8px">Scroll speed</label>
 <div class="range-wrap"><input type="range" id="spd" min="1" max="5" step="1" oninput="rv('spd_v',this.value)" onchange="p('speed='+this.value)"><span class="range-val" id="spd_v">3</span></div>
 <div class="cap"><span>Slow</span><span>Fast</span></div>
@@ -127,11 +117,7 @@ label{display:block;font-size:.67rem;color:var(--muted);text-transform:uppercase
 .line-chip{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border-radius:20px;border:1px solid var(--border);background:var(--surface2);color:var(--muted);cursor:pointer;font-size:.78rem;font-weight:600;transition:all .15s}
 .line-chip.on{color:var(--text);background:var(--surface);border-color:var(--text)}
 .line-chip .err{color:#e04848;font-weight:800}
-.swatches{display:flex;gap:8px;flex-wrap:wrap}
 .lbl-note{text-transform:none;letter-spacing:0;font-weight:500}
-.color-swatch-btn{width:34px;height:34px;border-radius:9px;border:2px solid var(--border);cursor:pointer;padding:0;transition:transform .1s}
-.color-swatch-btn:hover{transform:scale(1.08)}
-.color-swatch-btn.active{border-color:var(--surface);outline:2px solid var(--text);outline-offset:2px}
 .toggle-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:4px 0 10px}
 .toggle-row .toggle-label{font-size:.85rem;color:var(--text);font-weight:500}
 .toggle-row label{margin:0}
@@ -142,12 +128,11 @@ label{display:block;font-size:.67rem;color:var(--muted);text-transform:uppercase
 .own{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--border)}
 .own .ht{font-size:.8rem;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .qx{width:28px;height:28px;border-radius:50%;border:1px solid var(--border);background:var(--surface2);color:var(--muted);font-size:1.05rem;line-height:1;cursor:pointer;flex-shrink:0;padding:0}
-.hdr-prev{display:flex;justify-content:space-between;margin-top:10px;padding:3px 8px;border-radius:4px;font-family:ui-monospace,Menlo,monospace;font-size:.8rem;font-weight:700}
 .qx:hover{background:#e04848;border-color:#e04848;color:#fff}
 </style>
 
 <script>
-var HINT={list:"Rows like the departure list. A long headline scrolls in its row, then the next page of headlines comes.",ticker:"Each row scrolls headlines sideways, one after another.",feed:"Whole headlines scroll upwards, like a news feed."};
+var HINT={ticker:"Each row scrolls headlines sideways, one after another.",feed:"Whole headlines scroll upwards, like a news feed."};
 function esc(s){return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;")}
 function p(d){return fetch("/?"+d,{method:"POST"})}
 function setOn(prefix,val){document.querySelectorAll(".seg button[id^='"+prefix+"']").forEach(function(b){b.classList.toggle("on",b.id===prefix+val)})}
@@ -159,16 +144,6 @@ function sst(n){p("stop="+n);setOn("st_",n)}
 function ss(n){p("summary="+n);setOn("s_",n)}
 function sn(n){p("per_source="+n);setOn("n",n)}
 function si(n){p("interval="+n);setOn("i",n)}
-var BARS=[["darkred","#7a0000"],["red","#dc140a"],["orange","#c84600"],["darkblue","#00197a"],["blue","#1e50dc"],["darkgreen","#005a14"],["purple","#5a0078"],["grey","#323232"],["white","#e8e8e8"],["none","#000000"]];
-var HEX={};
-var COLORS=[["orange","#ff6a00"],["amber","#e08a00"],["yellow","#f0c000"],["green","#2bd94a"],["cyan","#00c8dc"],["blue","#3a78ff"],["red","#ff2a1e"],["pink","#ff4fa3"],["white","#e8e8e8"],["grey","#8a8a8a"],["black","#000000"]];
-COLORS.concat(BARS).forEach(function(c){HEX[c[0]]=c[1]});
-var CUR={};
-document.querySelectorAll(".swatches").forEach(function(w){var k=w.getAttribute("data-k"),set=w.getAttribute("data-set")==="bar"?BARS:COLORS;
- w.innerHTML=set.map(function(c){return '<button class="color-swatch-btn" data-c="'+c[0]+'" style="background:'+c[1]+'" title="'+c[0].charAt(0).toUpperCase()+c[0].slice(1)+'"></button>'}).join("");
- w.addEventListener("click",function(e){var b=e.target.closest(".color-swatch-btn");if(!b)return;p(k+"="+b.getAttribute("data-c"));markC(k,b.getAttribute("data-c"))})});
-function markC(k,c){CUR[k]=c;document.querySelectorAll('.swatches[data-k="'+k+'"] .color-swatch-btn').forEach(function(b){b.classList.toggle("active",b.getAttribute("data-c")===c)});
- var pv=document.getElementById("hdr_prev");if(pv){pv.style.background=HEX[CUR.bar_color]||"#7a0000";pv.style.color=HEX[CUR.src_color]||"#e8e8e8";pv.style.border="1px solid var(--border)"}}
 function refreshNow(){p("refresh=1").then(function(){_toast("Updating the news…");setTimeout(lh,4000)})}
 
 function lh(){
@@ -220,7 +195,7 @@ fetch("/settings").then(function(r){return r.json()}).then(function(d){
  setOn("m_",d.mode);document.getElementById("mode_hint").textContent=HINT[d.mode]||"";
  setOn("hf_",d.hl_font||"small");setOn("bf_",d.body_font||"compact");setOn("st_",d.stop);
 setOn("n",d.per_source);setOn("i",d.interval);
- markC("hl_color",d.hl_color);markC("body_color",d.body_color);setOn("s_",d.summary||0);markC("src_color",d.src_color);markC("bar_color",d.bar_color||"darkred");
+ setOn("s_",d.summary||0);
  document.getElementById("age").checked=d.age!==0;
  document.getElementById("spd").value=d.speed;rv("spd_v",d.speed);
  document.getElementById("bri").value=d.brightness;rv("bri_v",d.brightness);

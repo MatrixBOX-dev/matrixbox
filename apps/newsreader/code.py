@@ -27,7 +27,7 @@ microcontroller.cpu.frequency = 160000000
 DISP_W = settings["width"]
 DISP_H = settings["height"]
 CFG_FILE = "newssettings.txt"
-MODES = ("list", "ticker", "feed")
+MODES = ("feed", "ticker")
 
 # -- SOURCES -------------------------------------------------------------------
 # id: (tag on the board, name, group, kind, url)
@@ -86,10 +86,10 @@ cfg.pop("wx", None); cfg.pop("wx_place", None); cfg.pop("txt_color", None)
 cfg.setdefault("age", 1)
 if "color" in cfg:                    # v0.1 had one text colour: it was the headlines' colour
     cfg.setdefault("hl_color", cfg.pop("color"))
-cfg.setdefault("hl_color", "white")   # headlines
+cfg.setdefault("hl_color", "yellow")  # headlines
 cfg.setdefault("src_color", "white")  # header text: the source and how old the headline is
 cfg.setdefault("bar_color", "darkred")  # header background
-cfg.setdefault("body_color", "orange")  # the text under a headline
+cfg.setdefault("body_color", "grey")  # the text under a headline
 cfg.setdefault("summary", 0)          # paragraphs of text shown under each headline: 0, 1 or 2
 cfg.setdefault("speed", 5)
 cfg.setdefault("brightness", 1)
@@ -99,7 +99,7 @@ cfg.setdefault("stop", 3)             # seconds a headline stands still (feed at
 cfg.setdefault("per_source", 5)
 cfg.setdefault("interval", 10)        # minutes between updates
 cfg.setdefault("tz", 60)              # minutes east of UTC, used only if the time server is out
-if cfg["mode"] not in MODES: cfg["mode"] = "list"
+if cfg["mode"] not in MODES: cfg["mode"] = "feed"      # (v0.3 also had a List view)
 for _k in ("hl_font", "body_font"):
     if cfg[_k] not in ("small", "compact", "mini"): cfg[_k] = "small"
 
@@ -161,11 +161,11 @@ def _rgb(key, dflt):
 
 def setup_palette():
     palette[C_BLACK] = (0, 0, 0)
-    palette[C_HL] = _scale(_rgb("hl_color", "white"))
+    palette[C_HL] = _scale(_rgb("hl_color", "yellow"))
     palette[C_SRC] = _scale(_rgb("src_color", "yellow"))
     palette[C_BAR] = _scale(BAR_COLORS.get(cfg.get("bar_color"), BAR_COLORS["darkred"]))
     palette[C_AGE] = _scale(_rgb("src_color", "white"), 0.6)
-    palette[C_BODY] = _scale(_rgb("body_color", "orange"))
+    palette[C_BODY] = _scale(_rgb("body_color", "grey"))
     palette[C_DIM] = _scale((22, 22, 22))
     palette[T] = (0, 0, 0)
 
@@ -659,7 +659,6 @@ def quiet_moment():
     """True while the screen stands still anyway (a list row waiting, a feed headline held),
     so the seconds a download takes are not seen as a jerk."""
     m = cfg["mode"]
-    if m == "list": return L["phase"] in ("hold", "end", "page")
     if m == "feed": return time.monotonic() < FD["hold"] - 1.0 or not FD["items"]
     return False
 
@@ -673,7 +672,6 @@ def fetch_step(now):
     if not quiet_moment() and now < fetch["next_step"] + 15 and cfg["mode"] != "ticker": return False
     sid = fetch_queue.pop(0)
     fetch_source(sid)
-    if cfg["mode"] == "list" and L["phase"] == "hold": L["t"] = time.monotonic() - 1.0
     if cfg["mode"] == "feed" and FD["hold"]: FD["hold"] = time.monotonic() + 0.5
     fetch["next_step"] = time.monotonic() + (4.0 if cfg["mode"] == "ticker" else 0.5)
     if not fetch_queue:
@@ -737,119 +735,12 @@ def _draw_steps(bmp, s, x, y, c, f, every=2):
         if n % every == 0: yield x
     yield x
 
-# -- LIST MODE (like the departure list) ---------------------------------------
-L = {"start": 0, "row": -1, "phase": "", "t": 0.0, "pos": 0, "rows": [], "full": None, "win": None, "win_tg": None,
-     "version": -1}
-
-def _row_parts(h, f, avail_w, tag_w):
-    """(age text, its width, text area x0, x1) of one row; the age is in Mini."""
-    age = "" if DISP_W <= 64 else age_text(h[2], short=True)
-    aw = text_w(age, font_mini) if age else 0
-    x0 = tag_w + 3 if tag_w else 0
-    x1 = avail_w - (aw + 4 if aw else 0)
-    return age, aw, x0, x1
-
 def box_top(y_text, f):
     """Top of a source box (HDR_H high) beside letters of font f drawn at y_text: centred on the capitals."""
     return y_text + (base(f) - 1) // 2 - HDR_H // 2
 
-_LIST_SEP = "   "
-
 def stop_s():
     return max(0, int(cfg.get("stop", 3)))
-
-def list_build(root):
-    hf, bf = hl_font(), bd_font()
-    p, off = line_fonts(int(cfg.get("summary", 0)) > 0)
-    oh = off[id(hf)]
-    top = 0
-    nrows = max(1, (DISP_H - top) // p)
-    n = len(headlines)
-    if L["start"] >= n: L["start"] = 0
-    page = [headlines[(L["start"] + i) % n] for i in range(min(nrows, n))]
-    # XS (64 wide) with the Small font: a bar instead of the source's name, and no age, to leave room
-    compact = DISP_W <= 64 and hf is font_small
-    tag_w = 2 if compact and page else 0
-    for h in page:     # the source in Mini, 2 px of box on each side (Mini letters start with a blank column)
-        if not compact: tag_w = max(tag_w, text_w(_src(h[0])[0], font_mini) + 3)
-    base_bmp = displayio.Bitmap(DISP_W, DISP_H - top, 16)
-    rows = []
-    for r, h in enumerate(page):
-        y = r * p + 1
-        bt = box_top(y + oh, hf)
-        if compact: rect(base_bmp, 0, y + oh, 2, y + oh + pitch(hf) - 2, C_BAR)
-        else:
-            rect(base_bmp, 0, bt, tag_w, bt + HDR_H, C_BAR)
-            draw_text(base_bmp, _src(h[0])[0], 1, bt + 1, C_SRC, font_mini)
-        age, aw, x0, x1 = _row_parts(h, hf, DISP_W, tag_w)
-        if age: draw_text(base_bmp, age, DISP_W - 1 - aw, bt + 1, C_AGE, font_mini)
-        draw_text(base_bmp, h[1], x0, y + oh, C_HL, hf, x_max=x1)
-        tw = text_w(h[1], hf)
-        b = body_of(h)
-        if b: tw += text_w(_LIST_SEP + " ".join(b), bf)
-        rows.append((h, y, x0, x1, tw))
-    tg = displayio.TileGrid(base_bmp, pixel_shader=palette)
-    tg.y = top
-    root.append(tg)
-    L["rows"], L["row"], L["phase"], L["t"], L["f"], L["p"], L["off"] = rows, -1, "next", time.monotonic(), hf, p, off
-    L["win"] = L["win_tg"] = L["full"] = None
-    if not page:
-        msg = "Loading news..." if fetch["busy"] or not by_source else "No headlines"
-        draw_text(base_bmp, msg, 0, 1, C_HL, hf)
-
-def list_tick(now, root):
-    """One row at a time: a headline too long for its row scrolls to its end, then back."""
-    ph = L["phase"]
-    if ph == "next":
-        L["row"] += 1
-        while L["row"] < len(L["rows"]):
-            h, y, x0, x1, tw = L["rows"][L["row"]]
-            if tw > x1 - x0: break
-            L["row"] += 1
-        if L["row"] >= len(L["rows"]):
-            L["phase"], L["t"] = "page", now
-            return False
-        h, y, x0, x1, tw = L["rows"][L["row"]]
-        hf, bf, p, off = L["f"], bd_font(), L["p"], L["off"]
-        full = displayio.Bitmap(tw, p, 16)
-        x = draw_text(full, h[1], 0, off[id(hf)], C_HL, hf)
-        b = body_of(h)
-        if b: draw_text(full, _LIST_SEP + " ".join(b), x, off.get(id(bf), 0), C_BODY, bf)
-        win = displayio.Bitmap(x1 - x0, p, 16)
-        bitmaptools.blit(win, full, 0, 0, x1=0, y1=0, x2=x1 - x0, y2=p)
-        wtg = displayio.TileGrid(win, pixel_shader=palette)
-        wtg.x, wtg.y = x0, 0 + y
-        root.append(wtg)
-        L["full"], L["win"], L["win_tg"], L["pos"] = full, win, wtg, 0
-        L["phase"], L["t"] = "hold", now
-        return True
-    if ph == "hold":
-        if now - L["t"] > stop_s(): L["phase"] = "scroll"
-        return False
-    if ph == "scroll":
-        full, win = L["full"], L["win"]
-        L["pos"] += 1
-        bitmaptools.blit(win, full, 0, 0, x1=L["pos"], y1=0, x2=L["pos"] + win.width, y2=win.height)
-        if L["pos"] >= full.width - win.width:
-            L["phase"], L["t"] = "end", now
-        return True
-    if ph == "end":
-        if now - L["t"] > 1.5:
-            drop(root, L["win_tg"])
-            L["win"] = L["win_tg"] = L["full"] = None
-            L["phase"] = "next"
-            return True
-        return False
-    if ph == "page":
-        # a page with nothing to scroll stays a little longer, then the next headlines come
-        if now - L["t"] > (stop_s() + 3 if not any(r[4] > r[3] - r[2] for r in L["rows"]) else 2.0):
-            n = len(headlines)
-            per = max(1, (DISP_H - 0) // L["p"])
-            if n > per: L["start"] = (L["start"] + per) % n
-            else: L["start"] = 0
-            build_mode()
-            return True
-    return False
 
 # -- TICKER MODE (sideways) ----------------------------------------------------
 TK = {"lanes": [], "cursor": 0}
@@ -969,7 +860,7 @@ def _feed_job(job, h, f):
         for _ in wrap_steps(para, bf, DISP_W - 1, bl): yield
         blines.append(bl)
     # header bar, 2 px, headline lines, each paragraph after 2 px, then 2 px before the next bar
-    hh = HDR_H + 2 + len(lines) * p + sum([2 + len(bl) * pb for bl in blines]) + 2
+    hh = HDR_H + 2 + len(lines) * p + sum([2 + len(bl) * pb for bl in blines]) + 4
     job["st"] = "alloc"
     bmp = displayio.Bitmap(DISP_W, hh, 16)
     yield
@@ -992,6 +883,8 @@ def _feed_job(job, h, f):
         for ln in bl:
             for x in _draw_steps(bmp, ln, 0, y, C_BODY, bf): yield
             y += pb
+    for xx in range(0, DISP_W, 2):          # dotted line at the end of the item
+        bmp[xx, hh - 2] = C_DIM
     job["bmp"] = bmp
 
 def feed_build(root):
@@ -1065,8 +958,7 @@ def build_mode():
     gc.collect()
     root = displayio.Group()
     m = cfg["mode"]
-    if m == "list": list_build(root)
-    elif m == "ticker": ticker_build(root)
+    if m == "ticker": ticker_build(root)
     else: feed_build(root)
     screen.append(root)
     display.root_group = screen
@@ -1286,8 +1178,7 @@ while load_settings.app_running:
         fetch["fps"] = round(100 / max(0.001, now - fps_t0), 1)
         fps_t0 = now
     m = cfg["mode"]
-    if m == "list": changed = list_tick(now, root)
-    elif m == "ticker": changed = ticker_tick(now, root)
+    if m == "ticker": changed = ticker_tick(now, root)
     else: changed = feed_tick(now, root)
     if changed: display.refresh()
     PERF["work"] = ticks_diff(ticks_ms(), t0)
@@ -1298,7 +1189,6 @@ while load_settings.app_running:
         # a screen still showing "Loading news..." is drawn again at once
         if fetch["version"] != seen_version:
             seen_version = fetch["version"]
-            if m == "list" and L["phase"] in ("page", "next"): build_mode()
-            elif m == "ticker" and TK.get("empty") and headlines: build_mode()
+            if m == "ticker" and TK.get("empty") and headlines: build_mode()
             elif m == "feed" and not FD["items"]: build_mode()
         next_t = prev_t = ticks_ms()        # a still moment: no frame counts as late
