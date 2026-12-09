@@ -248,8 +248,8 @@ def pprint(string, line=False, color="white", font=font_mini, _refresh=True, cle
 
     if slow or _refresh: refresh()
 
-def _draw_line(win, string, lin, _c, font, _is_mini, fh, offs, clear, block, shadow_color):
-    px = 0
+def _draw_line(win, string, lin, _c, font, _is_mini, fh, offs, clear, block, shadow_color, x0=0):
+    px = x0
     y_base = (6 * lin) + offs
     max_x = win.width
     chars = []
@@ -341,6 +341,27 @@ def scroll_line(new_text, line_num=-1, color="yellow"):
     line_window[lin] = new_text
 
 def refresh(): display.refresh()
+
+def pcenter(rows, _refresh=True):
+    # Lines of the mini font, each centred, the block of lines in the middle of the screen.
+    # rows: [(text, colour)]. A line wider than the screen goes on as many lines as it needs
+    # (broken at a space when there is one).
+    win = _current_window()
+    _w = display.width                 # (the window is a square for any rotation: the screen is its top left)
+    out = []
+    for text, color in rows:
+        text = str(text).strip()
+        while text:
+            n = len(text)
+            while n > 1 and strlen(text[:n]) > _w: n -= 1
+            if n < len(text) and " " in text[1:n + 1]: n = text.rindex(" ", 1, n + 1)
+            out.append((text[:n].strip(), color)); text = text[n:].strip()
+    top = max(0, (display.height - (6 * len(out) - 1)) // 2)
+    for i, (t, c) in enumerate(out):
+        _c = c if isinstance(c, int) else _color_map.get(c, 5)
+        _draw_line(win, t, i, _c, font_mini, True, font_mini["fontheight"], top, False, False, 0,
+                   x0=max(0, (_w - strlen(t)) // 2))
+    if _refresh: refresh()
 
 def clearscreen(on_or_off=False, lines=False):
     global line_window, _overlays
