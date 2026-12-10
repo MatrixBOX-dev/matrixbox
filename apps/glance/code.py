@@ -54,18 +54,20 @@ LAYER_C = {"#": C_MAIN, "y": C_HI, "b": C_ACC}       # icon parts: cloud, sun/li
 try:
     with open(CFG_FILE) as f: cfg = json.loads(f.read())
 except: cfg = {}
-cfg.setdefault("scheme", "brand")
-cfg.setdefault("brightness", 4)       # 1-10 (the page has a slider)
-if cfg.get("bscale") != 10: cfg["brightness"] = min(10, cfg["brightness"] * 2); cfg["bscale"] = 10   # v0.1 used 1-5
+# The defaults are the settings of the first XS it ran on (Dec 2026), without its calendar link.
+if cfg and cfg.get("bscale") != 10 and "brightness" in cfg: cfg["brightness"] = min(10, cfg["brightness"] * 2)   # v0.1 used 1-5
+cfg["bscale"] = 10
+cfg.setdefault("scheme", "candy")
+cfg.setdefault("brightness", 2)       # 1-10 (the page has a slider)
 cfg.pop("lang", None)
 cfg.pop("clock", None)                  # the clock is always Segment
 cfg.pop("ghost", None)
 cfg.pop("font", None)                  # text is always Compact (Mini for the small print)
-cfg.setdefault("secs", 8)               # seconds per page; 0 = only the button changes page
+cfg.setdefault("secs", 5)               # seconds per page; 0 = only the button changes page
 cfg.setdefault("pages", [1, 1, 1, 1])
 cfg.setdefault("city", "Stockholm")
-cfg.setdefault("lat", 59.33)
-cfg.setdefault("lon", 18.07)
+cfg.setdefault("lat", 59.3294)
+cfg.setdefault("lon", 18.0687)
 cfg.setdefault("tz", 60)                # minutes east of UTC, only if the time server is out
 cfg.setdefault("events", "")
 cfg.setdefault("ical", "")               # a calendar's private iCal link (Google, iCloud, Outlook)
@@ -653,8 +655,8 @@ def post(request):
     q = request.params
     pal = refetch = False
     if "scheme" in q and q["scheme"] in SCHEMES: cfg["scheme"] = q["scheme"]; pal = True
-    if "brightness" in q: cfg["brightness"] = _int(q["brightness"], 1, 10, 4); pal = True
-    if "secs" in q: cfg["secs"] = _int(q["secs"], 0, 120, 8)
+    if "brightness" in q: cfg["brightness"] = _int(q["brightness"], 1, 10, 2); pal = True
+    if "secs" in q: cfg["secs"] = _int(q["secs"], 0, 120, 5)
     if "pages" in q:
         pg = [1 if c == "1" else 0 for c in q["pages"][:4]]
         if len(pg) == 4 and sum(pg): cfg["pages"] = pg
