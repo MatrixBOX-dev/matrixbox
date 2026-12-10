@@ -45,8 +45,9 @@ except: cfg = {}
 cfg.setdefault("scheme", "brand")
 cfg.setdefault("brightness", 4)       # 1-10 (the page has a slider)
 if cfg.get("bscale") != 10: cfg["brightness"] = min(10, cfg["brightness"] * 2); cfg["bscale"] = 10   # v0.1 used 1-5
-cfg.setdefault("lang", "sv")
-cfg.setdefault("clock", "seg")          # seg, big, tall
+cfg.pop("lang", None)
+cfg.setdefault("clock", "seg")          # seg or tall
+if cfg["clock"] not in ("seg", "tall"): cfg["clock"] = "seg"
 cfg.pop("ghost", None)
 cfg.pop("font", None)                  # text is always Compact (Mini for the small print)
 cfg.setdefault("secs", 8)               # seconds per page; 0 = only the button changes page
@@ -80,18 +81,13 @@ def setup_palette():
 
 # -- TEXTS ---------------------------------------------------------------------
 TXT = {
-    "sv": {"days": ("sön", "mån", "tis", "ons", "tor", "fre", "lör"),
-           "months": ("jan", "feb", "mar", "apr", "maj", "jun", "jul", "aug", "sep", "okt", "nov", "dec"),
-           "feels": "känns", "in": "om", "now": "nu", "none": "inga fler idag", "tomorrow": "imorgon",
-           "wx": {"clear": "Klart", "partly": "Halvklart", "cloud": "Mulet", "fog": "Dimma", "drizzle": "Duggregn",
-                  "rain": "Regn", "heavy": "Skyfall", "sleet": "Snöblandat", "snow": "Snö", "thunder": "Åska"}},
     "en": {"days": ("sun", "mon", "tue", "wed", "thu", "fri", "sat"),
            "months": ("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"),
-           "feels": "feels", "in": "in", "now": "now", "none": "nothing more today", "tomorrow": "tomorrow",
+           "feels": "feels", "in": "in", "now": "now", "none": "no more today", "tomorrow": "tomorrow",
            "wx": {"clear": "Clear", "partly": "Partly cloudy", "cloud": "Cloudy", "fog": "Fog", "drizzle": "Drizzle",
                   "rain": "Rain", "heavy": "Heavy rain", "sleet": "Sleet", "snow": "Snow", "thunder": "Thunder"}},
 }
-def tx(): return TXT.get(cfg["lang"], TXT["sv"])
+def tx(): return TXT["en"]           # English only
 
 # -- LETTERS -------------------------------------------------------------------
 _GL = {}
@@ -101,7 +97,6 @@ def font(name):
     """The draft fonts are loaded only when a page needs them."""
     if name in _FONTS: return _FONTS[name]
     if name == "seg": from font_seg24 import font_seg24 as f
-    elif name == "big": from font_big20 import font_big20 as f
     elif name == "tall": from font_tall import font_tall as f
     elif name == "compact": f = font_compact
     elif name == "small": f = font_small
@@ -305,11 +300,11 @@ def fetch_weather():
 def deg(v): return str(int(v + 0.5) if v >= 0 else -int(-v + 0.5))
 
 # -- CALENDAR ------------------------------------------------------------------
-# One event per line:  "16:00 Dentist" (every day), "mon 09:30 Standup" / "mån 09:30 Standup"
-# (every week), "2026-12-24 15:00 Kalle Anka" (that day).
+# One event per line:  "16:00 Dentist" (every day), "mon 09:30 Standup" (every week),
+# "2026-12-24 15:00 Party" (that day).
 _WD = {}
-for _l in TXT.values():
-    for _i, _d in enumerate(_l["days"]): _WD[_d] = _i
+for _days_ in (TXT["en"]["days"], ("sön", "mån", "tis", "ons", "tor", "fre", "lör")):   # Swedish names still work
+    for _i, _d in enumerate(_days_): _WD[_d] = _i
 
 def events_on(t):
     out = []
@@ -373,6 +368,7 @@ def scroll_show():
             for xx in range(win.width): win[xx, yy] = full[off + xx, yy]
 
 _BL = {}
+GAP = 2
 def _blank(f, ch):
     """(blank columns on the left, on the right) of a letter."""
     k = (id(f), ch)
@@ -392,13 +388,13 @@ def draw_clock(t):
         text_c(bmp, date_str(t), DISP_W // 2, 13, C_SEC, f)
     else:
         f = font(st)
-        y = 0 if st == "seg" else 1
-        # 1 px of space on each side of the colon, measured from the letters' own blank columns
+        y = 0
+        # the colon gets the same 2 px of space on each side as the digits have between them
         pos, x = [], 0
         for i in range(len(s)):
             ch = s[i]
-            if ch == ":" and i: x += 1 - (_blank(f, ":")[0] + _blank(f, s[i - 1])[1])
-            if i and s[i - 1] == ":": x += 1 - (_blank(f, ":")[1] + _blank(f, ch)[0])
+            if ch == ":" and i: x += GAP - (_blank(f, ":")[0] + _blank(f, s[i - 1])[1])
+            if i and s[i - 1] == ":": x += GAP - (_blank(f, ":")[1] + _blank(f, ch)[0])
             pos.append(x)
             x += f[ch][0]
         x0 = (DISP_W - x) // 2
@@ -427,12 +423,16 @@ def draw_weather(t):
     text_r(bmp, ("max " if lab else "") + hi, DISP_W, 0, C_GOOD, f)      # today's highest and lowest
     text_r(bmp, ("min " if lab else "") + lo, DISP_W, 8, C_SEC, f)
     # bottom: one line in Tall (two Tall lines need 22 px, there are 16), taking turns every 3 s
-    if (t["s"] // 3) % 2 == 0: text(bmp, tx()["wx"][kind], 1, 18, C_ACC, font("tall"))
-    else: text(bmp, tx()["feels"] + " " + deg(weather["feels"]), 1, 18, C_SEC, font("tall"))
+    tf = font("tall")
+    if (t["s"] // 3) % 2 == 0: text_c(bmp, tx()["wx"][kind], DISP_W // 2, 18, C_ACC, tf)
+    else:                                       # Tall has no degree sign: a small ring is drawn after the number
+        s = tx()["feels"] + " " + deg(weather["feels"])
+        x = text(bmp, s, (DISP_W - text_w(s, tf) - 4) // 2, 18, C_SEC, tf)
+        ring(bmp, x + 1, 18, C_SEC)
 
 def draw_forecast(t):
     if not weather["ok"]: return
-    mini, f = font("mini"), font("compact")
+    f = font("compact")
     n = 4
     cw = DISP_W // n
     for i, (day, mx, mn, code) in enumerate(weather["days"][1:1 + n]):
@@ -444,7 +444,9 @@ def draw_forecast(t):
         s = deg(mx) + "°"
         if text_w(s, f) > cw: s = deg(mx)           # "-10°" does not fit a 16 px column
         text_c(bmp, s, cx, 16, C_MAIN, f)
-        text_c(bmp, deg(mn) + "°", cx, 26, C_SEC, mini)
+        s = deg(mn) + "°"
+        if text_w(s, f) > cw: s = deg(mn)
+        text_c(bmp, s, cx, 24, C_SEC, f)
 
 def draw_calendar(t, first):
     # Compact lines: the date, then one event per line ("16:00 Tandläkare"); the next event is
@@ -477,7 +479,7 @@ def redraw(first=False):
     bmp.fill(C_BG)
     if not loc:
         text(bmp, "Glance", 0, 0, C_MAIN, tfont())
-        text(bmp, state["msg"] or "...", 0, 10, C_SEC, font("mini"))
+        text(bmp, state["msg"] or "...", 0, 10, C_SEC, tfont())
         return
     t = split_time(loc)
     p = PAGES[state["page"]]
@@ -527,8 +529,7 @@ def post(request):
     pal = refetch = False
     if "scheme" in q and q["scheme"] in SCHEMES: cfg["scheme"] = q["scheme"]; pal = True
     if "brightness" in q: cfg["brightness"] = _int(q["brightness"], 1, 10, 4); pal = True
-    if "lang" in q and q["lang"] in TXT: cfg["lang"] = q["lang"]
-    if "clock" in q and q["clock"] in ("seg", "big", "tall"): cfg["clock"] = q["clock"]
+    if "clock" in q and q["clock"] in ("seg", "tall"): cfg["clock"] = q["clock"]
     if "secs" in q: cfg["secs"] = _int(q["secs"], 0, 120, 8)
     if "pages" in q:
         pg = [1 if c == "1" else 0 for c in q["pages"][:4]]

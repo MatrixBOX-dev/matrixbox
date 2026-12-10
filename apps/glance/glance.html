@@ -23,13 +23,7 @@
 <label style="margin-top:14px">Clock</label>
 <div class="seg">
 <button id="c_seg" onclick="sc('seg')">Segment</button>
-<button id="c_big" onclick="sc('big')">Big</button>
 <button id="c_tall" onclick="sc('tall')">Tall</button>
-</div>
-<label style="margin-top:14px">Language</label>
-<div class="seg">
-<button id="l_sv" onclick="sl('sv')">Svenska</button>
-<button id="l_en" onclick="sl('en')">English</button>
 </div>
 </div>
 
@@ -44,8 +38,7 @@
 <div class="section-title">Calendar</div>
 <label>Events <span class="lbl-note">one per line</span></label>
 <textarea class="form-control" id="events" style="height:150px;padding:8px 12px;font-family:ui-monospace,Menlo,monospace;font-size:.82rem"></textarea>
-<p class="hint"><b>16:00 Tandläkare</b> = every day &nbsp;·&nbsp; <b>mån 09:30 Standup</b> = every Monday &nbsp;·&nbsp; <b>2026-12-24 15:00 Kalle Anka</b> = that day only</p>
-<button class="btn btn-sm" style="margin-top:10px" onclick="saveEv()">Save events</button>
+<div style="display:flex;justify-content:flex-end;margin-top:10px"><button class="btn btn-sm" onclick="saveEv()">Save events</button></div>
 </div>
 
 <style>
@@ -89,7 +82,6 @@ var NAMES=["Clock","Weather","Forecast","Calendar"],CFG={};
 function p(d){return fetch("/?"+d,{method:"POST"}).then(function(r){return r.json()})}
 function setOn(prefix,val){document.querySelectorAll("button[id^='"+prefix+"']").forEach(function(b){b.classList.toggle("on",b.id===prefix+val)})}
 function sc(v){p("clock="+v);setOn("c_",v)}
-function sl(v){p("lang="+v);setOn("l_",v)}
 function segRow(id,vals,key,lab){var el=document.getElementById(id);el.innerHTML=vals.map(function(v){return '<button id="'+id+'_'+v+'">'+(lab?lab(v):v)+'</button>'}).join("");
  vals.forEach(function(v){document.getElementById(id+"_"+v).onclick=function(){p(key+"="+v);setOn(id+"_",v)}})}
 segRow("secs",[0,5,8,12,20,30],"secs",function(v){return v?v+" s":"Off"});
@@ -102,7 +94,7 @@ function showSug(){sg.innerHTML=SUG.map(function(r,i){return '<div data-i="'+i+'
  sg.querySelectorAll("div").forEach(function(d){d.onmousedown=function(e){e.preventDefault();pick(SUG[+d.getAttribute("data-i")])}})}
 function esc(s){return String(s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;")}
 cityIn.oninput=function(){clearTimeout(tmr);var q=cityIn.value.trim();if(q.length<2){SUG=[];showSug();return}
- tmr=setTimeout(function(){fetch("https://geocoding-api.open-meteo.com/v1/search?count=6&language="+(CFG.lang||"sv")+"&name="+encodeURIComponent(q)).then(function(r){return r.json()}).then(function(d){SUG=d.results||[];sel=-1;showSug()}).catch(function(){})},250)};
+ tmr=setTimeout(function(){fetch("https://geocoding-api.open-meteo.com/v1/search?count=6&language=en&name="+encodeURIComponent(q)).then(function(r){return r.json()}).then(function(d){SUG=d.results||[];sel=-1;showSug()}).catch(function(){})},250)};
 cityIn.onkeydown=function(e){if(e.key==="ArrowDown"){sel=Math.min(SUG.length-1,sel+1);showSug();e.preventDefault()}else if(e.key==="ArrowUp"){sel=Math.max(0,sel-1);showSug();e.preventDefault()}else if(e.key==="Enter"&&SUG.length){pick(SUG[Math.max(0,sel)])}else if(e.key==="Escape"){SUG=[];showSug()}};
 cityIn.onblur=function(){setTimeout(function(){SUG=[];showSug()},150)};
 function pick(r){SUG=[];showSug();cityIn.value=r.name;document.getElementById("wxinfo").textContent="Getting the weather for "+r.name+"…";
@@ -114,7 +106,7 @@ function drawSchemes(){var el=document.getElementById("schemes");el.innerHTML=CF
  el.querySelectorAll(".sch").forEach(function(b){b.onclick=function(){CFG.scheme=b.getAttribute("data-k");p("scheme="+CFG.scheme);drawSchemes()}})}
 function saveEv(){fetch("/events",{method:"POST",body:document.getElementById("events").value}).then(function(){if(window._toast)_toast("Events saved")})}
 fetch("/settings").then(function(r){return r.json()}).then(function(d){CFG=d;drawPages();drawSchemes();
- setOn("secs_",d.secs);br.value=d.brightness;br.oninput();setOn("c_",d.clock);setOn("l_",d.lang);
+ setOn("secs_",d.secs);br.value=d.brightness;br.oninput();setOn("c_",d.clock);
  document.getElementById("city").value=d.city;document.getElementById("events").value=d.events;
  document.getElementById("wxinfo").textContent=d.weather_err?"Weather: "+d.weather_err:"Weather for "+d.city+" (Open-Meteo)"});
 </script>
