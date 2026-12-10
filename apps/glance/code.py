@@ -23,20 +23,27 @@ DISP_H = settings["height"]
 CFG_FILE = "glancesettings.txt"
 PAGES = ("clock", "weather", "forecast", "calendar")
 
-# -- COLOUR SCHEMES (main, second, accent, dim, good, bad) ---------------------
+# -- COLOUR SCHEMES -------------------------------------------------------------
+# Four colours on black, each with one job on every page:
+#   main      the big things: clock digits, temperature now, forecast highs, event titles, clouds
+#   soft      the quiet things: lows, "min", "Feels like", the temperature under the clock
+#   accent    names and dates: date under the clock, weather words, weekdays, calendar date, rain/snow
+#   highlight what to look at: today's "max", event times, sun and lightning
 SCHEMES = {
-    "airport": ("Airport",        0xf4f4f4, 0xffe14a, 0x4fd8ff, 0x3a3a3a, 0x3cff6e, 0xff3b3b),
-    "green":   ("Terminal Green", 0x3cff6e, 0x1fbf4a, 0xb6ff9e, 0x0d3a17, 0xb6ff9e, 0xffdd33),
-    "nordic":  ("Nordic Night",   0xd6ecff, 0x5aa0ff, 0x4fd8ff, 0x162a44, 0x7dffd0, 0xff7a9a),
-    "pastel":  ("Cozy Pastel",    0xffe6cc, 0x9fe8c8, 0xc9a8ff, 0x363044, 0x9fe8c8, 0xff9a9a),
-    "minimal": ("Minimal",        0xf4f4f4, 0x8a8a8a, 0xff3b3b, 0x2c2c2c, 0xf4f4f4, 0xff3b3b),
-    "brand":   ("MatrixBOX",      0xf4f4f4, 0xff7a1a, 0xff7a1a, 0x3a1e08, 0x3cff6e, 0xff3b3b),
-    "night":   ("Night Red",      0xff2a10, 0xb01a08, 0xff6a40, 0x2a0600, 0xff2a10, 0xff6a40),
+    "brand":   ("MatrixBOX",      0xf2f2f2, 0xb0a090, 0xff7a1a, 0xffc83a),
+    "airport": ("Airport",        0xffd21f, 0xb4b4b4, 0xf2f2f2, 0x3cd8ff),
+    "green":   ("Terminal Green", 0x3cff6e, 0x1f9e45, 0xb6ff9e, 0xffdd33),
+    "nordic":  ("Nordic Night",   0xe6f2ff, 0x6f94c4, 0x4fc8ff, 0x7dffd0),
+    "pastel":  ("Cozy Pastel",    0xfff0dc, 0xb8a6e0, 0x9fe8c8, 0xff9aa8),
+    "neon":    ("Neon",           0xffffff, 0xd040c0, 0x3cd8ff, 0xffe14a),
+    "forest":  ("Forest",         0xf0f8e0, 0x88a878, 0x7ad860, 0xffb84a),
+    "minimal": ("Minimal",        0xf2f2f2, 0x8a8a8a, 0xc8c8c8, 0xff3b3b),
+    "night":   ("Night Red",      0xff3010, 0xc02408, 0xff6a30, 0xffa040),
 }
-SCHEME_ORDER = ("brand", "airport", "green", "nordic", "pastel", "minimal", "night")
-C_BG, C_MAIN, C_SEC, C_ACC, C_DIM, C_GOOD, C_BAD, C_GHOST, C_TIME = 0, 1, 2, 3, 4, 5, 6, 7, 8
+SCHEME_ORDER = ("brand", "airport", "green", "nordic", "pastel", "neon", "forest", "minimal", "night")
+C_BG, C_MAIN, C_SEC, C_ACC, C_HI = 0, 1, 2, 3, 4
 T = 15                # "no pixel" in letter bitmaps
-LAYER_C = {"#": C_MAIN, "y": C_ACC, "b": C_SEC, "d": C_GHOST}
+LAYER_C = {"#": C_MAIN, "y": C_HI, "b": C_ACC}       # icon parts: cloud, sun/lightning, rain/snow
 
 # -- SETTINGS ------------------------------------------------------------------
 try:
@@ -73,12 +80,7 @@ def _scale(rgb24, k=1.0):
 def setup_palette():
     s = SCHEMES[cfg["scheme"]]
     palette[C_BG] = (0, 0, 0)
-    for i, c in ((C_MAIN, s[1]), (C_SEC, s[2]), (C_ACC, s[3]), (C_DIM, s[4]), (C_GOOD, s[5]), (C_BAD, s[6])):
-        palette[i] = _scale(c)
-    palette[C_GHOST] = _scale(s[4], 0.45)
-    # calendar: header in "second", titles in "main", times in "good" (or "accent" if that one
-    # looks the same as the header or the titles in this scheme)
-    palette[C_TIME] = _scale(s[5] if s[5] not in (s[1], s[2]) else s[3])
+    for i in (C_MAIN, C_SEC, C_ACC, C_HI): palette[i] = _scale(s[i])
     palette[T] = (0, 0, 0)
 
 # -- TEXTS ---------------------------------------------------------------------
@@ -400,7 +402,7 @@ def draw_weather(t):
     d0 = weather["days"][0]
     hi, lo = deg(d0[1]) + "°", deg(d0[2]) + "°"
     lab = text_w("max " + hi, f) <= DISP_W - x - 6 and text_w("min " + lo, f) <= DISP_W - x - 6
-    text_r(bmp, ("max " if lab else "") + hi, DISP_W, 0, C_GOOD, f)      # today's highest and lowest
+    text_r(bmp, ("max " if lab else "") + hi, DISP_W, 0, C_HI, f)      # today's highest and lowest
     text_r(bmp, ("min " if lab else "") + lo, DISP_W, 8, C_SEC, f)
     # bottom: one line in Tall (two Tall lines need 22 px, there are 16), taking turns every 3 s
     tf = font("tall")
@@ -467,7 +469,7 @@ def cal_prepare(t):
         if tm is None: out.append((None, _line_bmp(title, C_MAIN, f), 0))
         else:
             tb = _line_bmp(title, C_MAIN, f)
-            out.append((_line_bmp(tm, C_TIME, f), tb, max(0, tb.width - (DISP_W - TITLE_X))))
+            out.append((_line_bmp(tm, C_HI, f), tb, max(0, tb.width - (DISP_W - TITLE_X))))
     cal["lines"] = out
     cal["v"] = cal["vt"] = cal["h"] = 0
     cal["dir"] = 1
@@ -542,7 +544,7 @@ def draw_calendar(t, first):
     lb = _lead(s, f)
     x0 = (DISP_W - (7 + 2 + text_w(s, f) - lb)) // 2   # icon (7 px of ink), 2 px, the date: centred together
     icon(bmp, True, "calendar", x0 - 1, 0)              # (the icon's first column is blank)
-    text(bmp, s, x0 + 9 - lb, 0, C_SEC, f)
+    text(bmp, s, x0 + 9 - lb, 0, C_ACC, f)
     if first: cal["key"] = ""
     cal_prepare(t)
     cal_draw_list()
