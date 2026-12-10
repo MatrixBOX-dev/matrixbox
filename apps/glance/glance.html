@@ -1,0 +1,109 @@
+<header class="brand-header">
+<div class="brand-lockup">
+<svg class="brand-mark" viewBox="0 0 30 30" aria-hidden="true"><rect width="30" height="30" rx="8" fill="#000"/><rect x="6" y="8" width="5" height="5" rx="1" fill="#ff8a1f"/><line x1="13.5" y1="9" x2="24" y2="9" stroke="#fff" stroke-width="2" stroke-linecap="round"/><line x1="13.5" y1="12.5" x2="21" y2="12.5" stroke="#fff" stroke-width="2" stroke-linecap="round"/><line x1="6" y1="17" x2="24" y2="17" stroke="#ff8a1f" stroke-width="2" stroke-linecap="round"/><line x1="6" y1="21.5" x2="19" y2="21.5" stroke="#ff8a1f" stroke-width="2" stroke-linecap="round"/></svg>
+<span class="brand-name">Matrix<b>BOX</b> <span>Glance</span></span>
+</div>
+<a class="app-close" href="/exit" title="Exit app" aria-label="Exit app">&times;</a>
+</header>
+
+<div class="card">
+<div class="section-title">Pages</div>
+<div class="chips" id="pages"></div>
+<p class="hint">Tap a name to show that page now; the tick turns it on or off in the rotation. The button on the board also goes to the next page.</p>
+<label style="margin-top:14px">Seconds per page</label>
+<div class="seg" id="secs"></div>
+</div>
+
+<div class="card">
+<div class="section-title">Look</div>
+<label>Colours</label>
+<div class="schemes" id="schemes"></div>
+<label style="margin-top:14px">Brightness</label>
+<div class="seg" id="bright"></div>
+<label style="margin-top:14px">Clock</label>
+<div class="seg">
+<button id="c_seg" onclick="sc('seg')">Segment</button>
+<button id="c_big" onclick="sc('big')">Big</button>
+<button id="c_tall" onclick="sc('tall')">Tall</button>
+</div>
+<div class="toggle-row" style="margin-top:10px"><span class="toggle-label">Unlit segments behind the digits</span><input type="checkbox" id="ghost" onchange="p('ghost='+(this.checked?1:0))"></div>
+<label>Text font</label>
+<div class="seg">
+<button id="f_compact" onclick="sf('compact')">Compact</button>
+<button id="f_small" onclick="sf('small')">Small</button>
+</div>
+<label style="margin-top:14px">Language</label>
+<div class="seg">
+<button id="l_sv" onclick="sl('sv')">Svenska</button>
+<button id="l_en" onclick="sl('en')">English</button>
+</div>
+</div>
+
+<div class="card">
+<div class="section-title">Weather</div>
+<label>Place</label>
+<div class="form-row"><div class="col"><input class="form-control" id="city"></div><button class="btn btn-sm" onclick="setCity()">Find</button></div>
+<p class="hint" id="wxinfo"></p>
+</div>
+
+<div class="card">
+<div class="section-title">Calendar</div>
+<label>Events <span class="lbl-note">one per line</span></label>
+<textarea class="form-control" id="events" style="height:150px;padding:8px 12px;font-family:ui-monospace,Menlo,monospace;font-size:.82rem"></textarea>
+<p class="hint"><b>16:00 Tandläkare</b> = every day &nbsp;·&nbsp; <b>mån 09:30 Standup</b> = every Monday &nbsp;·&nbsp; <b>2026-12-24 15:00 Kalle Anka</b> = that day only</p>
+<button class="btn btn-sm" style="margin-top:10px" onclick="saveEv()">Save events</button>
+</div>
+
+<style>
+.brand-header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 6px 12px}
+.brand-lockup{display:flex;align-items:center;gap:10px;color:var(--text)}
+.brand-mark{width:30px;height:30px;flex-shrink:0}
+.brand-name{font-size:1.45rem;font-weight:800;letter-spacing:-.6px;color:var(--text)}
+.brand-name b{color:var(--accent);font-weight:900}
+.brand-name span{font-weight:500;color:var(--text)}
+.page .brand-header a.app-close{width:34px;height:34px;flex-shrink:0;display:flex;align-items:center;justify-content:center;border-radius:9px;background:#000;color:#fff;text-decoration:none;font-size:1.4rem;line-height:1}
+.page .brand-header a.app-close:hover{background:#e03c3c}
+html.dark .page .brand-header a.app-close{background:#fff;color:#000}
+.hint{color:var(--muted);font-size:.78rem;margin-top:8px}
+label{display:block;font-size:.67rem;color:var(--muted);text-transform:uppercase;letter-spacing:.9px;margin:0 0 6px;font-weight:600}
+.lbl-note{text-transform:none;letter-spacing:0;font-weight:500}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.line-chip{display:inline-flex;align-items:center;gap:8px;height:34px;padding:0 12px;border-radius:20px;border:1px solid var(--border);background:var(--surface2);color:var(--muted);font-size:.82rem;font-weight:600}
+.line-chip.on{color:var(--text);background:var(--surface);border-color:var(--text)}
+.line-chip.now{outline:2px solid var(--accent);outline-offset:1px}
+.line-chip span{cursor:pointer}
+.schemes{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.sch{display:flex;flex-direction:column;gap:6px;padding:8px 10px;border-radius:10px;border:2px solid var(--border);background:#000;cursor:pointer;color:#ddd;font-size:.78rem;font-weight:600;text-align:left}
+.sch.on{border-color:var(--accent)}
+.sch .sw{display:flex;gap:3px}.sch .sw i{flex:1;height:12px;border-radius:3px}
+.toggle-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:4px 0 10px}
+.toggle-row .toggle-label{font-size:.85rem;color:var(--text);font-weight:500}
+.form-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.form-row .col{flex:1;min-width:120px}
+.form-control{width:100%;height:38px;padding:0 12px;font-size:.88rem}
+</style>
+
+<script>
+var NAMES=["Clock","Weather","Forecast","Calendar"],CFG={};
+function p(d){return fetch("/?"+d,{method:"POST"}).then(function(r){return r.json()})}
+function setOn(prefix,val){document.querySelectorAll("button[id^='"+prefix+"']").forEach(function(b){b.classList.toggle("on",b.id===prefix+val)})}
+function sc(v){p("clock="+v);setOn("c_",v)}
+function sf(v){p("font="+v);setOn("f_",v)}
+function sl(v){p("lang="+v);setOn("l_",v)}
+function segRow(id,vals,key,lab){var el=document.getElementById(id);el.innerHTML=vals.map(function(v){return '<button id="'+id+'_'+v+'">'+(lab?lab(v):v)+'</button>'}).join("");
+ vals.forEach(function(v){document.getElementById(id+"_"+v).onclick=function(){p(key+"="+v);setOn(id+"_",v)}})}
+segRow("secs",[0,5,8,12,20,30],"secs",function(v){return v?v+" s":"Off"});
+segRow("bright",[1,2,3,4,5],"brightness");
+function drawPages(){var el=document.getElementById("pages");el.innerHTML=NAMES.map(function(n,i){return '<div class="line-chip'+(CFG.pages[i]?" on":"")+(CFG.page_now===i?" now":"")+'"><input type="checkbox" '+(CFG.pages[i]?"checked":"")+' data-i="'+i+'"><span data-s="'+i+'">'+n+'</span></div>'}).join("");
+ el.querySelectorAll("input").forEach(function(c){c.onchange=function(){var i=+c.getAttribute("data-i");CFG.pages[i]=c.checked?1:0;if(!CFG.pages.some(Boolean)){CFG.pages[i]=1;c.checked=true}p("pages="+CFG.pages.join(""));drawPages()}});
+ el.querySelectorAll("span").forEach(function(s){s.onclick=function(){CFG.page_now=+s.getAttribute("data-s");p("show="+CFG.page_now);drawPages()}})}
+function drawSchemes(){var el=document.getElementById("schemes");el.innerHTML=CFG.schemes.map(function(s){return '<button class="sch'+(s[0]===CFG.scheme?" on":"")+'" data-k="'+s[0]+'">'+s[1]+'<span class="sw">'+s.slice(2).map(function(c){return '<i style="background:'+c+'"></i>'}).join("")+'</span></button>'}).join("");
+ el.querySelectorAll(".sch").forEach(function(b){b.onclick=function(){CFG.scheme=b.getAttribute("data-k");p("scheme="+CFG.scheme);drawSchemes()}})}
+function setCity(){var c=document.getElementById("city").value.trim();if(!c)return;document.getElementById("wxinfo").textContent="Looking up "+c+"…";
+ p("city="+encodeURIComponent(c)).then(function(d){document.getElementById("wxinfo").textContent=d.error?"Place not found":"Weather for "+d.city;if(d.city)document.getElementById("city").value=d.city})}
+function saveEv(){fetch("/events",{method:"POST",body:document.getElementById("events").value}).then(function(){if(window._toast)_toast("Events saved")})}
+fetch("/settings").then(function(r){return r.json()}).then(function(d){CFG=d;drawPages();drawSchemes();
+ setOn("secs_",d.secs);setOn("bright_",d.brightness);setOn("c_",d.clock);setOn("f_",d.font);setOn("l_",d.lang);
+ document.getElementById("ghost").checked=!!d.ghost;document.getElementById("city").value=d.city;document.getElementById("events").value=d.events;
+ document.getElementById("wxinfo").textContent=d.weather_err?"Weather: "+d.weather_err:"Weather for "+d.city+" (Open-Meteo)"});
+</script>
