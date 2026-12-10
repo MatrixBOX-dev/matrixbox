@@ -92,7 +92,7 @@ cfg.setdefault("hl_color", "yellow")  # headlines
 cfg.setdefault("src_color", "white")  # header text: the source and how old the headline is
 cfg.setdefault("bar_color", "darkred")  # header background
 cfg.setdefault("body_color", "grey")  # the text under a headline
-cfg.setdefault("summary", 0)          # paragraphs of text shown under each headline: 0, 1 or 2
+cfg.setdefault("summary", 0)          # paragraphs of text shown under each headline: 0 to 3
 cfg.setdefault("speed", 5)
 cfg.setdefault("brightness", 1)
 if "pause" in cfg:                    # v0.2: a feed stop on/off
@@ -564,7 +564,7 @@ def _tag(block, name):
 PARA_MAX = 320        # letters kept of each paragraph of a news text
 
 def paragraphs(raw, title):
-    """The first two paragraphs of a news text (RSS description or Atom summary, often HTML)."""
+    """The first three paragraphs of a news text (RSS description or Atom summary, often HTML)."""
     if not raw: return ()
     s = _unent(raw)
     if "&" in s: s = _unent(s)
@@ -577,7 +577,7 @@ def paragraphs(raw, title):
             cut = para.rfind(" ", 0, PARA_MAX - 3)
             para = para[:cut if cut > 40 else PARA_MAX - 3] + "..."
         out.append(para)
-        if len(out) == 2: break
+        if len(out) == 3: break
     return tuple(out)
 
 def clean_lines(s):
@@ -1047,7 +1047,7 @@ def post(request):
     if "age" in q:
         cfg["age"] = 1 if q["age"] == "1" else 0; rebuild = True
     if "summary" in q:
-        cfg["summary"] = _int(q["summary"], 0, 2, 0); rebuild = True
+        cfg["summary"] = _int(q["summary"], 0, 3, 0); rebuild = True
     if "stop" in q: cfg["stop"] = _int(q["stop"], 0, 30, 3)
     for k in COLOR_KEYS:
         if k in q and q[k] in COLORS:
