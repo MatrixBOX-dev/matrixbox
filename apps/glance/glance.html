@@ -31,7 +31,17 @@
 
 <div class="card">
 <div class="section-title">Calendar</div>
-<label>Events <span class="lbl-note">one per line</span></label>
+<label>Calendar link <span class="lbl-note">private iCal address (.ics)</span></label>
+<div class="form-row"><div class="col"><input class="form-control" id="ical" autocomplete="off" spellcheck="false" placeholder="https://calendar.google.com/calendar/ical/…/basic.ics"></div>
+<button class="btn btn-sm" onclick="saveIcal()">Connect</button></div>
+<p class="hint" id="icalinfo"></p>
+<details class="howto"><summary>Where do I find the link?</summary>
+<p><b>Google Calendar</b> (on a computer): Settings → click your calendar on the left → “Integrate calendar” → copy <b>Secret address in iCal format</b>.</p>
+<p><b>iCloud</b>: Calendar app → the calendar’s ⓘ / Share → turn on <b>Public Calendar</b> → copy the link.</p>
+<p><b>Outlook.com / Microsoft 365</b>: Settings → Calendar → Shared calendars → Publish a calendar → “Can view all details” → copy the <b>ICS</b> link.</p>
+<p>The link is kept on this board only. To read it, the board sends it to the MatrixBOX server, which reads the calendar and sends back only the next two days. Events show on the board within 15 minutes of a change.</p>
+</details>
+<label style="margin-top:14px">Own events <span class="lbl-note">one per line, shown together with the calendar</span></label>
 <textarea class="form-control" id="events" rows="6"></textarea>
 <div style="display:flex;justify-content:flex-end;margin-top:10px"><button class="btn btn-sm" onclick="saveEv()">Save events</button></div>
 </div>
@@ -71,6 +81,7 @@ label{display:block;font-size:.67rem;color:var(--muted);text-transform:uppercase
 .form-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .form-row .col{flex:1;min-width:120px}
 .form-control,.page input[type=text]{width:100%;height:38px;padding:0 12px;font-size:.85rem}
+.howto{margin-top:6px;font-size:.8rem;color:var(--muted)}.howto summary{cursor:pointer;color:var(--accent);font-weight:600;text-transform:none;letter-spacing:0;font-size:.8rem;list-style:revert}.howto p{margin:6px 0}
 .form-control:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(255,138,31,.2)}
 textarea.form-control{height:auto;padding:8px 12px;font:inherit;font-size:.85rem;line-height:1.5}
 .btn{height:38px;padding:0 16px;font-size:.85rem}
@@ -89,6 +100,13 @@ var br=document.getElementById("bright");br.oninput=function(){document.getEleme
 (function(){var on={"1,1":1,"1,2":1,"1,3":1,"1,4":1,"1,5":1,"2,2":1,"3,3":1,"4,2":1,"5,1":1,"5,2":1,"5,3":1,"5,4":1,"5,5":1},c="";
  for(var x=0;x<7;x++)for(var y=0;y<7;y++)c+='<circle cx="'+(10+x*10)+'" cy="'+(16.3+y*10)+'" r="'+(on[x+","+y]?4.5:3.7)+'" fill="'+(on[x+","+y]?"#000":"#d4630a")+'"/>';
  document.getElementById("logo").innerHTML='<svg viewBox="0 0 80 86.3" width="30" height="32"><rect x="47.6" y="0" width="20" height="16.1" rx="4" fill="#ff8a1f"/><rect x="0.75" y="7.1" width="78.5" height="78.5" rx="15" fill="#ff8a1f"/>'+c+'</svg>'})();
+(function(){ /* tab icon: the S2 symbol for dark backgrounds with the stronger glow ("A"), as on newer boards */
+ var on={"1,1":1,"1,2":1,"1,3":1,"1,4":1,"1,5":1,"2,2":1,"3,3":1,"4,2":1,"5,1":1,"5,2":1,"5,3":1,"5,4":1,"5,5":1},u="",l="";
+ for(var x=0;x<7;x++)for(var y=0;y<7;y++){var d='<circle cx="'+(5+x*10)+'" cy="'+(5+y*10)+'" r=';if(on[x+","+y])l+=d+'"4.4" fill="#ff8a1f"/>';else u+=d+'"3.6" fill="#2b2b2b"/>'}
+ var svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 86.325"><defs><filter id="g" x="-30%" y="-60%" width="160%" height="220%"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs><rect x="47.6" y="0" width="20" height="16.1" rx="4.025" fill="#141414" stroke="#3a3a3a" stroke-width="1.5"/><g transform="translate(0,6.325)"><rect x="0.75" y="0.75" width="78.5" height="78.5" rx="15" fill="#141414" stroke="#3a3a3a" stroke-width="1.5"/><g transform="translate(5,5)">'+u+'<g filter="url(#g)">'+l+'</g></g></g></svg>';
+ var href="data:image/svg+xml,"+encodeURIComponent(svg);
+ document.querySelectorAll('link[rel~="icon"]').forEach(function(e){e.parentNode.removeChild(e)});
+ var k=document.createElement("link");k.rel="icon";k.type="image/svg+xml";k.href=href;document.head.appendChild(k)})();
 var SUG=[],sel=-1,tmr=0,cityIn=document.getElementById("city"),sg=document.getElementById("sugg");
 function showSug(){sg.innerHTML=SUG.map(function(r,i){return '<div data-i="'+i+'"'+(i===sel?' class="act"':'')+'>'+esc(r.name)+'<small>'+esc([r.admin1,r.country].filter(Boolean).join(", "))+'</small></div>'}).join("");sg.style.display=SUG.length?"block":"none";
  sg.querySelectorAll("div").forEach(function(d){d.onmousedown=function(e){e.preventDefault();pick(SUG[+d.getAttribute("data-i")])}})}
@@ -104,9 +122,15 @@ function drawPages(){var el=document.getElementById("pages");el.innerHTML=NAMES.
  el.querySelectorAll("span").forEach(function(s){s.onclick=function(){CFG.page_now=+s.getAttribute("data-s");p("show="+CFG.page_now);drawPages()}})}
 function drawSchemes(){var el=document.getElementById("schemes");el.innerHTML=CFG.schemes.map(function(s){return '<button class="sch'+(s[0]===CFG.scheme?" on":"")+'" data-k="'+s[0]+'">'+s[1]+'<span class="sw">'+s.slice(2).map(function(c){return '<i style="background:'+c+'"></i>'}).join("")+'</span></button>'}).join("");
  el.querySelectorAll(".sch").forEach(function(b){b.onclick=function(){CFG.scheme=b.getAttribute("data-k");p("scheme="+CFG.scheme);drawSchemes()}})}
+function icalInfo(d){var el=document.getElementById("icalinfo");
+ if(!CFG.ical&&!d.n&&!d.err){el.textContent="No calendar connected.";return}
+ el.textContent=d.err?"Calendar: "+d.err:"Connected: "+d.n+" event"+(d.n==1?"":"s")+" today and tomorrow"+(d.at?" (read "+d.at+")":"")}
+function saveIcal(){var u=document.getElementById("ical").value.trim();CFG.ical=u;document.getElementById("icalinfo").textContent=u?"Reading the calendar…":"";
+ fetch("/ical",{method:"POST",body:u}).then(function(r){return r.json()}).then(function(d){icalInfo(d);if(window._toast)_toast(u?(d.err?"Calendar: "+d.err:"Calendar connected"):"Calendar removed")})}
 function saveEv(){fetch("/events",{method:"POST",body:document.getElementById("events").value}).then(function(){if(window._toast)_toast("Events saved")})}
 fetch("/settings").then(function(r){return r.json()}).then(function(d){CFG=d;drawPages();drawSchemes();
  setOn("secs_",d.secs);br.value=d.brightness;br.oninput();
  document.getElementById("city").value=d.city;document.getElementById("events").value=d.events;
+ document.getElementById("ical").value=d.ical||"";icalInfo({n:d.ical_n,err:d.ical_err,at:d.ical_at});
  document.getElementById("wxinfo").textContent=d.weather_err?"Weather: "+d.weather_err:"Weather for "+d.city+" (Open-Meteo)"});
 </script>

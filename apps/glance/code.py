@@ -29,18 +29,24 @@ PAGES = ("clock", "weather", "forecast", "calendar")
 #   soft      the quiet things: lows, "min", "Feels like", the temperature under the clock
 #   accent    names and dates: date under the clock, weather words, weekdays, calendar date, rain/snow
 #   highlight what to look at: today's "max", event times, sun and lightning
+# Colours are written as they should LOOK; _scale() turns them into LED values.
+# Candidates A-M for the user to choose from (see glance-palettes-choose.png).
 SCHEMES = {
-    "brand":   ("MatrixBOX",      0xf2f2f2, 0xb0a090, 0xff7a1a, 0xffc83a),
-    "airport": ("Airport",        0xffd21f, 0xb4b4b4, 0xf2f2f2, 0x3cd8ff),
-    "green":   ("Terminal Green", 0x3cff6e, 0x1f9e45, 0xb6ff9e, 0xffdd33),
-    "nordic":  ("Nordic Night",   0xe6f2ff, 0x6f94c4, 0x4fc8ff, 0x7dffd0),
-    "pastel":  ("Cozy Pastel",    0xfff0dc, 0xb8a6e0, 0x9fe8c8, 0xff9aa8),
-    "neon":    ("Neon",           0xffffff, 0xd040c0, 0x3cd8ff, 0xffe14a),
-    "forest":  ("Forest",         0xf0f8e0, 0x88a878, 0x7ad860, 0xffb84a),
-    "minimal": ("Minimal",        0xf2f2f2, 0x8a8a8a, 0xc8c8c8, 0xff3b3b),
-    "night":   ("Night Red",      0xff3010, 0xc02408, 0xff6a30, 0xffa040),
+    "brand":   ("A MatrixBOX",      0xffffff, 0x8c8c8c, 0xff6a00, 0xffc400),
+    "airport": ("B Airport",        0xffcc00, 0x9a9a9a, 0xffffff, 0x00b4ff),
+    "green":   ("C Terminal Green", 0x33ff55, 0x1f8f38, 0xc8ffc0, 0xffd000),
+    "ice":     ("D Ice",            0xffffff, 0x6a8cb4, 0x2ab4ff, 0x5effd2),
+    "neon":    ("E Neon",           0xffffff, 0x9c2a8c, 0x00e5ff, 0xffe600),
+    "forest":  ("F Forest",         0xf2ffe6, 0x74a064, 0x4fe04f, 0xffa000),
+    "minimal": ("G Minimal",        0xffffff, 0x737373, 0xb4b4b4, 0xff2a2a),
+    "night":   ("H Night Red",      0xff2200, 0xa01400, 0xff5a00, 0xff9a00),
+    "signal":  ("I Signal",         0xffffff, 0x8c8c8c, 0x2aff6a, 0xff3a2a),
+    "cyber":   ("J Cyber",          0x00ffff, 0x1a8c8c, 0xff2aff, 0xffff00),
+    "royal":   ("K Royal",          0xffffff, 0x7a78c8, 0x9a6aff, 0xffc400),
+    "candy":   ("L Candy",          0xffe8d6, 0xb49ae6, 0x6effc0, 0xff7aa0),
+    "ocean":   ("M Ocean",          0xe6faff, 0x4a8aa0, 0x00d2c8, 0xff8a50),
 }
-SCHEME_ORDER = ("brand", "airport", "green", "nordic", "pastel", "neon", "forest", "minimal", "night")
+SCHEME_ORDER = ("brand", "airport", "green", "ice", "neon", "forest", "minimal", "night", "signal", "cyber", "royal", "candy", "ocean")
 C_BG, C_MAIN, C_SEC, C_ACC, C_HI = 0, 1, 2, 3, 4
 T = 15                # "no pixel" in letter bitmaps
 LAYER_C = {"#": C_MAIN, "y": C_HI, "b": C_ACC}       # icon parts: cloud, sun/lightning, rain/snow
@@ -63,6 +69,7 @@ cfg.setdefault("lat", 59.33)
 cfg.setdefault("lon", 18.07)
 cfg.setdefault("tz", 60)                # minutes east of UTC, only if the time server is out
 cfg.setdefault("events", "09:30 Standup\n16:00 Tandläkare\n18:30 Middag")
+cfg.setdefault("ical", "")               # a calendar's private iCal link (Google, iCloud, Outlook)
 if cfg["scheme"] not in SCHEMES: cfg["scheme"] = "brand"
 
 def save_cfg():
@@ -70,12 +77,17 @@ def save_cfg():
         with open(CFG_FILE, "w") as f: f.write(json.dumps(cfg))
     except Exception as e: print("save:", e)
 
+LEVELS = 31            # the app runs the panel at 5 bits per colour: 32 steps, 0..31
 def _scale(rgb24, k=1.0):
+    """A scheme colour is written as it should LOOK. LEDs give light in straight proportion to the
+    number, and eyes do not see it that way (half the number looks almost as bright as full), so
+    the colour is gamma-corrected, dimmed by the brightness setting, and rounded to the panel's
+    own steps here, where the app can still keep a colour's hue and not the panel's rounding."""
     b = min(10, max(1, int(cfg["brightness"]))) / 10 * k
-    out = [int(((rgb24 >> s) & 255) * b) for s in (16, 8, 0)]
-    m = max(out)
-    if 0 < m < 16: out = [v * 16 // m for v in out]      # never darker than the panel's lowest step
-    return tuple(out)
+    lin = [(((rgb24 >> s) & 255) / 255) ** 2.2 * b for s in (16, 8, 0)]
+    m = max(lin)
+    if 0 < m * LEVELS < 1: lin = [v / (m * LEVELS) for v in lin]      # never darker than the lowest step
+    return tuple(min(LEVELS, int(v * LEVELS + 0.5)) * 255 // LEVELS for v in lin)
 
 def setup_palette():
     s = SCHEMES[cfg["scheme"]]
@@ -313,6 +325,7 @@ def fetch_weather():
         weather["err"] = str(e)
         print("Weather:", e)
     gc.collect()
+    fetch_calendar()                          # on the same 15-minute rhythm
 
 def deg(v): return str(int(v + 0.5) if v >= 0 else -int(-v + 0.5))
 
@@ -323,9 +336,34 @@ _WD = {}
 for _days_ in (TXT["en"]["days"], ("sön", "mån", "tis", "ons", "tor", "fre", "lör")):   # Swedish names still work
     for _i, _d in enumerate(_days_): _WD[_d] = _i
 
+# The linked calendar is read by data.t-skylt.se (a board cannot hold a whole calendar file): it
+# answers with the next two days as lines like "2026-12-10 16:00 Dentist" ("--:--" = all day).
+CAL_URL = "https://data.t-skylt.se/calendar"
+ical = {"lines": [], "err": "", "at": ""}
+
+def fetch_calendar():
+    if not cfg["ical"]:
+        ical.update({"lines": [], "err": "", "at": ""}); return
+    try:
+        r = requests.post(CAL_URL, json={"url": cfg["ical"], "tz": clock["off"] // 60, "days": 2}, timeout=25)
+        j = r.json()
+        r.close()
+        if j.get("ok"):
+            ical["lines"] = [l[:80] for l in j.get("events", [])[:40]]
+            ical["err"] = ""
+            t = split_time(local_now()) if local_now() else None
+            ical["at"] = hm(t["h"], t["min"]) if t else ""
+        else: ical["err"] = j.get("err", "?")
+        j = None
+    except Exception as e:
+        ical["err"] = "no answer"
+        print("Calendar:", e)
+    cal["key"] = ""
+    gc.collect()
+
 def events_on(t):
     out = []
-    for line in cfg["events"].split("\n"):
+    for line in cfg["events"].split("\n") + ical["lines"]:
         p = line.strip().split(" ", 1)
         if len(p) < 2: continue
         first, rest = p[0].lower(), p[1].strip()
@@ -341,6 +379,7 @@ def events_on(t):
             p = rest.split(" ", 1)
             if len(p) < 2: continue
             first, rest = p[0], p[1].strip()
+        if first == "--:--": out.append((-1, rest)); continue        # all day
         q = first.replace(".", ":").split(":")
         try: h, m = int(q[0]), int(q[1])
         except: continue
@@ -442,14 +481,15 @@ cal = {"lines": [], "key": "", "v": 0, "vt": 0, "h": 0, "dir": 1, "moving": Fals
 
 def cal_lines(t):
     nowm = t["h"] * 60 + t["min"]
-    left = [e for e in events_on(t) if e[0] > nowm - 30]          # an event that began < 30 min ago still shows
+    left = [e for e in events_on(t) if e[0] < 0 or e[0] > nowm - 30]   # all-day ones, and those that began < 30 min ago
     out = []
-    if not left:
-        out.append((None, tx()["none"]))
+    if not [e for e in left if e[0] >= 0]:      # nothing with a time left today: then tomorrow too
+        for m, title in left: out.append(("--:--", title))
+        if not left: out.append((None, tx()["none"]))
         ev = events_on(split_time((t["days"] + 1) * 86400))
         if ev: out.append((None, tx()["tomorrow"]))
         left = ev
-    for m, title in left: out.append((hm(m // 60, m % 60), title))
+    for m, title in left: out.append(("--:--" if m < 0 else hm(m // 60, m % 60), title))
     return out
 
 def _line_bmp(s, c, f):
@@ -591,6 +631,7 @@ def get_settings(request):
     out["page_now"] = state["page"]
     out["weather_err"] = weather["err"]
     out["clock_src"] = clock["src"]
+    out["ical_err"], out["ical_n"], out["ical_at"] = ical["err"], len(ical["lines"]), ical["at"]
     return (200, {}, json.dumps(out))
 
 def _int(v, lo, hi, d):
@@ -621,6 +662,17 @@ def post(request):
     save_cfg()
     redraw(True); display.refresh()
     return (200, {}, json.dumps({"ok": True, "city": cfg["city"]}))
+
+@ampule.route("/ical", method="POST")
+def post_ical(request):
+    u = (request.body or "").strip()[:600]
+    if u and not (u.startswith("https://") or u.startswith("http://") or u.startswith("webcal://")):
+        return (200, {}, json.dumps({"ok": False, "err": "not a link"}))
+    cfg["ical"] = u
+    save_cfg()
+    fetch_calendar()
+    redraw(True); display.refresh()
+    return (200, {}, json.dumps({"ok": not ical["err"], "err": ical["err"], "n": len(ical["lines"])}))
 
 @ampule.route("/events", method="POST")
 def post_events(request):
