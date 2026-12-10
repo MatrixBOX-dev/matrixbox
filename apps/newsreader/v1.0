@@ -1,9 +1,0 @@
-{
-  "description": "News headlines from around the world, scrolling on the board like a news feed",
-  "v1.0": [
-    "First release: news headlines with the start of each story, from 28 sources in Sweden, Europe and the world, or your own RSS feed",
-    "Two views: Feed (each story scrolls up and stops for a moment) and Ticker (headlines run sideways)",
-    "Each story has a header with the source and how old it is",
-    "Choose fonts for headlines and for the text under them, up to 3 paragraphs of text, stop time, speed and brightness"
-  ]
-}
