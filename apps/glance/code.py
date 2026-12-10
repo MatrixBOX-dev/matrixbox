@@ -46,8 +46,7 @@ cfg.setdefault("scheme", "brand")
 cfg.setdefault("brightness", 4)       # 1-10 (the page has a slider)
 if cfg.get("bscale") != 10: cfg["brightness"] = min(10, cfg["brightness"] * 2); cfg["bscale"] = 10   # v0.1 used 1-5
 cfg.pop("lang", None)
-cfg.setdefault("clock", "seg")          # seg or tall
-if cfg["clock"] not in ("seg", "tall"): cfg["clock"] = "seg"
+cfg.pop("clock", None)                  # the clock is always Segment
 cfg.pop("ghost", None)
 cfg.pop("font", None)                  # text is always Compact (Mini for the small print)
 cfg.setdefault("secs", 8)               # seconds per page; 0 = only the button changes page
@@ -365,15 +364,10 @@ def _blank(f, ch):
     return _BL[k]
 
 def draw_clock(t):
-    st = cfg["clock"]
     s = hm(t["h"], t["min"])
     blink = t["s"] % 2 == 0
-    if st == "tall":
-        f = font("tall")
-        text_c(bmp, s, DISP_W // 2, 2, C_MAIN, f)
-        text_c(bmp, date_str(t), DISP_W // 2, 13, C_SEC, f)
-    else:
-        f = font(st)
+    if True:
+        f = font("seg")
         y = 0
         # the colon gets the same 2 px of space on each side as the digits have between them
         pos, x = [], 0
@@ -393,7 +387,7 @@ def draw_clock(t):
     if weather["ok"]:
         x = icon(bmp, True, ICON8_OF[wmo(weather["code"], weather["day"])[1]], 0, y)
         text(bmp, deg(weather["temp"]) + "°", x + 1, y, C_SEC, f)
-    if st != "tall": text_r(bmp, date_str(t), DISP_W, y, C_ACC, f)
+    text_r(bmp, date_str(t), DISP_W, y, C_ACC, f)
 
 def draw_weather(t):
     f = tfont()
@@ -438,11 +432,11 @@ def draw_forecast(t):
 # -- CALENDAR PAGE -------------------------------------------------------------
 # The date on top, centred. Under it a list, one line per event: the time stands still and a title
 # too long for its line slides back and forth. With more lines than fit, the list moves up one line
-# at a time and starts over.
+# at a time to the bottom, then back down one line at a time to the top.
 LIST_Y = 8            # the list's top row
 LINE = 8              # one list line
 TITLE_X = text_w("00:00", font_compact) + 2   # titles start here (after the time and 2 px)
-cal = {"lines": [], "key": "", "v": 0, "vt": 0, "h": 0, "moving": False}
+cal = {"lines": [], "key": "", "v": 0, "vt": 0, "h": 0, "dir": 1, "moving": False}
 
 def cal_lines(t):
     nowm = t["h"] * 60 + t["min"]
@@ -476,6 +470,7 @@ def cal_prepare(t):
             out.append((_line_bmp(tm, C_TIME, f), tb, max(0, tb.width - (DISP_W - TITLE_X))))
     cal["lines"] = out
     cal["v"] = cal["vt"] = cal["h"] = 0
+    cal["dir"] = 1
     cal["moving"] = len(out) * LINE > DISP_H - LIST_Y or any(o[2] for o in out)
 
 def _blit_clip(src, sx, x, y, w, ytop):
@@ -507,11 +502,9 @@ def cal_draw_list():
     n = len(lines)
     if not n: return
     vis = (DISP_H - LIST_Y) // LINE
-    loop = n > vis
     first = cal["v"] // LINE
     for k in range(vis + 1):
         i = first + k
-        if loop: i %= n + 1                   # one empty line between the end and the start again
         if i >= n: continue
         y = LIST_Y + k * LINE - cal["v"] % LINE
         tb, xb, over = lines[i]
@@ -534,10 +527,12 @@ def cal_step():
     n = len(cal["lines"])
     if n * LINE > DISP_H - LIST_Y:
         cal["vt"] += 1
-        if cal["vt"] > LIST_HOLD:                    # move up, one pixel per step, until the next line is on top
-            cal["v"] += 1
-            if cal["v"] % LINE == 0: cal["vt"] = 0
-            if cal["v"] >= (n + 1) * LINE: cal["v"] = 0
+        if cal["vt"] > LIST_HOLD:                    # move one pixel per step until the next line is in place
+            last = n * LINE - (DISP_H - LIST_Y)       # how far down the list can go
+            cal["v"] += cal["dir"]
+            if cal["v"] % LINE == 0 or cal["v"] in (0, last): cal["vt"] = 0
+            if cal["v"] >= last: cal["v"], cal["dir"] = last, -1     # at the bottom: back up
+            elif cal["v"] <= 0: cal["v"], cal["dir"] = 0, 1          # at the top: down again
     cal_draw_list()
     return True
 
@@ -606,7 +601,6 @@ def post(request):
     pal = refetch = False
     if "scheme" in q and q["scheme"] in SCHEMES: cfg["scheme"] = q["scheme"]; pal = True
     if "brightness" in q: cfg["brightness"] = _int(q["brightness"], 1, 10, 4); pal = True
-    if "clock" in q and q["clock"] in ("seg", "tall"): cfg["clock"] = q["clock"]
     if "secs" in q: cfg["secs"] = _int(q["secs"], 0, 120, 8)
     if "pages" in q:
         pg = [1 if c == "1" else 0 for c in q["pages"][:4]]

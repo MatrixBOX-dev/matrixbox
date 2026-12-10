@@ -20,11 +20,6 @@
 <div class="schemes" id="schemes"></div>
 <label style="margin-top:14px">Brightness <span class="lbl-note" id="bval"></span></label>
 <input type="range" id="bright" min="1" max="10" step="1" class="slider">
-<label style="margin-top:14px">Clock</label>
-<div class="seg">
-<button id="c_seg" onclick="sc('seg')">Segment</button>
-<button id="c_tall" onclick="sc('tall')">Tall</button>
-</div>
 </div>
 
 <div class="card">
@@ -37,11 +32,12 @@
 <div class="card">
 <div class="section-title">Calendar</div>
 <label>Events <span class="lbl-note">one per line</span></label>
-<textarea class="form-control" id="events" style="height:150px;padding:8px 12px;font-family:ui-monospace,Menlo,monospace;font-size:.82rem"></textarea>
+<textarea class="form-control" id="events" rows="6"></textarea>
 <div style="display:flex;justify-content:flex-end;margin-top:10px"><button class="btn btn-sm" onclick="saveEv()">Save events</button></div>
 </div>
 
 <style>
+body{font-size:14px;line-height:1.5}
 .brand-header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 6px 12px}
 .brand-lockup{display:flex;align-items:center;gap:10px;color:var(--text)}
 .brand-mark{width:30px;height:30px;flex-shrink:0}
@@ -51,11 +47,11 @@
 .page .brand-header a.app-close{width:34px;height:34px;flex-shrink:0;display:flex;align-items:center;justify-content:center;border-radius:9px;background:#000;color:#fff;text-decoration:none;font-size:1.4rem;line-height:1}
 .page .brand-header a.app-close:hover{background:#e03c3c}
 html.dark .page .brand-header a.app-close{background:#fff;color:#000}
-.hint{color:var(--muted);font-size:.78rem;margin-top:8px}
-label{display:block;font-size:.67rem;color:var(--muted);text-transform:uppercase;letter-spacing:.9px;margin:0 0 6px;font-weight:600}
+.hint{color:var(--muted);font-size:.8rem;margin-top:8px}
+label{display:block;font-size:.67rem;color:var(--muted);text-transform:uppercase;letter-spacing:.9px;margin:0 0 5px;font-weight:600}
 .lbl-note{text-transform:none;letter-spacing:0;font-weight:500}
 .chips{display:flex;gap:8px;flex-wrap:wrap}
-.line-chip{display:inline-flex;align-items:center;gap:8px;height:34px;padding:0 12px;border-radius:20px;border:1px solid var(--border);background:var(--surface2);color:var(--muted);font-size:.82rem;font-weight:600}
+.line-chip{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px 0 8px;border-radius:20px;border:1px solid var(--border);background:var(--surface2);color:var(--muted);font-size:.78rem;font-weight:600;transition:all .15s}
 .line-chip.on{color:var(--text);background:var(--surface);border-color:var(--text)}
 .line-chip.now{outline:2px solid var(--accent);outline-offset:1px}
 .line-chip span{cursor:pointer}
@@ -64,7 +60,7 @@ label{display:block;font-size:.67rem;color:var(--muted);text-transform:uppercase
 .sch.on{border-color:var(--accent)}
 .sch .sw{display:flex;gap:3px}.sch .sw i{flex:1;height:12px;border-radius:3px}
 .toggle-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:4px 0 10px}
-.toggle-row .toggle-label{font-size:.85rem;color:var(--text);font-weight:500}
+.toggle-row .toggle-label{font-size:.83rem;color:var(--text);font-weight:500}
 .slider{width:100%;accent-color:var(--accent)}
 .place{position:relative}
 .sugg{position:absolute;left:0;right:0;top:40px;z-index:5;background:var(--surface);border:1px solid var(--border);border-radius:10px;box-shadow:var(--shadow);overflow:hidden;display:none}
@@ -74,14 +70,18 @@ label{display:block;font-size:.67rem;color:var(--muted);text-transform:uppercase
 .sugg div.act,.sugg div:hover{background:var(--surface2)}
 .form-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .form-row .col{flex:1;min-width:120px}
-.form-control{width:100%;height:38px;padding:0 12px;font-size:.88rem}
+.form-control,.page input[type=text]{width:100%;height:38px;padding:0 12px;font-size:.85rem}
+.form-control:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(255,138,31,.2)}
+textarea.form-control{height:auto;padding:8px 12px;font:inherit;font-size:.85rem;line-height:1.5}
+.btn{height:38px;padding:0 16px;font-size:.85rem}
+.btn-sm{height:30px;padding:0 12px;font-size:.78rem}
+.sugg div{font-size:.85rem}
 </style>
 
 <script>
 var NAMES=["Clock","Weather","Forecast","Calendar"],CFG={};
 function p(d){return fetch("/?"+d,{method:"POST"}).then(function(r){return r.json()})}
 function setOn(prefix,val){document.querySelectorAll("button[id^='"+prefix+"']").forEach(function(b){b.classList.toggle("on",b.id===prefix+val)})}
-function sc(v){p("clock="+v);setOn("c_",v)}
 function segRow(id,vals,key,lab){var el=document.getElementById(id);el.innerHTML=vals.map(function(v){return '<button id="'+id+'_'+v+'">'+(lab?lab(v):v)+'</button>'}).join("");
  vals.forEach(function(v){document.getElementById(id+"_"+v).onclick=function(){p(key+"="+v);setOn(id+"_",v)}})}
 segRow("secs",[0,5,8,12,20,30],"secs",function(v){return v?v+" s":"Off"});
@@ -106,7 +106,7 @@ function drawSchemes(){var el=document.getElementById("schemes");el.innerHTML=CF
  el.querySelectorAll(".sch").forEach(function(b){b.onclick=function(){CFG.scheme=b.getAttribute("data-k");p("scheme="+CFG.scheme);drawSchemes()}})}
 function saveEv(){fetch("/events",{method:"POST",body:document.getElementById("events").value}).then(function(){if(window._toast)_toast("Events saved")})}
 fetch("/settings").then(function(r){return r.json()}).then(function(d){CFG=d;drawPages();drawSchemes();
- setOn("secs_",d.secs);br.value=d.brightness;br.oninput();setOn("c_",d.clock);
+ setOn("secs_",d.secs);br.value=d.brightness;br.oninput();
  document.getElementById("city").value=d.city;document.getElementById("events").value=d.events;
  document.getElementById("wxinfo").textContent=d.weather_err?"Weather: "+d.weather_err:"Weather for "+d.city+" (Open-Meteo)"});
 </script>
