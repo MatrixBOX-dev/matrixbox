@@ -30,21 +30,21 @@ PAGES = ("clock", "weather", "forecast", "calendar")
 #   accent    names and dates: date under the clock, weather words, weekdays, calendar date, rain/snow
 #   highlight what to look at: today's "max", event times, sun and lightning
 # Colours are written as they should LOOK; _scale() turns them into LED values.
-# Candidates A-M for the user to choose from (see glance-palettes-choose.png).
+# Candidates A-M of glance-palettes-choose.png, in that order.
 SCHEMES = {
-    "brand":   ("A MatrixBOX",      0xffffff, 0x8c8c8c, 0xff6a00, 0xffc400),
-    "airport": ("B Airport",        0xffcc00, 0x9a9a9a, 0xffffff, 0x00b4ff),
-    "green":   ("C Terminal Green", 0x33ff55, 0x1f8f38, 0xc8ffc0, 0xffd000),
-    "ice":     ("D Ice",            0xffffff, 0x6a8cb4, 0x2ab4ff, 0x5effd2),
-    "neon":    ("E Neon",           0xffffff, 0x9c2a8c, 0x00e5ff, 0xffe600),
-    "forest":  ("F Forest",         0xf2ffe6, 0x74a064, 0x4fe04f, 0xffa000),
-    "minimal": ("G Minimal",        0xffffff, 0x737373, 0xb4b4b4, 0xff2a2a),
-    "night":   ("H Night Red",      0xff2200, 0xa01400, 0xff5a00, 0xff9a00),
-    "signal":  ("I Signal",         0xffffff, 0x8c8c8c, 0x2aff6a, 0xff3a2a),
-    "cyber":   ("J Cyber",          0x00ffff, 0x1a8c8c, 0xff2aff, 0xffff00),
-    "royal":   ("K Royal",          0xffffff, 0x7a78c8, 0x9a6aff, 0xffc400),
-    "candy":   ("L Candy",          0xffe8d6, 0xb49ae6, 0x6effc0, 0xff7aa0),
-    "ocean":   ("M Ocean",          0xe6faff, 0x4a8aa0, 0x00d2c8, 0xff8a50),
+    "brand":   ("MatrixBOX",      0xffffff, 0x8c8c8c, 0xff6a00, 0xffc400),
+    "airport": ("Airport",        0xffcc00, 0x9a9a9a, 0xffffff, 0x00b4ff),
+    "green":   ("Terminal Green", 0x33ff55, 0x1f8f38, 0xc8ffc0, 0xffd000),
+    "ice":     ("Ice",            0xffffff, 0x6a8cb4, 0x2ab4ff, 0x5effd2),
+    "neon":    ("Neon",           0xffffff, 0x9c2a8c, 0x00e5ff, 0xffe600),
+    "forest":  ("Forest",         0xf2ffe6, 0x74a064, 0x4fe04f, 0xffa000),
+    "minimal": ("Minimal",        0xffffff, 0x737373, 0xb4b4b4, 0xff2a2a),
+    "night":   ("Night Red",      0xff2200, 0xa01400, 0xff5a00, 0xff9a00),
+    "signal":  ("Signal",         0xffffff, 0x8c8c8c, 0x2aff6a, 0xff3a2a),
+    "cyber":   ("Cyber",          0x00ffff, 0x1a8c8c, 0xff2aff, 0xffff00),
+    "royal":   ("Royal",          0xffffff, 0x7a78c8, 0x9a6aff, 0xffc400),
+    "candy":   ("Candy",          0xffe8d6, 0xb49ae6, 0x6effc0, 0xff7aa0),
+    "ocean":   ("Ocean",          0xe6faff, 0x4a8aa0, 0x00d2c8, 0xff8a50),
 }
 SCHEME_ORDER = ("brand", "airport", "green", "ice", "neon", "forest", "minimal", "night", "signal", "cyber", "royal", "candy", "ocean")
 C_BG, C_MAIN, C_SEC, C_ACC, C_HI = 0, 1, 2, 3, 4
@@ -68,7 +68,7 @@ cfg.setdefault("city", "Stockholm")
 cfg.setdefault("lat", 59.33)
 cfg.setdefault("lon", 18.07)
 cfg.setdefault("tz", 60)                # minutes east of UTC, only if the time server is out
-cfg.setdefault("events", "09:30 Standup\n16:00 Tandläkare\n18:30 Middag")
+cfg.setdefault("events", "")
 cfg.setdefault("ical", "")               # a calendar's private iCal link (Google, iCloud, Outlook)
 if cfg["scheme"] not in SCHEMES: cfg["scheme"] = "brand"
 
@@ -212,7 +212,11 @@ def ring(bmp, x, y, c):          # a 3x3 degree sign for the Large font (it has 
 
 # -- CLOCK (Date header of the T-skylt time server, as in the Time app) -------
 _MON = {"Jan": 1, "Feb": 2, "Mar": 3, "Apr": 4, "May": 5, "Jun": 6, "Jul": 7, "Aug": 8, "Sep": 9, "Oct": 10, "Nov": 11, "Dec": 12}
-clock = {"utc": 0, "mono": 0.0, "off": cfg["tz"] * 60, "src": ""}
+# Time: the exact moment (UTC) comes from the T-skylt time server (the Date header, as in the Time
+# app), with Open-Meteo's Date header as a fallback. The local offset comes from Open-Meteo for
+# the chosen place (summer time included); the time server's own offset is Swedish time, so it
+# is only used until the weather has answered once.
+clock = {"utc": 0, "mono": 0.0, "off": cfg["tz"] * 60, "src": "", "off_src": ""}
 
 def _days(y, m, d):
     if m <= 2: y -= 1
@@ -264,7 +268,8 @@ def sync_time():
             raw = bytes(buf[:n]).decode("utf-8")
         utc, off = parse_http_date(raw.split("Date:", 1)[1].split("\r\n")[0])
         if utc:
-            clock["utc"], clock["mono"], clock["off"], clock["src"] = utc, time.monotonic(), off, "t-skylt"
+            clock["utc"], clock["mono"], clock["src"] = utc, time.monotonic(), "t-skylt"
+            if clock["off_src"] != "place": clock["off"], clock["off_src"] = off, "t-skylt"
             return True
     except Exception as e: print("Time server:", e)
     return False
@@ -315,7 +320,9 @@ def fetch_weather():
         j = r.json()
         r.close()
         cur, dl = j["current"], j["daily"]
-        if clock["src"] != "t-skylt": clock["off"] = j.get("utc_offset_seconds", clock["off"])
+        if "utc_offset_seconds" in j:             # the chosen place's own time
+            clock["off"], clock["off_src"] = j["utc_offset_seconds"], "place"
+            if cfg["tz"] != clock["off"] // 60: cfg["tz"] = clock["off"] // 60; save_cfg()
         weather.update({"ok": True, "err": "", "temp": cur["temperature_2m"], "feels": cur["apparent_temperature"],
                         "code": cur["weather_code"], "day": cur.get("is_day", 1),
                         "days": [(dl["time"][i], dl["temperature_2m_max"][i], dl["temperature_2m_min"][i], dl["weather_code"][i])
@@ -631,6 +638,7 @@ def get_settings(request):
     out["page_now"] = state["page"]
     out["weather_err"] = weather["err"]
     out["clock_src"] = clock["src"]
+    out["clock_off"], out["clock_off_src"] = clock["off"] // 60, clock["off_src"]
     out["ical_err"], out["ical_n"], out["ical_at"] = ical["err"], len(ical["lines"]), ical["at"]
     return (200, {}, json.dumps(out))
 
