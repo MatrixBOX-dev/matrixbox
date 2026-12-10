@@ -1,237 +1,636 @@
 <style>
-.mic-btn{width:100%;padding:14px;border:none;border-radius:var(--r);font-size:.95rem;font-weight:700;cursor:pointer;transition:.2s;letter-spacing:.3px}
-.mic-off{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;box-shadow:0 2px 14px rgba(124,111,255,.35)}
-.mic-on{background:linear-gradient(135deg,#e03c3c,#ff6060);color:#fff;animation:pulse-mic 1.5s infinite;box-shadow:0 2px 14px rgba(224,60,60,.4)}
-@keyframes pulse-mic{0%,100%{box-shadow:0 0 0 0 rgba(224,60,60,.4)}50%{box-shadow:0 0 0 12px rgba(224,60,60,0)}}
-.tw-preview{background:#000;border:2px solid var(--border);border-radius:var(--r);margin-bottom:12px;overflow:hidden;position:relative;image-rendering:pixelated}
-.tw-preview canvas{width:100%;height:auto;display:block}
-.tw-editor{width:100%;min-height:120px;background:var(--surface2);border:1.5px solid var(--border);border-radius:var(--r);padding:10px 12px;color:#ccc;font-family:'Cascadia Mono','Fira Code','Consolas',monospace;font-size:.88rem;line-height:1.5;outline:none;white-space:pre-wrap;word-break:break-word;overflow-y:auto}
-.tw-editor:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(124,111,255,.15)}
-.tw-editor:empty::before{content:attr(data-ph);color:var(--muted);pointer-events:none}
-.tw-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px}
-.tw-info{color:var(--muted);font-size:.7rem;margin-top:6px;text-align:right}
+.dt-api pre{background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:10px 12px;overflow-x:auto;font-size:.78rem;line-height:1.5;color:var(--text);margin:0}
+.dt-api code{font-family:'Cascadia Mono','Fira Code','Consolas',monospace}
+.dt-api .route{display:inline-flex;align-items:center;gap:8px;margin-bottom:8px;font-family:'Cascadia Mono','Fira Code','Consolas',monospace}
+.dt-api .verb{padding:2px 7px;border-radius:5px;font-weight:700;font-size:.68rem;letter-spacing:.4px}
+.dt-api .verb-get{background:rgba(0,180,255,.15);color:#4fc3f7}
+.dt-api .verb-post{background:rgba(0,200,120,.15);color:#3ddc84}
+.dt-api .path{font-size:.82rem;color:var(--text)}
+.dt-api .api-route{margin-top:14px}
+.dt-api p{color:var(--muted);font-size:.82rem;margin:0 0 8px}
+.dt-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+.dt-head .section-title{margin:0;padding:0;border:none}
+.dt-status{display:inline-flex;align-items:center;gap:5px;font-size:.7rem;font-weight:600;color:var(--muted);background:none;border:none;font-family:inherit;padding:2px 0;cursor:default}
+.dt-status.failed{color:#e03c3c;cursor:pointer}
+/* The same device casing as the images app's preview */
+.dt-panel{padding:10px;border-radius:12px;line-height:0;background:linear-gradient(160deg,#2b2b2b,#141414);box-shadow:0 4px 14px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.08)}
+.dt-panel canvas{width:100%;height:auto;display:block;background:#000;border-radius:3px}
+.dt-meta{display:flex;justify-content:space-between;gap:8px;margin-top:8px;font-size:.7rem;color:var(--muted)}
+.dt-text{width:100%;min-height:84px;max-height:240px;overflow-y:auto;white-space:pre-wrap;overflow-wrap:anywhere;cursor:text;background:var(--surface2);border:1.5px solid var(--border);border-radius:var(--r);padding:10px 12px;color:var(--text);font-family:inherit;font-size:.93rem;line-height:1.45;outline:none;transition:border-color .15s,box-shadow .15s}
+.dt-text:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(255,138,31,.2)}
+.dt-text:empty::before{content:attr(data-placeholder);color:#777;pointer-events:none}
+/* Dark in both themes, like the panel, so the text shows in the colors it will light up in. */
+.dt-text{background:#111;border-color:#2a2a2a}
+.dt-pick{position:relative}
+.dt-pick input{position:absolute;inset:0;width:100%;height:100%;opacity:0;pointer-events:none}
+.dt-bar{display:flex;align-items:center;gap:8px;margin-top:10px}
+.dt-bar .nav-spacer{flex:1}
+.dt-bar label{margin:0}
+.dt-live{display:flex;align-items:center;gap:8px;font-size:.8rem;font-weight:600;color:var(--text)}
+.dt-hint{font-size:.72rem;color:var(--muted);margin-top:6px;min-height:1em}
+.btn.dt-on{background:#e03c3c !important;color:#fff !important;border-color:#e03c3c}
+.seg button{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:34px;white-space:nowrap}
+.seg button:focus{outline:none}
+.seg button:focus-visible{box-shadow:0 0 0 2px var(--accent)}
+.seg button:not(.on):hover{color:var(--text);background:var(--surface3)}
+.ic{width:18px;height:18px;flex-shrink:0;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.dt-status .ic{width:14px;height:14px}
+#align-box[hidden]+#valign-box label{margin-top:0}
+.dt-colors{display:flex;gap:18px}
+.dt-color{display:flex;align-items:center;gap:8px;font-size:.8rem;font-weight:600;color:var(--text)}
+.range-val{cursor:pointer;min-width:56px}
+[hidden]{display:none !important}
 </style>
 
-<div class="card" id="plain-card">
-<div class="section-title">Text</div>
-<div style="display:flex;gap:8px">
-<textarea id="text" rows="3" placeholder="Enter message… (line breaks add gaps)" style="flex:1;resize:vertical"></textarea>
-<button class="btn btn-sm" onclick="send()">&#9654; Send</button>
-</div>
-</div>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<defs>
+<symbol id="i-send" viewBox="0 0 16 16"><path d="M14 2 7 9M14 2 9.6 14 7 9 2 6.4z"/></symbol>
+<symbol id="i-trash" viewBox="0 0 16 16"><path d="M2.5 4.2h11M6.2 4.2V2.6h3.6v1.6M4 4.2l.7 9.3h6.6l.7-9.3M6.8 6.8v4.4M9.2 6.8v4.4"/></symbol>
+<symbol id="i-mic" viewBox="0 0 16 16"><rect x="5.5" y="1.8" width="5" height="8" rx="2.5"/><path d="M3.2 7.6a4.8 4.8 0 0 0 9.6 0M8 12.4v2"/></symbol>
+<symbol id="i-palette" viewBox="0 0 16 16"><path d="M8 2a6 6 0 1 0 0 12c1 0 1.4-.6 1.4-1.3 0-.9-.8-1.2-.8-2 0-.7.6-1.2 1.4-1.2H12a2 2 0 0 0 2-2C14 4.5 11.3 2 8 2z"/><circle cx="5" cy="7.5" r=".6"/><circle cx="7" cy="5" r=".6"/><circle cx="10.2" cy="5.2" r=".6"/></symbol>
+<symbol id="i-uncolor" viewBox="0 0 16 16"><path d="M8 2.2S4 6.6 4 9.4a4 4 0 0 0 8 0c0-2.8-4-7.2-4-7.2zM2.5 2.5l11 11"/></symbol>
+<symbol id="i-check" viewBox="0 0 16 16"><path d="M3 8.5 6.5 12 13 4.5"/></symbol>
+<symbol id="i-alert" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M8 4.8v3.8M8 11v.2"/></symbol>
+<symbol id="i-static" viewBox="0 0 16 16"><rect x="1.8" y="3.5" width="12.4" height="9" rx="1.5"/><path d="M5 6.5h6M8 6.5v3.5"/></symbol>
+<symbol id="i-scroll-h" viewBox="0 0 16 16"><path d="M1.8 8h12.4M4.5 5.3 1.8 8l2.7 2.7M11.5 5.3 14.2 8l-2.7 2.7"/></symbol>
+<symbol id="i-scroll-v" viewBox="0 0 16 16"><path d="M8 1.8v12.4M5.3 4.5 8 1.8l2.7 2.7M5.3 11.5 8 14.2l2.7-2.7"/></symbol>
+<symbol id="i-left" viewBox="0 0 16 16"><path d="M13 8H3M7 4 3 8l4 4"/></symbol>
+<symbol id="i-right" viewBox="0 0 16 16"><path d="M3 8h10M9 4l4 4-4 4"/></symbol>
+<symbol id="i-up" viewBox="0 0 16 16"><path d="M8 13V3M4 7l4-4 4 4"/></symbol>
+<symbol id="i-down" viewBox="0 0 16 16"><path d="M8 3v10M4 9l4 4 4-4"/></symbol>
+</defs>
+</svg>
 
-<div class="card" id="tw-card" style="display:none">
-<div class="section-title">Typewriter</div>
-<div class="tw-bar"><label style="display:flex;align-items:center;gap:8px;font-size:.7rem;color:var(--muted)"><input type="color" id="twpick" value="#ffffff" class="color-swatch" style="padding:0;border:2px solid rgba(255,255,255,.3);cursor:pointer">Color for the selected text (or all unselected text)</label></div>
-<button class="mic-btn mic-off" id="mic" onclick="toggleMic()" style="margin-bottom:6px">&#127908; Dictate</button>
-<div id="micstatus" class="tw-info" style="text-align:left;margin:0 0 10px">Speech is sent to the display sentence by sentence</div>
-<div class="tw-preview"><canvas id="cvs"></canvas></div>
-<div class="tw-editor" id="ed" contenteditable="true" spellcheck="false" data-ph="Start typing..."></div>
-<div class="tw-info" id="info">Select text + tap a color to colorize</div>
-<button class="btn btn-full btn-ghost" onclick="clearEd()" style="margin-top:8px">&#128465; Clear Display</button>
+<div class="card">
+<div class="dt-head">
+<div class="section-title">Preview</div>
+<button class="dt-status" id="status" onclick="retrySave()"></button>
+</div>
+<div class="dt-panel"><canvas id="preview"></canvas></div>
+<div class="dt-meta"><span id="meta"></span><span id="draft-note" hidden>Not sent yet</span></div>
 </div>
 
 <div class="card">
-<div class="section-title">Mode</div>
-<div class="seg" id="mode-seg">
-<button id="mode_h" class="on" onclick="pm('h')">&#8596; Horizontal</button>
-<button id="mode_v" onclick="pm('v')">&#8597; Vertical</button>
-<button id="mode_s" onclick="pm('s')">&#9632; Static</button>
-<button id="mode_t" onclick="pm('t')">&#9000; Typewriter</button>
+<div class="section-title">Text</div>
+<div id="text" class="dt-text" contenteditable="plaintext-only" role="textbox" aria-multiline="true" spellcheck="false" data-placeholder="Type a message. New lines start a new line on the display."></div>
+<div class="dt-hint" id="hint"></div>
+<div class="dt-bar">
+<button class="btn btn-ghost btn-sm ibtn" id="mic" data-tip="Dictate" onclick="toggleMic()"><svg class="ic"><use href="#i-mic"/></svg><span class="ib-t">Dictate</span></button>
+<label class="btn btn-ghost btn-sm ibtn dt-pick" id="pick" data-tip="Color selection"><svg class="ic"><use href="#i-palette"/></svg><span class="ib-t">Color selection</span><input type="color" id="pick-color" tabindex="-1"></label>
+<button class="btn btn-ghost btn-sm ibtn" data-tip="Remove colors" onclick="removeColors()"><svg class="ic"><use href="#i-uncolor"/></svg><span class="ib-t">Remove colors</span></button>
+<button class="btn btn-ghost btn-sm ibtn" data-tip="Clear" onclick="clearText()"><svg class="ic"><use href="#i-trash"/></svg><span class="ib-t">Clear</span></button>
+<span class="nav-spacer"></span>
+<label class="dt-live" for="live" style="margin:0;text-transform:none;letter-spacing:0">Live</label>
+<label class="switch"><input type="checkbox" id="live" onchange="setLive(this.checked)"><span class="slider"></span></label>
+<button class="btn btn-sm" id="send" onclick="sendText()"><svg class="ic"><use href="#i-send"/></svg>Send</button>
 </div>
-<div class="seg" id="align-seg" style="display:none;margin-top:6px">
-<button id="al_left" onclick="pa('left')">&#9664; Left</button>
-<button id="al_center" class="on" onclick="pa('center')">Center</button>
-<button id="al_right" onclick="pa('right')">Right &#9654;</button>
 </div>
-<div class="seg" id="font-size-seg" style="margin-top:6px">
-<button id="sz_mini" onclick="pf('mini')">Mini</button>
-<button id="sz_small" onclick="pf('small')">Small</button>
-<button id="sz_large" onclick="pf('large')">Large</button>
+
+<div class="card">
+<div class="section-title">Display</div>
+<div class="seg" id="seg-mode">
+<button data-v="s"><svg class="ic"><use href="#i-static"/></svg>Static</button>
+<button data-v="h" title="Scroll horizontally"><svg class="ic"><use href="#i-scroll-h"/></svg>Scroll</button>
+<button data-v="v" title="Scroll vertically"><svg class="ic"><use href="#i-scroll-v"/></svg>Scroll</button>
 </div>
-<div class="seg" id="dir-seg" style="margin-top:6px">
-<button id="dir_rtl" class="on" onclick="pr(1)">&#8592; Right to Left</button>
-<button id="dir_ltr" onclick="pr(0)">Left to Right &#8594;</button>
+<label>Font</label>
+<div class="seg" id="seg-font">
+<button data-v="mini">Mini</button>
+<button data-v="small">Small</button>
+<button data-v="large">Large</button>
+</div>
+<label for="scale">Scale</label>
+<div class="range-wrap">
+<input type="range" id="scale" min="1" max="6" step="1">
+<span class="range-val" id="scale-val"></span>
+</div>
+</div>
+
+<div class="card">
+<div class="section-title">Position</div>
+<div id="align-box">
+<label style="margin-top:0">Horizontal</label>
+<div class="seg" id="seg-align">
+<button data-v="left">Left</button>
+<button data-v="center">Center</button>
+<button data-v="right">Right</button>
+</div>
+</div>
+<div id="valign-box">
+<label>Vertical</label>
+<div class="seg" id="seg-valign">
+<button data-v="top">Top</button>
+<button data-v="middle">Middle</button>
+<button data-v="bottom">Bottom</button>
+</div>
+</div>
+<div id="offset-x-box">
+<label for="offset_x">Horizontal offset</label>
+<div class="range-wrap">
+<input type="range" id="offset_x" step="1">
+<span class="range-val" id="offset_x-val" title="Reset"></span>
+</div>
+</div>
+<div id="offset-y-box">
+<label for="offset_y">Vertical offset</label>
+<div class="range-wrap">
+<input type="range" id="offset_y" step="1">
+<span class="range-val" id="offset_y-val" title="Reset"></span>
+</div>
+</div>
+<div id="motion-box">
+<label>Direction</label>
+<div class="seg" id="seg-reverse">
+<button data-v="1" id="dir-a"></button>
+<button data-v="0" id="dir-b"></button>
+</div>
+<label for="speed">Speed</label>
+<div class="range-wrap">
+<input type="range" id="speed" min="1" max="200" step="1">
+<span class="range-val" id="speed-val"></span>
+</div>
 </div>
 </div>
 
 <div class="card">
 <div class="section-title">Colors</div>
-<div class="swatch-row">
-<label style="display:flex;flex-direction:column;align-items:center;gap:4px;font-size:.7rem;color:var(--muted)">Text
-<input type="color" id="rgbpick" value="__CURRENT_COLOR__" class="color-swatch" style="padding:0;border:2px solid rgba(255,255,255,.3);cursor:pointer" onchange="fetch('/?rgb='+this.value.substring(1),{method:'POST'});refreshDefault()">
-</label>
-<label style="display:flex;flex-direction:column;align-items:center;gap:4px;font-size:.7rem;color:var(--muted)">Shadow
-<input type="color" id="shadowpick" value="__CURRENT_SHADOW__" class="color-swatch" style="padding:0;border:2px solid rgba(255,255,255,.3);cursor:pointer" onchange="fetch('/?shadow_rgb='+this.value.substring(1),{method:'POST'})">
-</label>
+<div class="dt-colors">
+<label class="dt-color" style="margin:0;text-transform:none;letter-spacing:0"><input type="color" id="color">Text</label>
+<label class="dt-color" style="margin:0;text-transform:none;letter-spacing:0"><input type="color" id="shadow">Shadow</label>
 </div>
+<div class="field-help">A black shadow is off: it can't light up on the display.</div>
 </div>
 
+<details class="card dt-api">
+<summary>Remote API documentation <span class="caret">&#x25BE;</span></summary>
+<p>This page is the API: everything above calls these routes, so any device on the network can drive the
+display with the same JSON. Base URL: <code id="api-base"></code></p>
 
+<div class="api-route">
+<div class="route"><span class="verb verb-get">GET</span><span class="path">/state</span></div>
+<p>The current settings, with the same keys as below, plus the panel size in <code>w</code> and <code>h</code>.</p>
+</div>
 
-<div class="card">
-<div class="section-title">Offset &amp; Scale</div>
-<label>Vertical Offset</label>
-<div class="range-wrap">
-<input type="range" id="offset" min="0" max="32" step="1" value="0" oninput="document.getElementById('v_off').textContent=this.value" onchange="p('offset='+this.value)">
-<span class="range-val" id="v_off">0</span>
+<div class="api-route">
+<div class="route"><span class="verb verb-post">POST</span><span class="path">/state</span></div>
+<p>Changes any of the settings at once and answers with the new state. Keys left out stay as they are.
+Changes are shown right away but not kept over a restart until <code>/save</code>.</p>
+<pre>{
+  "text": "Hello\nworld",       // \n starts a new line
+  "mode": "s",                  // s static, h scroll sideways, v scroll up
+  "font": "small",              // mini, small or large
+  "scale": 2,                   // 1 to 6
+  "align": "left",              // left, center or right
+  "valign": "middle",           // top, middle or bottom
+  "offset_x": 0,                // pixels, up to the panel width either way
+  "offset_y": 0,                // pixels, up to the panel height either way
+  "speed": 60,                  // scroll speed, 1 to 200 pixels per second
+  "reverse": 1,                 // 1 or 0, flips the scroll direction
+  "color": "#ff8a1f",           // text color
+  "shadow": "#000000",          // shadow color, black is off
+  "colors": [[0, 5, "#00ff00"]] // [start, end, color] by character, new text clears them
+}</pre>
 </div>
-<label>Scale</label>
-<div class="range-wrap">
-<input type="range" id="scale" min="1" max="2" step="1" value="1" oninput="document.getElementById('v_sc').textContent=this.value+'×'" onchange="p('scale='+this.value)">
-<span class="range-val" id="v_sc">1×</span>
+
+<div class="api-route">
+<div class="route"><span class="verb verb-post">POST</span><span class="path">/save</span></div>
+<p>Keeps the current settings over a restart. No body needed.</p>
 </div>
-</div>
+</details>
 
 <script>
-var _font="large",_color="white",_w=128,_h=32,_t=null,_ts=null,_range=null;
-// Colors saved by the old typewriter app were palette names, not hex.
-var _legacy={yellow:"#cccc00",white:"#cccccc",brightwhite:"#ffffff",blue:"#0088ff",red:"#ff2222",green:"#00dd00",orange:"#ff8800",pink:"#ff66aa",light_blue:"#66aaff"};
-// "white" (or no color) means the shared Text color from the Colors card.
-function colorHex(c){if(!c||c==="white")return document.getElementById("rgbpick").value;return c.charAt(0)==="#"?c:(_legacy[c]||"#cccccc")}
-function refreshDefault(){
-var ed=document.getElementById("ed");
-ed.style.color=colorHex(_color);
-var sp=ed.querySelectorAll("span");
-for(var i=0;i<sp.length;i++)sp[i].style.color=colorHex(sp[i].dataset.c);
-twSend();
-}
-function p(q){return fetch("/?"+q,{method:"POST"})}
-function send(){var t=document.getElementById("text").value;if(t)p("text="+encodeURIComponent(t.replace(/\r?\n/g,"\\n")))}
-function setFontUI(s){_font=s;document.querySelectorAll("#font-size-seg button").forEach(function(b){b.classList.toggle("on",b.id==="sz_"+s)})}
-function pf(s){setFontUI(s);p("size="+s).then(twInfo)}
-function setDirUI(v){document.getElementById("dir_rtl").classList.toggle("on",v===1);document.getElementById("dir_ltr").classList.toggle("on",v===0)}
-function pr(v){p("reverse="+v);setDirUI(v)}
-function setModeUI(m){document.querySelectorAll("#mode-seg button").forEach(function(b){b.classList.toggle("on",b.id==="mode_"+m)});var r=document.getElementById("dir_rtl"),l=document.getElementById("dir_ltr");if(m==="v"){r.innerHTML="&#8593; Bottom to Top";l.innerHTML="Top to Bottom &#8595;"}else{r.innerHTML="&#8592; Right to Left";l.innerHTML="Left to Right &#8594;"}document.getElementById("align-seg").style.display=m==="s"?"":"none";document.getElementById("dir-seg").style.display=m==="t"?"none":"";document.getElementById("plain-card").style.display=m==="t"?"none":"";document.getElementById("tw-card").style.display=m==="t"?"":"none";if(m==="t")document.getElementById("ed").focus()}
-function pm(m){p("mode="+m);setModeUI(m)}
-function setAlignUI(a){document.querySelectorAll("#align-seg button").forEach(function(b){b.classList.toggle("on",b.id==="al_"+a)})}
-function pa(a){p("align="+a);setAlignUI(a)}
+// The preview lays text out with the same rules as the device (TextLayout and
+// TextDisplay in code.py): keep the two in step.
+var S=null,FONTS={},LIVE=localStorage.getItem("dt-live")==="1",SENT="",MAX_COLORS=7;
+var position=0,lastFrame=0,scene=null,sceneKey="";
+var saveTimer=null,textTimer=null,saving=false;
+var $=function(id){return document.getElementById(id)};
+$("api-base").textContent=location.origin+"/";
 
-// The color picker steals focus, so remember the last selection made inside the editor.
-document.addEventListener("selectionchange",function(){
-var sel=window.getSelection(),ed=document.getElementById("ed");
-if(sel.rangeCount>0&&ed.contains(sel.anchorNode)&&ed.contains(sel.focusNode))_range=sel.isCollapsed?null:sel.getRangeAt(0).cloneRange();
+function post(url,body){
+return fetch(url,{method:"POST",headers:{"Content-Type":"application/json"},body:body===undefined?"":JSON.stringify(body)})
+.then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.error||r.status);return j})});
+}
+
+// ---- saving: changes apply at once, and are written to flash once they settle ----
+function setStatus(kind,text){
+var s=$("status");s.className="dt-status"+(kind==="failed"?" failed":"");
+var icon=kind==="saved"?"i-check":kind==="failed"?"i-alert":"";
+s.innerHTML=(icon?'<svg class="ic"><use href="#'+icon+'"/></svg>':"")+text;
+}
+function scheduleSave(){
+clearTimeout(saveTimer);setStatus("pending","Unsaved changes");
+saveTimer=setTimeout(save,1500);
+}
+function save(){
+if(saving){scheduleSave();return}
+saving=true;setStatus("pending","Saving…");
+post("/save").then(function(){setStatus("saved","Saved")},function(e){
+setStatus("failed","Not saved · retry");
+if(window._toast)_toast("Settings could not be saved: "+e.message,"error");
+}).then(function(){saving=false});
+}
+function retrySave(){if($("status").classList.contains("failed"))save()}
+
+function update(changes){
+for(var k in changes)S[k]=changes[k];
+syncUI();redraw();
+post("/state",changes).then(scheduleSave,function(e){if(window._toast)_toast("The display didn't take the change: "+e.message,"error")});
+}
+
+// ---- text: colored parts are spans in the box; the device gets plain text plus color runs ----
+var editor=$("text"),selection=[0,0];
+// Visits every character of the box in order as fn(char,color,node,offset); stops when fn returns true.
+function eachChar(fn){
+var last=editor.lastChild;while(last&&last.lastChild)last=last.lastChild;
+var stop=false;
+(function walk(el,color){
+for(var n=el.firstChild;n&&!stop;n=n.nextSibling){
+if(n.nodeType===3){var o=0;for(var ch of n.data.replace(/\r/g,"")){if(fn(ch===" "?" ":ch,color,n,o)){stop=true;return}o+=ch.length}}
+// A browser keeps a closing <br> so an ending newline shows; it isn't text.
+else if(n.nodeName==="BR"){if(n!==last&&fn("\n",null,n,-1)){stop=true;return}}
+else if(n.nodeType===1)walk(n,n.dataset.c||color);
+}
+})(editor,null);
+}
+function readEditor(){var chars=[],colors=[];eachChar(function(ch,c){chars.push(ch);colors.push(ch==="\n"?null:c)});return {chars:chars,colors:colors}}
+function writeEditor(chars,colors){
+editor.textContent="";
+for(var i=0;i<chars.length;){
+var j=i;while(j<chars.length&&colors[j]===colors[i])j++;
+var t=document.createTextNode(chars.slice(i,j).join(""));
+if(colors[i]){var sp=document.createElement("span");sp.dataset.c=colors[i];sp.style.color=colors[i];sp.appendChild(t);editor.appendChild(sp)}else editor.appendChild(t);
+i=j;
+}
+if(chars[chars.length-1]==="\n")editor.appendChild(document.createElement("br"));
+}
+function charOffset(node,offset){
+var point=document.createRange(),count=0;point.setStart(node,offset);
+eachChar(function(ch,c,n,o){
+var before=o<0?point.comparePoint(n.parentNode,Array.prototype.indexOf.call(n.parentNode.childNodes,n)):point.comparePoint(n,o);
+if(before>=0)return true;
+count++;
 });
-function setColor(c){
-var ed=document.getElementById("ed");
-if(_range&&!_range.collapsed){
-var span=document.createElement("span");
-span.dataset.c=c;span.style.color=c;
-try{_range.surroundContents(span)}
-catch(e){var frag=_range.extractContents();span.appendChild(frag);_range.insertNode(span)}
-_range=null;
-window.getSelection().removeAllRanges();
-}else{
-_color=c;ed.style.color=c;
+return count;
 }
-twSend();
+function pointAt(index){
+var found=null,count=0;
+eachChar(function(ch,c,n,o){
+if(count===index){found=o<0?[n.parentNode,Array.prototype.indexOf.call(n.parentNode.childNodes,n)]:[n,o];return true}
+count++;
+});
+return found||[editor,editor.lastChild&&editor.lastChild.nodeName==="BR"?editor.childNodes.length-1:editor.childNodes.length];
 }
-function serialize(){
-var ed=document.getElementById("ed");
-var lines=[],cur=[];
-function push(t,c){if(t)cur.push({t:t,c:c})}
-function nl(){lines.push(cur);cur=[];}
-function walk(node,c){
-if(node.nodeType===3){
-var t=node.textContent;var p=t.split("\n");
-for(var i=0;i<p.length;i++){if(i>0)nl();push(p[i],c);}
-}else if(node.nodeName==="BR"){
-var pr=node.parentNode;
-if(pr&&pr!==ed&&(pr.nodeName==="DIV"||pr.nodeName==="P")&&!node.previousSibling&&!node.nextSibling){}
-else nl();
-}else{
-var nc=c;
-if(node.dataset&&node.dataset.c)nc=node.dataset.c;
-var isB=node.nodeName==="DIV"||node.nodeName==="P";
-if(isB&&node!==ed&&(cur.length>0||lines.length>0))nl();
-for(var ch=node.firstChild;ch;ch=ch.nextSibling)walk(ch,nc);
+function selectChars(range){
+var a=pointAt(range[0]),b=pointAt(range[1]),r=document.createRange();
+r.setStart(a[0],a[1]);r.setEnd(b[0],b[1]);
+var s=window.getSelection();s.removeAllRanges();s.addRange(r);
 }
+// The color picker takes focus, so the last selection in the box is kept.
+document.addEventListener("selectionchange",function(){
+var s=window.getSelection();if(!s.rangeCount)return;
+var r=s.getRangeAt(0);if(!editor.contains(r.startContainer)||!editor.contains(r.endContainer))return;
+selection=[charOffset(r.startContainer,r.startOffset),charOffset(r.endContainer,r.endOffset)];
+});
+function toRuns(colors){
+var runs=[];
+for(var i=0;i<colors.length;){
+if(!colors[i]){i++;continue}
+var j=i;while(j<colors.length&&colors[j]===colors[i])j++;
+runs.push([i,j,colors[i]]);i=j;
 }
-walk(ed,_color);
-if(cur.length>0)nl();
-for(var i=0;i<lines.length;i++){
-var m=[];
-for(var j=0;j<lines[i].length;j++){
-var s=lines[i][j];
-if(m.length>0&&m[m.length-1].c===s.c)m[m.length-1].t+=s.t;
-else m.push({t:s.t,c:s.c});
-}lines[i]=m;
+return runs;
 }
-return lines;
+function fromRuns(length,runs){
+var colors=new Array(length).fill(null);
+(runs||[]).forEach(function(r){for(var i=Math.max(0,r[0]);i<Math.min(r[1],length);i++)colors[i]=r[2]});
+return colors;
 }
-function loadEditor(lines){
-var ed=document.getElementById("ed");
-ed.textContent="";
-for(var i=0;i<lines.length;i++){
-if(i>0)ed.appendChild(document.createTextNode("\n"));
-for(var j=0;j<lines[i].length;j++){
-var s=lines[i][j],span=document.createElement("span");
-span.dataset.c=s.c;span.style.color=colorHex(s.c);
-span.textContent=s.t;ed.appendChild(span);
+function draft(){var d=readEditor();return {chars:d.chars,text:d.chars.join(""),colors:toRuns(d.colors)}}
+function draftKey(d){return d.text+"\u0001"+JSON.stringify(d.colors)}
+function sendText(){var d=draft();SENT=draftKey(d);update({text:d.text,colors:d.colors})}
+function clearText(){editor.textContent="";selection=[0,0];onText()}
+function onText(){
+redraw();
+if(LIVE){clearTimeout(textTimer);textTimer=setTimeout(sendText,150)}
+}
+function setLive(on){
+LIVE=on;localStorage.setItem("dt-live",on?"1":"0");
+$("send").hidden=on;
+if(on&&draftKey(draft())!==SENT)sendText();
+syncUI();
+}
+function insertText(text){
+var s=window.getSelection(),range=selection;
+if(s.rangeCount&&editor.contains(s.getRangeAt(0).startContainer)){var r=s.getRangeAt(0);range=[charOffset(r.startContainer,r.startOffset),charOffset(r.endContainer,r.endOffset)]}
+var d=readEditor(),added=Array.from(text.replace(/\r/g,""));
+d.chars.splice.apply(d.chars,[range[0],range[1]-range[0]].concat(added));
+d.colors.splice.apply(d.colors,[range[0],range[1]-range[0]].concat(added.map(function(){return null})));
+writeEditor(d.chars,d.colors);selectChars([range[0]+added.length,range[0]+added.length]);onText();
+}
+function colorChars(range,color){
+var d=readEditor();
+for(var i=range[0];i<range[1];i++)if(d.chars[i]!=="\n")d.colors[i]=color;
+writeEditor(d.chars,d.colors);onText();
+}
+function removeColors(){
+var all=selection[0]===selection[1];
+colorChars(all?[0,readEditor().chars.length]:selection,null);
+if(!all)selectChars(selection);
+}
+$("pick").addEventListener("click",function(e){
+if(e.target.id==="pick-color")return;
+if(selection[0]===selection[1]){e.preventDefault();$("hint").textContent="Select some text first, then pick its color.";return}
+var d=readEditor();$("pick-color").value=d.colors[selection[0]]||S.color;$("hint").textContent="";
+});
+$("pick-color").addEventListener("input",function(){
+// Picking the text color itself takes the part back to following the text color.
+var c=this.value.toLowerCase();colorChars(selection,c===S.color.toLowerCase()?null:c);
+});
+$("pick-color").addEventListener("change",function(){selectChars(selection)});
+editor.addEventListener("input",onText);
+editor.addEventListener("keydown",function(e){
+if(e.key!=="Enter")return;
+e.preventDefault();
+if(e.metaKey||e.ctrlKey)sendText();else insertText("\n");
+});
+editor.addEventListener("paste",function(e){e.preventDefault();insertText(e.clipboardData.getData("text/plain"))});
+
+// Dictate: the browser's speech recognition adds each finished sentence to the text.
+var recognition=null;
+function toggleMic(){
+if(recognition){recognition.stop();return}
+var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+if(!SR){$("hint").textContent="This browser can't do speech recognition.";return}
+recognition=new SR();recognition.continuous=true;recognition.interimResults=true;recognition.lang=navigator.language||"en-US";
+recognition.onstart=function(){$("mic").classList.add("dt-on");$("hint").textContent="Listening…"};
+recognition.onresult=function(e){
+var interim="";
+for(var i=e.resultIndex;i<e.results.length;i++){
+var t=e.results[i][0].transcript.trim();
+if(!e.results[i].isFinal){interim+=t;continue}
+var d=readEditor(),sep=d.chars.length&&!/\s/.test(d.chars[d.chars.length-1])?" ":"";
+var added=Array.from(sep+t.charAt(0).toUpperCase()+t.slice(1)+(/[.!?]$/.test(t)?"":"."));
+writeEditor(d.chars.concat(added),d.colors.concat(added.map(function(){return null})));
+onText();
+}
+$("hint").textContent=interim||"Listening…";
+};
+recognition.onerror=function(e){if(e.error!=="no-speech"&&e.error!=="aborted")$("hint").textContent="Speech error: "+e.error};
+recognition.onend=function(){recognition=null;$("mic").classList.remove("dt-on");$("hint").textContent=""};
+recognition.start();
+}
+
+// ---- controls ----
+function bindSeg(id,key,parse){
+$(id).addEventListener("click",function(e){
+var b=e.target.closest("button");if(!b)return;
+var c={};c[key]=parse?parse(b.dataset.v):b.dataset.v;update(c);
+});
+}
+bindSeg("seg-mode","mode");bindSeg("seg-font","font");bindSeg("seg-align","align");
+bindSeg("seg-valign","valign");bindSeg("seg-reverse","reverse",Number);
+function bindRange(id){
+var r=$(id);
+r.addEventListener("input",function(){S[id]=Number(r.value);syncUI();redraw()});
+r.addEventListener("change",function(){var c={};c[id]=Number(r.value);update(c)});
+}
+["scale","offset_x","offset_y","speed"].forEach(bindRange);
+["offset_x","offset_y"].forEach(function(id){$(id+"-val").addEventListener("click",function(){var c={};c[id]=0;update(c)})});
+["color","shadow"].forEach(function(id){
+$(id).addEventListener("input",function(){S[id]=this.value;redraw()});
+$(id).addEventListener("change",function(){var c={};c[id]=this.value;update(c)});
+});
+
+function setSeg(id,value){
+var bs=$(id).querySelectorAll("button");
+for(var i=0;i<bs.length;i++)bs[i].classList.toggle("on",bs[i].dataset.v===String(value));
+}
+function setButton(id,icon,text){
+$(id).innerHTML='<svg class="ic"><use href="#'+icon+'"/></svg>'+text;
+}
+function syncUI(){
+var m=S.mode;
+setSeg("seg-mode",m);setSeg("seg-font",S.font);setSeg("seg-align",S.align);
+setSeg("seg-valign",S.valign);setSeg("seg-reverse",S.reverse);
+$("scale").value=S.scale;$("scale-val").textContent=S.scale+"×";
+$("offset_x").min=-S.w;$("offset_x").max=S.w;$("offset_x").value=S.offset_x;$("offset_x-val").textContent=S.offset_x;
+$("offset_y").min=-S.h;$("offset_y").max=S.h;$("offset_y").value=S.offset_y;$("offset_y-val").textContent=S.offset_y;
+$("speed").value=S.speed;$("speed-val").textContent=S.speed+" px/s";
+$("color").value=S.color;$("shadow").value=S.shadow;
+// Only the settings that move the text in the current mode are shown.
+$("offset-x-box").hidden=m==="h";
+$("valign-box").hidden=m==="v";$("offset-y-box").hidden=m==="v";
+$("motion-box").hidden=m==="s";
+var v=m==="v";
+// Plain text, not spans: the dark theme forces span text white, even on the white selected segment.
+setButton("dir-a",v?"i-up":"i-left",v?"Upwards":"Right to left");
+setButton("dir-b",v?"i-down":"i-right",v?"Downwards":"Left to right");
+$("send").hidden=LIVE;$("live").checked=LIVE;
+$("draft-note").hidden=draftKey(draft())===SENT;
+$("meta").textContent=S.w+"×"+S.h+" · "+S.font.charAt(0).toUpperCase()+S.font.slice(1)+" · "+S.scale+"×";
+}
+
+// ---- layout, mirroring TextLayout in code.py: text is arrays of characters so colors line up ----
+function prepare(chars,lowercase){
+if(!lowercase)return chars;
+return chars.map(function(ch){var l=ch.toLowerCase();return Array.from(l).length===1?l:ch});
+}
+function glyphFor(font,ch){return font.glyphs[ch]||font.glyphs["_"]||null}
+function pixelSet(g,row,col){
+var d=g[row+1];
+if(typeof d==="number")return (d>>(g[0]-col))&1;
+return col<d.length&&d.charAt(col)!=="0";
+}
+function textWidth(chars,font){
+var w=0;chars.forEach(function(ch){var g=glyphFor(font,ch);if(g)w+=g[0]});
+return w;
+}
+function inkBox(chars,font,shadow){
+var l=1e9,t=1e9,r=-1,b=-1,x=0;
+chars.forEach(function(ch){
+var g=glyphFor(font,ch);if(!g)return;
+var rows=Math.min(font.height,g.length-1);
+for(var row=0;row<rows;row++)for(var col=0;col<g[0];col++)if(pixelSet(g,row,col)){
+l=Math.min(l,x+col);r=Math.max(r,x+col+1);t=Math.min(t,row);b=Math.max(b,row+1);
+}
+x+=g[0];
+});
+if(r<0)return null;
+if(shadow){r++;b++}
+return [l,t,r,b];
+}
+function wrap(line,font,maxWidth,shadow){
+var extra=shadow?1:0;
+function fits(a,b){return textWidth(line.slice(a,b),font)+extra<=maxWidth}
+var slices=[],start=0,end=0,wordStart=0,words=line.join("").split(" ");
+words.forEach(function(word){
+var wordEnd=wordStart+Array.from(word).length,candStart=start===end?wordStart:start;
+if(fits(candStart,wordEnd)||(start===end&&wordStart===wordEnd)){start=candStart;end=wordEnd;wordStart=wordEnd+1;return}
+if(start!==end)slices.push([start,end]);
+start=wordStart;end=wordEnd;
+while(end-start>1&&!fits(start,end)){
+var cut=end-1;
+while(cut>start+1&&!fits(start,cut))cut--;
+slices.push([start,cut]);start=cut;
+}
+wordStart=wordEnd+1;
+});
+slices.push([start,end]);
+return slices;
+}
+function alignX(box,align){
+if(align==="right")return -box[2];
+if(align==="center")return -Math.floor((box[0]+box[2])/2);
+return -box[0];
+}
+function placeBlock(lines,font,shadow,align,pitch){
+var placed=[];
+lines.forEach(function(line,i){var box=inkBox(line[0],font,shadow);if(box)placed.push([line[0],line[1],alignX(box,align),i*pitch])});
+return placed;
+}
+function bounds(placed,font,shadow){
+var res=null;
+placed.forEach(function(p){
+var box=inkBox(p[0],font,shadow);if(!box)return;
+box=[box[0]+p[2],box[1]+p[3],box[2]+p[2],box[3]+p[3]];
+res=res?[Math.min(res[0],box[0]),Math.min(res[1],box[1]),Math.max(res[2],box[2]),Math.max(res[3],box[3])]:box;
+});
+return res;
+}
+function render(placed,font,box,shadow){
+var w=Math.max(1,box[2]-box[0]),h=Math.max(1,box[3]-box[1]),px=new Uint8Array(w*h);
+var passes=shadow?[[1,2],[0,null]]:[[0,null]];
+placed.forEach(function(p){
+passes.forEach(function(pass){
+var cursor=p[2]-box[0]+pass[0],y=p[3]-box[1]+pass[0];
+p[0].forEach(function(ch,index){
+var g=glyphFor(font,ch);if(!g)return;
+var value=pass[1]!==null?pass[1]:p[1][index],rows=Math.min(font.height,g.length-1);
+for(var row=0;row<rows;row++){
+var py=y+row;if(py<0||py>=h)continue;
+for(var col=0;col<g[0];col++){var pxx=cursor+col;if(pxx>=0&&pxx<w&&pixelSet(g,row,col))px[py*w+pxx]=value}
+}
+cursor+=g[0];
+});
+});
+});
+return {w:w,h:h,px:px};
+}
+function displayRgb(hex){
+return [1,3,5].map(function(i){var c=parseInt(hex.substr(i,2),16);return c===0?0:Math.max(c,11)});
+}
+function colorDistance(a,b){var x=displayRgb(a),y=displayRgb(b);return (x[0]-y[0])*(x[0]-y[0])+(x[1]-y[1])*(x[1]-y[1])+(x[2]-y[2])*(x[2]-y[2])}
+function colorSlots(runs,length){
+var indexes=new Array(length).fill(1),slots=[];
+runs.forEach(function(r){
+var slot=slots.indexOf(r[2]);
+if(slot<0&&slots.length<MAX_COLORS){slots.push(r[2]);slot=slots.length-1}
+else if(slot<0){slot=0;for(var k=1;k<slots.length;k++)if(colorDistance(slots[k],r[2])<colorDistance(slots[slot],r[2]))slot=k}
+for(var i=Math.max(0,r[0]);i<Math.min(r[1],length);i++)indexes[i]=3+slot;
+});
+return {indexes:indexes,slots:slots};
+}
+function alignedOffset(free,align){
+if(align==="right"||align==="bottom")return free;
+if(align==="center"||align==="middle")return Math.floor(free/2);
+return 0;
+}
+function hasShadow(){return S.shadow.toLowerCase()!=="#000000"}
+function buildScene(font,d){
+var shadow=hasShadow(),scale=S.scale,chars=prepare(d.chars,S.font==="mini");
+var cs=colorSlots(d.colors,chars.length),lines=[],start=0;
+for(var i=0;i<=chars.length;i++)if(i===chars.length||chars[i]==="\n"){lines.push([start,i]);start=i+1}
+var lineH=font.height+1,placed;
+if(S.mode==="h")placed=placeBlock(lines.map(function(l){return [chars.slice(l[0],l[1]),cs.indexes.slice(l[0],l[1])]}),font,shadow,S.align,lineH);
+else{
+var wrapped=[];
+lines.forEach(function(l){
+wrap(chars.slice(l[0],l[1]),font,Math.floor(S.w/scale),shadow).forEach(function(sl){
+wrapped.push([chars.slice(l[0]+sl[0],l[0]+sl[1]),cs.indexes.slice(l[0]+sl[0],l[0]+sl[1])]);
+});
+});
+var pitch=S.mode==="s"?lineH:Math.max(Math.floor(S.h/scale),lineH);
+placed=placeBlock(wrapped,font,shadow,S.align,pitch);
+}
+var box=bounds(placed,font,shadow)||[0,0,1,1],bmp=render(placed,font,box,shadow);
+bmp.bw=bmp.w*scale;bmp.bh=bmp.h*scale;bmp.slots=cs.slots;
+return bmp;
+}
+function horizontalStart(){
+var free=S.w-scene.bw;
+return free<0?S.offset_x:alignedOffset(free,S.align)+S.offset_x;
+}
+function verticalStart(){
+var free=S.h-scene.bh;
+return free<0?free+S.offset_y:alignedOffset(free,S.valign)+S.offset_y;
+}
+function resetMotion(){
+if(S.mode==="h")position=S.reverse?S.w:-scene.bw;
+else if(S.mode==="v")position=S.reverse?S.h:-scene.bh;
+}
+
+// ---- drawing ----
+var DOT=8,grid=null;
+function fontFor(name,text,done){
+var f=FONTS[name]||(FONTS[name]={height:0,glyphs:{},asked:{}});
+var need="";
+for(var ch of text+"_")if(!f.asked[ch]){f.asked[ch]=1;need+=ch}
+if(!need&&f.height){done(f);return}
+fetch("/glyphs?font="+name+"&c="+encodeURIComponent(need)).then(function(r){return r.json()}).then(function(j){
+// Replies can land out of order, so redraw from the current text with the scene forced stale.
+f.height=j.height;for(var k in j.glyphs)f.glyphs[k]=j.glyphs[k];sceneKey="";redraw();
+}).catch(function(){for(var ch of need)delete f.asked[ch]});
+}
+function redraw(){
+if(!S)return;
+editor.style.color=S.color;
+var d=draft(),text=prepare(d.chars,S.font==="mini").join("");
+$("draft-note").hidden=draftKey(d)===SENT;
+fontFor(S.font,text,function(font){
+var key=[draftKey(d),S.mode,S.font,S.scale,S.align,hasShadow()].join("\u0001");
+if(key!==sceneKey){scene=buildScene(font,d);sceneKey=key;resetMotion()}
+else if(S.mode!=="s"&&scene.dir!==S.reverse+S.mode)resetMotion();
+scene.dir=S.reverse+S.mode;
+paint();
+});
+}
+function paint(){
+var c=$("preview"),W=S.w,H=S.h;
+if(c.width!==W*DOT||c.height!==H*DOT){c.width=W*DOT;c.height=H*DOT;grid=null}
+var ctx=c.getContext("2d");
+if(!grid){
+grid=document.createElement("canvas");grid.width=c.width;grid.height=c.height;
+var g=grid.getContext("2d");g.fillStyle="#050505";g.fillRect(0,0,grid.width,grid.height);g.fillStyle="#161616";
+for(var y=0;y<H;y++)for(var x=0;x<W;x++){g.beginPath();g.arc(x*DOT+DOT/2,y*DOT+DOT/2,DOT*.36,0,6.2832);g.fill()}
+}
+ctx.drawImage(grid,0,0);
+if(!scene)return;
+var gx=S.mode==="h"?Math.trunc(position):horizontalStart();
+var gy=S.mode==="v"?Math.trunc(position):verticalStart();
+var colors=[null,S.color,S.shadow].concat(scene.slots),s=S.scale;
+for(var by=0;by<scene.h;by++)for(var bx=0;bx<scene.w;bx++){
+var v=scene.px[by*scene.w+bx];if(!v)continue;
+ctx.fillStyle=colors[v];
+for(var j=0;j<s;j++){var y=gy+by*s+j;if(y<0||y>=H)continue;
+for(var i=0;i<s;i++){var x=gx+bx*s+i;if(x<0||x>=W)continue;
+ctx.beginPath();ctx.arc(x*DOT+DOT/2,y*DOT+DOT/2,DOT*.4,0,6.2832);ctx.fill();
 }}
 }
-function clearEd(){
-document.getElementById("ed").textContent="";
-clearTimeout(_t);clearTimeout(_ts);
-twPost(true);
 }
-// Dictate: the browser's speech recognition sends each finished sentence to the
-// display, which word-wraps it and scrolls; the editor then mirrors the result.
-var _listening=false,_rec=null;
-function say(t){
-fetch("/say?t="+encodeURIComponent(t),{method:"POST"})
-.then(function(r){return r.json()})
-.then(function(d){clearTimeout(_t);clearTimeout(_ts);loadEditor(d.tw);applyInfo(d)});
+function tick(now){
+if(S&&scene&&S.mode!=="s"){
+var seconds=Math.min((now-(lastFrame||now))/1000,.1),screen=S.mode==="h"?S.w:S.h,block=S.mode==="h"?scene.bw:scene.bh;
+if(S.reverse){position-=S.speed*seconds;if(position<=-block)position+=screen+block}
+else{position+=S.speed*seconds;if(position>=screen)position-=screen+block}
+paint();
 }
-function toggleMic(){
-var btn=document.getElementById("mic"),st=document.getElementById("micstatus");
-if(_listening){stopMic();return}
-var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-if(!SR){st.textContent="Speech recognition not supported in this browser.";return}
-_rec=new SR();_rec.continuous=false;_rec.interimResults=true;_rec.lang=navigator.language||"en-US";
-var pending="";
-_rec.onstart=function(){_listening=true;pending="";btn.className="mic-btn mic-on";btn.innerHTML="&#128308; Listening\u2026";st.textContent="Listening ("+_rec.lang+")"};
-_rec.onresult=function(e){var full="";for(var i=0;i<e.results.length;i++)full+=e.results[i][0].transcript;pending=full;st.textContent=full};
-_rec.onerror=function(e){st.textContent="Error: "+e.error;if(e.error!=="no-speech"&&e.error!=="aborted")stopMic()};
-_rec.onend=function(){if(pending){say(pending);pending=""}if(_listening)_rec.start()};
-_rec.start();
+lastFrame=now;requestAnimationFrame(tick);
 }
-function stopMic(){
-_listening=false;
-if(_rec){_rec.stop();_rec=null}
-var btn=document.getElementById("mic");
-btn.className="mic-btn mic-off";btn.innerHTML="&#127908; Dictate";
-document.getElementById("micstatus").textContent="Stopped";
-}
-function twPost(save){
-fetch("/tw"+(save?"?save=1":""),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(serialize())})
-.then(function(r){return r.json()}).then(applyInfo);
-}
-// Live render shortly after typing; flash is only written once typing pauses.
-function twSend(){
-clearTimeout(_t);clearTimeout(_ts);
-_t=setTimeout(function(){twPost(false)},50);
-_ts=setTimeout(function(){twPost(true)},2000);
-}
-function applyInfo(d){
-_w=d.w;_h=d.h;_font=d.font;
-document.getElementById("info").textContent=_w+"x"+_h+" | ~"+d.cols+" cols x "+d.rows+" rows | font: "+d.font;
-drawPreview(d.rows);
-}
-function twInfo(){fetch("/info").then(function(r){return r.json()}).then(applyInfo)}
-function drawPreview(rows){
-var cvs=document.getElementById("cvs");
-cvs.width=_w;cvs.height=_h;
-var ctx=cvs.getContext("2d");
-ctx.fillStyle="#000";ctx.fillRect(0,0,_w,_h);
-ctx.fillStyle="#222";
-var fh=Math.floor(_h/rows);
-for(var i=1;i<rows;i++)ctx.fillRect(0,i*fh,_w,1);
-}
-document.getElementById("ed").addEventListener("input",twSend);
-document.getElementById("twpick").addEventListener("change",function(){setColor(this.value)});
-fetch("/info").then(function(r){return r.json()}).then(function(d){
-setFontUI(d.font);setDirUI(d.reverse);setAlignUI(d.align);setModeUI(d.mode);
-loadEditor(d.tw);document.getElementById("ed").style.color=colorHex(_color);applyInfo(d);
+
+fetch("/state").then(function(r){return r.json()}).then(function(j){
+S=j;var chars=Array.from(S.text);writeEditor(chars,fromRuns(chars.length,S.colors));SENT=draftKey(draft());
+syncUI();redraw();setStatus("saved","Saved");
+requestAnimationFrame(tick);
 });
 </script>
