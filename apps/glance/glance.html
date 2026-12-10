@@ -1,6 +1,6 @@
 <header class="brand-header">
 <div class="brand-lockup">
-<svg class="brand-mark" viewBox="0 0 30 30" aria-hidden="true"><rect width="30" height="30" rx="8" fill="#000"/><rect x="6" y="8" width="5" height="5" rx="1" fill="#ff8a1f"/><line x1="13.5" y1="9" x2="24" y2="9" stroke="#fff" stroke-width="2" stroke-linecap="round"/><line x1="13.5" y1="12.5" x2="21" y2="12.5" stroke="#fff" stroke-width="2" stroke-linecap="round"/><line x1="6" y1="17" x2="24" y2="17" stroke="#ff8a1f" stroke-width="2" stroke-linecap="round"/><line x1="6" y1="21.5" x2="19" y2="21.5" stroke="#ff8a1f" stroke-width="2" stroke-linecap="round"/></svg>
+<span class="brand-mark" id="logo"></span>
 <span class="brand-name">Matrix<b>BOX</b> <span>Glance</span></span>
 </div>
 <a class="app-close" href="/exit" title="Exit app" aria-label="Exit app">&times;</a>
@@ -9,7 +9,7 @@
 <div class="card">
 <div class="section-title">Pages</div>
 <div class="chips" id="pages"></div>
-<p class="hint">Tap a name to show that page now; the tick turns it on or off in the rotation. The button on the board also goes to the next page.</p>
+<p class="hint">Tap a name to show that page now; the tick turns it on or off in the rotation. On the board: a quick press on the button = next page, a long press = leave the app.</p>
 <label style="margin-top:14px">Seconds per page</label>
 <div class="seg" id="secs"></div>
 </div>
@@ -18,19 +18,13 @@
 <div class="section-title">Look</div>
 <label>Colours</label>
 <div class="schemes" id="schemes"></div>
-<label style="margin-top:14px">Brightness</label>
-<div class="seg" id="bright"></div>
+<label style="margin-top:14px">Brightness <span class="lbl-note" id="bval"></span></label>
+<input type="range" id="bright" min="1" max="10" step="1" class="slider">
 <label style="margin-top:14px">Clock</label>
 <div class="seg">
 <button id="c_seg" onclick="sc('seg')">Segment</button>
 <button id="c_big" onclick="sc('big')">Big</button>
 <button id="c_tall" onclick="sc('tall')">Tall</button>
-</div>
-<div class="toggle-row" style="margin-top:10px"><span class="toggle-label">Unlit segments behind the digits</span><input type="checkbox" id="ghost" onchange="p('ghost='+(this.checked?1:0))"></div>
-<label>Text font</label>
-<div class="seg">
-<button id="f_compact" onclick="sf('compact')">Compact</button>
-<button id="f_small" onclick="sf('small')">Small</button>
 </div>
 <label style="margin-top:14px">Language</label>
 <div class="seg">
@@ -41,8 +35,8 @@
 
 <div class="card">
 <div class="section-title">Weather</div>
-<label>Place</label>
-<div class="form-row"><div class="col"><input class="form-control" id="city"></div><button class="btn btn-sm" onclick="setCity()">Find</button></div>
+<label>Place <span class="lbl-note">type, then pick from the list</span></label>
+<div class="place"><input class="form-control" id="city" autocomplete="off" placeholder="Type a town or city"><div class="sugg" id="sugg"></div></div>
 <p class="hint" id="wxinfo"></p>
 </div>
 
@@ -78,6 +72,13 @@ label{display:block;font-size:.67rem;color:var(--muted);text-transform:uppercase
 .sch .sw{display:flex;gap:3px}.sch .sw i{flex:1;height:12px;border-radius:3px}
 .toggle-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:4px 0 10px}
 .toggle-row .toggle-label{font-size:.85rem;color:var(--text);font-weight:500}
+.slider{width:100%;accent-color:var(--accent)}
+.place{position:relative}
+.sugg{position:absolute;left:0;right:0;top:40px;z-index:5;background:var(--surface);border:1px solid var(--border);border-radius:10px;box-shadow:var(--shadow);overflow:hidden;display:none}
+.sugg div{padding:9px 12px;cursor:pointer;font-size:.88rem;border-bottom:1px solid var(--border)}
+.sugg div:last-child{border-bottom:none}
+.sugg div small{color:var(--muted);margin-left:6px}
+.sugg div.act,.sugg div:hover{background:var(--surface2)}
 .form-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .form-row .col{flex:1;min-width:120px}
 .form-control{width:100%;height:38px;padding:0 12px;font-size:.88rem}
@@ -88,22 +89,32 @@ var NAMES=["Clock","Weather","Forecast","Calendar"],CFG={};
 function p(d){return fetch("/?"+d,{method:"POST"}).then(function(r){return r.json()})}
 function setOn(prefix,val){document.querySelectorAll("button[id^='"+prefix+"']").forEach(function(b){b.classList.toggle("on",b.id===prefix+val)})}
 function sc(v){p("clock="+v);setOn("c_",v)}
-function sf(v){p("font="+v);setOn("f_",v)}
 function sl(v){p("lang="+v);setOn("l_",v)}
 function segRow(id,vals,key,lab){var el=document.getElementById(id);el.innerHTML=vals.map(function(v){return '<button id="'+id+'_'+v+'">'+(lab?lab(v):v)+'</button>'}).join("");
  vals.forEach(function(v){document.getElementById(id+"_"+v).onclick=function(){p(key+"="+v);setOn(id+"_",v)}})}
 segRow("secs",[0,5,8,12,20,30],"secs",function(v){return v?v+" s":"Off"});
-segRow("bright",[1,2,3,4,5],"brightness");
+var br=document.getElementById("bright");br.oninput=function(){document.getElementById("bval").textContent=br.value+" / 10"};br.onchange=function(){p("brightness="+br.value)};
+(function(){var on={"1,1":1,"1,2":1,"1,3":1,"1,4":1,"1,5":1,"2,2":1,"3,3":1,"4,2":1,"5,1":1,"5,2":1,"5,3":1,"5,4":1,"5,5":1},c="";
+ for(var x=0;x<7;x++)for(var y=0;y<7;y++)c+=on[x+","+y]?'<circle cx="'+(10+x*10)+'" cy="'+(16.3+y*10)+'" r="4.4" fill="#ff8a1f" filter="url(#lg)"/>':'<circle cx="'+(10+x*10)+'" cy="'+(16.3+y*10)+'" r="3.6" fill="#2b2b2b"/>';
+ document.getElementById("logo").innerHTML='<svg viewBox="0 0 80 86.3" width="30" height="32"><defs><filter id="lg" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs><rect x="47.6" y="0" width="20" height="16.1" rx="4" fill="#141414" stroke="#3a3a3a" stroke-width="1.5"/><rect x="0.75" y="7.1" width="78.5" height="78.5" rx="15" fill="#141414" stroke="#3a3a3a" stroke-width="1.5"/>'+c+'</svg>'})();
+var SUG=[],sel=-1,tmr=0,cityIn=document.getElementById("city"),sg=document.getElementById("sugg");
+function showSug(){sg.innerHTML=SUG.map(function(r,i){return '<div data-i="'+i+'"'+(i===sel?' class="act"':'')+'>'+esc(r.name)+'<small>'+esc([r.admin1,r.country].filter(Boolean).join(", "))+'</small></div>'}).join("");sg.style.display=SUG.length?"block":"none";
+ sg.querySelectorAll("div").forEach(function(d){d.onmousedown=function(e){e.preventDefault();pick(SUG[+d.getAttribute("data-i")])}})}
+function esc(s){return String(s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;")}
+cityIn.oninput=function(){clearTimeout(tmr);var q=cityIn.value.trim();if(q.length<2){SUG=[];showSug();return}
+ tmr=setTimeout(function(){fetch("https://geocoding-api.open-meteo.com/v1/search?count=6&language="+(CFG.lang||"sv")+"&name="+encodeURIComponent(q)).then(function(r){return r.json()}).then(function(d){SUG=d.results||[];sel=-1;showSug()}).catch(function(){})},250)};
+cityIn.onkeydown=function(e){if(e.key==="ArrowDown"){sel=Math.min(SUG.length-1,sel+1);showSug();e.preventDefault()}else if(e.key==="ArrowUp"){sel=Math.max(0,sel-1);showSug();e.preventDefault()}else if(e.key==="Enter"&&SUG.length){pick(SUG[Math.max(0,sel)])}else if(e.key==="Escape"){SUG=[];showSug()}};
+cityIn.onblur=function(){setTimeout(function(){SUG=[];showSug()},150)};
+function pick(r){SUG=[];showSug();cityIn.value=r.name;document.getElementById("wxinfo").textContent="Getting the weather for "+r.name+"…";
+ p("city="+encodeURIComponent(r.name)+"&lat="+r.latitude+"&lon="+r.longitude).then(function(d){document.getElementById("wxinfo").textContent=d.error?"Could not set the place":"Weather for "+d.city+" (Open-Meteo)"})}
 function drawPages(){var el=document.getElementById("pages");el.innerHTML=NAMES.map(function(n,i){return '<div class="line-chip'+(CFG.pages[i]?" on":"")+(CFG.page_now===i?" now":"")+'"><input type="checkbox" '+(CFG.pages[i]?"checked":"")+' data-i="'+i+'"><span data-s="'+i+'">'+n+'</span></div>'}).join("");
  el.querySelectorAll("input").forEach(function(c){c.onchange=function(){var i=+c.getAttribute("data-i");CFG.pages[i]=c.checked?1:0;if(!CFG.pages.some(Boolean)){CFG.pages[i]=1;c.checked=true}p("pages="+CFG.pages.join(""));drawPages()}});
  el.querySelectorAll("span").forEach(function(s){s.onclick=function(){CFG.page_now=+s.getAttribute("data-s");p("show="+CFG.page_now);drawPages()}})}
 function drawSchemes(){var el=document.getElementById("schemes");el.innerHTML=CFG.schemes.map(function(s){return '<button class="sch'+(s[0]===CFG.scheme?" on":"")+'" data-k="'+s[0]+'">'+s[1]+'<span class="sw">'+s.slice(2).map(function(c){return '<i style="background:'+c+'"></i>'}).join("")+'</span></button>'}).join("");
  el.querySelectorAll(".sch").forEach(function(b){b.onclick=function(){CFG.scheme=b.getAttribute("data-k");p("scheme="+CFG.scheme);drawSchemes()}})}
-function setCity(){var c=document.getElementById("city").value.trim();if(!c)return;document.getElementById("wxinfo").textContent="Looking up "+c+"…";
- p("city="+encodeURIComponent(c)).then(function(d){document.getElementById("wxinfo").textContent=d.error?"Place not found":"Weather for "+d.city;if(d.city)document.getElementById("city").value=d.city})}
 function saveEv(){fetch("/events",{method:"POST",body:document.getElementById("events").value}).then(function(){if(window._toast)_toast("Events saved")})}
 fetch("/settings").then(function(r){return r.json()}).then(function(d){CFG=d;drawPages();drawSchemes();
- setOn("secs_",d.secs);setOn("bright_",d.brightness);setOn("c_",d.clock);setOn("f_",d.font);setOn("l_",d.lang);
- document.getElementById("ghost").checked=!!d.ghost;document.getElementById("city").value=d.city;document.getElementById("events").value=d.events;
+ setOn("secs_",d.secs);br.value=d.brightness;br.oninput();setOn("c_",d.clock);setOn("l_",d.lang);
+ document.getElementById("city").value=d.city;document.getElementById("events").value=d.events;
  document.getElementById("wxinfo").textContent=d.weather_err?"Weather: "+d.weather_err:"Weather for "+d.city+" (Open-Meteo)"});
 </script>

@@ -15,7 +15,7 @@ def ticks_diff(a, b):
     return ((a - b + 0x10000000) & 0x1FFFFFFF) - 0x10000000
 
 # Glance (draft): clock, weather, forecast and calendar on one board, page by page.
-# Made for the XS (64x32). The button: short press = next page, long press = leave the app.
+# Made for the XS (64x32). The button: a quick press = next page, a long press (0.8 s) = leave the app.
 
 microcontroller.cpu.frequency = 160000000
 DISP_W = settings["width"]
@@ -45,11 +45,12 @@ try:
     with open(CFG_FILE) as f: cfg = json.loads(f.read())
 except: cfg = {}
 cfg.setdefault("scheme", "amber")
-cfg.setdefault("brightness", 2)
+cfg.setdefault("brightness", 4)       # 1-10 (the page has a slider)
+if cfg.get("bscale") != 10: cfg["brightness"] = min(10, cfg["brightness"] * 2); cfg["bscale"] = 10   # v0.1 used 1-5
 cfg.setdefault("lang", "sv")
 cfg.setdefault("clock", "seg")          # seg, big, tall
-cfg.setdefault("ghost", 1)              # unlit segments behind the segment clock
-cfg.setdefault("font", "compact")       # text font: compact or small
+cfg.pop("ghost", None)
+cfg.pop("font", None)                  # text is always Compact (Mini for the small print)
 cfg.setdefault("secs", 8)               # seconds per page; 0 = only the button changes page
 cfg.setdefault("pages", [1, 1, 1, 1])
 cfg.setdefault("city", "Stockholm")
@@ -65,7 +66,7 @@ def save_cfg():
     except Exception as e: print("save:", e)
 
 def _scale(rgb24, k=1.0):
-    b = min(5, max(1, int(cfg["brightness"]))) / 5 * k
+    b = min(10, max(1, int(cfg["brightness"]))) / 10 * k
     out = [int(((rgb24 >> s) & 255) * b) for s in (16, 8, 0)]
     m = max(out)
     if 0 < m < 16: out = [v * 16 // m for v in out]      # never darker than the panel's lowest step
@@ -111,7 +112,7 @@ def font(name):
     _FONTS[name] = f
     return f
 
-def tfont(): return font("small" if cfg["font"] == "small" else "compact")
+def tfont(): return font("compact")
 
 def _ch(f, ch):
     if ch in f and isinstance(f[ch][1], int): return ch
@@ -284,7 +285,7 @@ def fetch_weather():
     try:
         url = ("https://api.open-meteo.com/v1/forecast?latitude=" + str(cfg["lat"]) + "&longitude=" + str(cfg["lon"]) +
                "&current=temperature_2m,apparent_temperature,weather_code,is_day"
-               "&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=4")
+               "&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=5")
         r = requests.get(url, timeout=10)
         if not clock["utc"]:
             utc, off = parse_http_date(r.headers.get("date", ""))
@@ -302,12 +303,6 @@ def fetch_weather():
         weather["err"] = str(e)
         print("Weather:", e)
     gc.collect()
-
-def geocode(city):
-    r = requests.get("https://geocoding-api.open-meteo.com/v1/search?count=1&format=json&name=" + city.replace(" ", "+"), timeout=10)
-    j = r.json(); r.close()
-    g = j["results"][0]
-    return g["name"], g["latitude"], g["longitude"]
 
 def deg(v): return str(int(v + 0.5) if v >= 0 else -int(-v + 0.5))
 
@@ -381,9 +376,6 @@ def draw_clock(t):
         x = (DISP_W - text_w(s, f)) // 2
         y = 0 if st == "seg" else 1
         for ch in s:
-            if st == "seg" and cfg["ghost"] and ch != ":":
-                g = glyph(f, "8", C_GHOST)
-                if g: _blit(bmp, g, x, y)
             g = glyph(f, ch, C_MAIN)
             if g is None: continue
             if ch != ":" or blink: _blit(bmp, g, x, y)
@@ -412,14 +404,17 @@ def draw_weather(t):
 def draw_forecast(t):
     if not weather["ok"]: return
     mini, f = font("mini"), font("compact")
-    cw = DISP_W // 3
-    for i, (day, mx, mn, code) in enumerate(weather["days"][1:4]):
-        cx = i * cw + cw // 2 + 1
+    n = 4
+    cw = DISP_W // n
+    for i, (day, mx, mn, code) in enumerate(weather["days"][1:1 + n]):
+        cx = i * cw + cw // 2
         try: wd = (_days(int(day[:4]), int(day[5:7]), int(day[8:10])) + 4) % 7
         except: wd = 0
         text_c(bmp, tx()["days"][wd], cx, 0, C_ACC, mini)
         icon(bmp, True, ICON8_OF[wmo(code, 1)[1]], cx - 4, 7)
-        text_c(bmp, deg(mx) + "°", cx, 16, C_MAIN, f)
+        s = deg(mx) + "°"
+        if text_w(s, f) > cw: s = deg(mx)           # "-10°" does not fit a 16 px column
+        text_c(bmp, s, cx, 16, C_MAIN, f)
         text_c(bmp, deg(mn) + "°", cx, 26, C_SEC, mini)
 
 def draw_calendar(t, first):
@@ -506,24 +501,21 @@ def post(request):
     q = request.params
     pal = refetch = False
     if "scheme" in q and q["scheme"] in SCHEMES: cfg["scheme"] = q["scheme"]; pal = True
-    if "brightness" in q: cfg["brightness"] = _int(q["brightness"], 1, 5, 2); pal = True
+    if "brightness" in q: cfg["brightness"] = _int(q["brightness"], 1, 10, 4); pal = True
     if "lang" in q and q["lang"] in TXT: cfg["lang"] = q["lang"]
     if "clock" in q and q["clock"] in ("seg", "big", "tall"): cfg["clock"] = q["clock"]
-    if "ghost" in q: cfg["ghost"] = 1 if q["ghost"] == "1" else 0
-    if "font" in q and q["font"] in ("compact", "small"): cfg["font"] = q["font"]
     if "secs" in q: cfg["secs"] = _int(q["secs"], 0, 120, 8)
     if "pages" in q:
         pg = [1 if c == "1" else 0 for c in q["pages"][:4]]
         if len(pg) == 4 and sum(pg): cfg["pages"] = pg
     if "show" in q:
         state["page"] = _int(q["show"], 0, 3, 0); state["since"] = time.monotonic()
-    if "city" in q:
+    if "lat" in q and "lon" in q:
         try:
-            name, lat, lon = geocode(ampule.url_decoder(q["city"]).strip())
-            cfg["city"], cfg["lat"], cfg["lon"] = name, lat, lon
+            cfg["lat"], cfg["lon"] = round(float(q["lat"]), 4), round(float(q["lon"]), 4)
+            cfg["city"] = ampule.url_decoder(q.get("city", "")).strip()[:40] or "?"
             refetch = True
-        except Exception as e:
-            return (200, {}, json.dumps({"error": "not found"}))
+        except: return (200, {}, json.dumps({"error": "bad place"}))
     if pal: setup_palette()
     _GL.clear()
     if refetch: fetch_weather()
