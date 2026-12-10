@@ -380,12 +380,12 @@ def draw_clock(t):
             if g is None: continue
             if ch != ":" or blink: _blit(bmp, g, x, y)
             x += g.width
-    y = 25
-    mini = font("mini")
+    y = 25                                    # bottom line in Compact: weather and date
+    f = tfont()
     if weather["ok"]:
         x = icon(bmp, True, ICON8_OF[wmo(weather["code"], weather["day"])[1]], 0, y)
-        text(bmp, deg(weather["temp"]) + "°", x + 1, y + 1, C_SEC, mini)
-    if st != "tall": text_r(bmp, date_str(t), DISP_W, y + 1, C_ACC, mini)
+        text(bmp, deg(weather["temp"]) + "°", x + 1, y, C_SEC, f)
+    if st != "tall": text_r(bmp, date_str(t), DISP_W, y, C_ACC, f)
 
 def draw_weather(t):
     mini = font("mini")
@@ -418,34 +418,27 @@ def draw_forecast(t):
         text_c(bmp, deg(mn) + "°", cx, 26, C_SEC, mini)
 
 def draw_calendar(t, first):
-    mini, f = font("mini"), tfont()
+    # four Compact lines: date, time of the next event, its title (scrolls if long), the event after it
+    f = tfont()
     x = icon(bmp, True, "calendar", 0, 0)
     text(bmp, date_str(t), x + 2, 0, C_ACC, f)
     nowm = t["h"] * 60 + t["min"]
     left = [e for e in events_on(t) if e[0] > nowm - 30]          # an event that began < 30 min ago still shows
+    if first: drop_scroll()
     if not left:
-        text(bmp, tx()["none"], 0, 12, C_SEC, mini)
-        tmr = split_time((t["days"] + 1) * 86400)
-        ev = events_on(tmr)
+        text(bmp, tx()["none"], 0, 8, C_SEC, f)
+        ev = events_on(split_time((t["days"] + 1) * 86400))
         if ev:
-            text(bmp, tx()["tomorrow"] + " " + hm(ev[0][0] // 60, ev[0][0] % 60), 0, 19, C_DIM if cfg["scheme"] != "minimal" else C_SEC, mini)
-            text(bmp, ev[0][1], 0, 25, C_SEC, f)
-        if first: drop_scroll()
+            text(bmp, tx()["tomorrow"] + " " + hm(ev[0][0] // 60, ev[0][0] % 60), 0, 16, C_GOOD, f)
+            text(bmp, ev[0][1], 0, 24, C_MAIN, f)
         return
     m, title = left[0]
-    d = m - nowm
-    rel = tx()["now"] if d <= 0 else (tx()["in"] + " " + (str(d // 60) + ":" + ("0" if d % 60 < 10 else "") + str(d % 60) if d >= 60 else str(d) + " min"))
-    text(bmp, hm(m // 60, m % 60), 0, 10, C_GOOD, mini)
-    text_r(bmp, rel, DISP_W, 10, C_SEC, mini)
-    if text_w(title, f) <= DISP_W:
-        text(bmp, title, 0, 16, C_MAIN, f)
-        if first: drop_scroll()
-    elif first:
-        scroll_title(title, 16, C_MAIN, f)
+    text(bmp, hm(m // 60, m % 60), 0, 8, C_GOOD, f)
+    if text_w(title, f) <= DISP_W: text(bmp, title, 0, 16, C_MAIN, f)
+    elif first: scroll_title(title, 16, C_MAIN, f)
     if len(left) > 1:
         m2, t2 = left[1]
-        x = text(bmp, hm(m2 // 60, m2 % 60), 0, 26, C_SEC, mini)
-        text(bmp, " " + t2, x, 26, C_SEC, mini)
+        text(bmp, hm(m2 // 60, m2 % 60) + " " + t2, 0, 24, C_SEC, f)
 
 def redraw(first=False):
     loc = local_now()
