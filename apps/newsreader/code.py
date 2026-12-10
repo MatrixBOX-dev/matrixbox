@@ -5,7 +5,7 @@ from check_button import check_if_button_pressed
 from load_screen import *
 try: import bitmaptools
 except: bitmaptools = None
-try: from font_compact import font_compact    # (draft fonts kept in the app's folder for now)
+try: from font_compact import font_compact    # (the app's own fonts, in its folder; Small if missing)
 except ImportError: font_compact = font_small
 try: from font_bold import font_bold
 except ImportError: font_bold = font_small
