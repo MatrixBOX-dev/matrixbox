@@ -25,14 +25,14 @@
 <div class="card">
 <div class="section-title">Weather</div>
 <label>Place <span class="lbl-note">type, then pick from the list</span></label>
-<div class="place"><input class="form-control" id="city" autocomplete="off" placeholder="Type a town or city"><div class="sugg" id="sugg"></div></div>
+<div class="place"><input type="text" class="form-control" id="city" autocomplete="off" placeholder="Type a town or city"><div class="sugg" id="sugg"></div></div>
 <p class="hint" id="wxinfo"></p>
 </div>
 
 <div class="card">
 <div class="section-title">Calendar</div>
 <label>Calendar link <span class="lbl-note">private iCal address (.ics)</span></label>
-<div class="form-row"><div class="col"><input class="form-control" id="ical" autocomplete="off" spellcheck="false" placeholder="https://calendar.google.com/calendar/ical/…/basic.ics"></div>
+<div class="form-row"><div class="col"><input type="url" class="form-control" id="ical" autocomplete="off" spellcheck="false" placeholder="https://calendar.google.com/calendar/ical/…/basic.ics"></div>
 <button class="btn btn-sm" onclick="saveIcal()">Connect</button></div>
 <p class="hint" id="icalinfo"></p>
 <details class="howto"><summary>Where do I find the link?</summary>
@@ -83,6 +83,10 @@ label{display:block;font-size:.67rem;color:var(--muted);text-transform:uppercase
 .form-row .col{flex:1;min-width:120px}
 .form-control,.page input[type=text]{width:100%;height:38px;padding:0 12px;font-size:.85rem}
 .howto{margin-top:6px;font-size:.8rem;color:var(--muted)}.howto summary{cursor:pointer;color:var(--accent);font-weight:600;text-transform:none;letter-spacing:0;font-size:.8rem;list-style:revert}.howto p{margin:6px 0}
+.form-control{box-sizing:border-box;border:1.5px solid var(--border);border-radius:var(--r);background:var(--surface2);color:var(--text);box-shadow:none;outline:none;-webkit-appearance:none;appearance:none;transition:border-color .15s,box-shadow .15s}
+.form-control::placeholder{color:var(--muted);opacity:.8}
+.form-control:hover{border-color:var(--muted)}
+details.howto>summary,details.howto[open]>summary{color:var(--accent)}html.dark details.howto>summary{color:var(--accent)!important}
 .form-control:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(255,138,31,.2)}
 textarea.form-control{height:auto;padding:8px 12px;font:inherit;font-size:.85rem;line-height:1.5}
 .btn{height:38px;padding:0 16px;font-size:.85rem}
