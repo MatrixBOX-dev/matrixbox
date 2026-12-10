@@ -342,7 +342,7 @@ def events_on(t):
 bmp = displayio.Bitmap(DISP_W, DISP_H, 16)
 screen = displayio.Group()
 screen.append(displayio.TileGrid(bmp, pixel_shader=palette))
-scroll = {"tg": None, "w": 0, "x": 0}
+scroll = {"tg": None, "w": 0, "x": 0, "full": None, "win": None}
 state = {"page": 0, "since": 0.0, "drawn": "", "msg": ""}
 
 def drop_scroll():
@@ -350,18 +350,29 @@ def drop_scroll():
         for i in range(len(screen)):
             if screen[i] is scroll["tg"]:
                 screen.pop(i); break
-    scroll["tg"] = None
+    scroll["tg"] = scroll["full"] = scroll["win"] = None
 
-def scroll_title(s, y, c, f):
-    """A title wider than the board scrolls in its own strip, as two copies end to end."""
+def scroll_title(s, x0, y, c, f):
+    """Text wider than the space from x0 to the right edge scrolls there: the whole text is drawn
+    once (two copies end to end) and a window onto it moves one pixel per step."""
     drop_scroll()
     w = text_w(s, f)
     gap = 24
-    b = displayio.Bitmap(w + gap + DISP_W, f["fontheight"], 16)
-    text(b, s, 0, 0, c, f); text(b, s, w + gap, 0, c, f)
-    tg = displayio.TileGrid(b, pixel_shader=palette, x=0, y=y)
+    full = displayio.Bitmap(w + gap + DISP_W, f["fontheight"], 16)
+    text(full, s, 0, 0, c, f); text(full, s, w + gap, 0, c, f)
+    win = displayio.Bitmap(DISP_W - x0, f["fontheight"], 16)
+    tg = displayio.TileGrid(win, pixel_shader=palette, x=x0, y=y)
     screen.append(tg)
-    scroll.update({"tg": tg, "w": w + gap, "x": 0})
+    scroll.update({"tg": tg, "w": w + gap, "x": 0, "full": full, "win": win})
+    scroll_show()
+
+def scroll_show():
+    full, win, off = scroll["full"], scroll["win"], scroll["x"]
+    if bitmaptools:
+        bitmaptools.blit(win, full, 0, 0, x1=off, y1=0, x2=off + win.width, y2=win.height)
+    else:
+        for yy in range(win.height):
+            for xx in range(win.width): win[xx, yy] = full[off + xx, yy]
 
 def draw_clock(t):
     st = cfg["clock"]
@@ -388,18 +399,20 @@ def draw_clock(t):
     if st != "tall": text_r(bmp, date_str(t), DISP_W, y, C_ACC, f)
 
 def draw_weather(t):
-    mini = font("mini")
+    f = tfont()
     if not weather["ok"]:
-        text(bmp, "...", 2, 2, C_MAIN, tfont()); return
+        text(bmp, "...", 2, 2, C_MAIN, f); return
     kind, ic = wmo(weather["code"], weather["day"])
     icon(bmp, False, ic, 0, 0)
     x = text(bmp, deg(weather["temp"]), 17, 0, C_MAIN, font("large"))
     ring(bmp, x + 1, 1, C_MAIN)
     d0 = weather["days"][0]
-    text_r(bmp, deg(d0[1]) + "°", DISP_W, 1, C_GOOD, mini)
-    text_r(bmp, deg(d0[2]) + "°", DISP_W, 7, C_SEC, mini)
-    text(bmp, tx()["wx"][kind], 1, 16, C_ACC, tfont())
-    text(bmp, tx()["feels"] + " " + deg(weather["feels"]) + "°", 1, 26, C_SEC, mini)
+    hi, lo = deg(d0[1]) + "°", deg(d0[2]) + "°"
+    lab = text_w("max " + hi, f) <= DISP_W - x - 6 and text_w("min " + lo, f) <= DISP_W - x - 6
+    text_r(bmp, ("max " if lab else "") + hi, DISP_W, 0, C_GOOD, f)      # today's highest and lowest
+    text_r(bmp, ("min " if lab else "") + lo, DISP_W, 8, C_SEC, f)
+    text(bmp, tx()["wx"][kind], 1, 16, C_ACC, f)
+    text(bmp, tx()["feels"] + " " + deg(weather["feels"]) + "°", 1, 24, C_SEC, f)
 
 def draw_forecast(t):
     if not weather["ok"]: return
@@ -418,27 +431,30 @@ def draw_forecast(t):
         text_c(bmp, deg(mn) + "°", cx, 26, C_SEC, mini)
 
 def draw_calendar(t, first):
-    # four Compact lines: date, time of the next event, its title (scrolls if long), the event after it
+    # Compact lines: the date, then one event per line ("16:00 Tandläkare"); the next event is
+    # brighter and its title scrolls if it is too long, the ones after it are cut at the edge
     f = tfont()
     x = icon(bmp, True, "calendar", 0, 0)
     text(bmp, date_str(t), x + 2, 0, C_ACC, f)
     nowm = t["h"] * 60 + t["min"]
     left = [e for e in events_on(t) if e[0] > nowm - 30]          # an event that began < 30 min ago still shows
     if first: drop_scroll()
+    y = 8
     if not left:
-        text(bmp, tx()["none"], 0, 8, C_SEC, f)
+        text(bmp, tx()["none"], 0, y, C_SEC, f)
+        y += 8
         ev = events_on(split_time((t["days"] + 1) * 86400))
-        if ev:
-            text(bmp, tx()["tomorrow"] + " " + hm(ev[0][0] // 60, ev[0][0] % 60), 0, 16, C_GOOD, f)
-            text(bmp, ev[0][1], 0, 24, C_MAIN, f)
-        return
-    m, title = left[0]
-    text(bmp, hm(m // 60, m % 60), 0, 8, C_GOOD, f)
-    if text_w(title, f) <= DISP_W: text(bmp, title, 0, 16, C_MAIN, f)
-    elif first: scroll_title(title, 16, C_MAIN, f)
-    if len(left) > 1:
-        m2, t2 = left[1]
-        text(bmp, hm(m2 // 60, m2 % 60) + " " + t2, 0, 24, C_SEC, f)
+        if ev: text(bmp, tx()["tomorrow"], 0, y, C_ACC, f); y += 8
+        left, first_c = ev, C_SEC
+    else: first_c = C_MAIN
+    for i, (m, title) in enumerate(left):
+        if y + 7 > DISP_H: break
+        x = text(bmp, hm(m // 60, m % 60), 0, y, C_GOOD if i == 0 and first_c == C_MAIN else C_SEC, f) + 3
+        if i == 0 and first_c == C_MAIN and text_w(title, f) > DISP_W - x:
+            if first: scroll_title(title, x, y, C_MAIN, f)
+        else:
+            text(bmp, title, x, y, first_c if i == 0 else C_SEC, f)
+        y += 8
 
 def redraw(first=False):
     loc = local_now()
@@ -553,7 +569,7 @@ while load_settings.app_running:
     if scroll["tg"] is not None and ticks_diff(t, last_scroll) >= SCROLL_MS:
         last_scroll = t
         scroll["x"] = (scroll["x"] + 1) % scroll["w"]
-        scroll["tg"].x = -scroll["x"]
+        scroll_show()
         display.refresh()
     now = time.monotonic()
     loc = local_now()
