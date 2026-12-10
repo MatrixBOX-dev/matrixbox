@@ -30,7 +30,7 @@ PAGES = ("clock", "weather", "forecast", "calendar")
 #   accent    names and dates: date under the clock, weather words, weekdays, calendar date, rain/snow
 #   highlight what to look at: today's "max", event times, sun and lightning
 # Colours are written as they should LOOK; _scale() turns them into LED values.
-# Candidates A-M of glance-palettes-choose.png, in that order.
+# The candidates of glance-palettes-choose.png, in that order (K Royal removed).
 SCHEMES = {
     "brand":   ("MatrixBOX",      0xffffff, 0x8c8c8c, 0xff6a00, 0xffc400),
     "airport": ("Airport",        0xffcc00, 0x9a9a9a, 0xffffff, 0x00b4ff),
@@ -42,11 +42,10 @@ SCHEMES = {
     "night":   ("Night Red",      0xff2200, 0xa01400, 0xff5a00, 0xff9a00),
     "signal":  ("Signal",         0xffffff, 0x8c8c8c, 0x2aff6a, 0xff3a2a),
     "cyber":   ("Cyber",          0x00ffff, 0x1a8c8c, 0xff2aff, 0xffff00),
-    "royal":   ("Royal",          0xffffff, 0x7a78c8, 0x9a6aff, 0xffc400),
     "candy":   ("Candy",          0xffe8d6, 0xb49ae6, 0x6effc0, 0xff7aa0),
     "ocean":   ("Ocean",          0xe6faff, 0x4a8aa0, 0x00d2c8, 0xff8a50),
 }
-SCHEME_ORDER = ("brand", "airport", "green", "ice", "neon", "forest", "minimal", "night", "signal", "cyber", "royal", "candy", "ocean")
+SCHEME_ORDER = ("brand", "airport", "green", "ice", "neon", "forest", "minimal", "night", "signal", "cyber", "candy", "ocean")
 C_BG, C_MAIN, C_SEC, C_ACC, C_HI = 0, 1, 2, 3, 4
 T = 15                # "no pixel" in letter bitmaps
 LAYER_C = {"#": C_MAIN, "y": C_HI, "b": C_ACC}       # icon parts: cloud, sun/lightning, rain/snow
