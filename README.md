@@ -2,7 +2,7 @@
 
 This is the official source code for the [MatrixBOX][matrixbox.app] firmware,
 the OS running on the device. In addition to the firmware, this also contains
-all official apps for the device, including the "Departures" app by [T-skylt].
+all official apps for the device.
 
 ## Set up the device
 
@@ -117,15 +117,11 @@ reach us at
 - <a href="https://github.com/matrixbox/matrixbox-tools">tools</a> - A collection of tools and helper files
 
 
-[@matrixbox.app]: https://www.instagram.com/matrixbox.app
+[@matrixbox.app]: https://www.instagram.com/matrixbox.online
 [CircuitPython]: https://circuitpython.org/
 [PuTTY]: https://en.wikipedia.org/wiki/PuTTY
-[T-skylt]: https://shop.t-skylt.se/
 [`boot.py`]: ./boot.py
-[clock]: ./apps/clock
 [email]: mailto:info@matrixbox.app
-[flash]: https://matrixbox.app/flash/
 [gif-resizer]: https://github.com/MatrixBOX-dev/gif-resizer
 [matrixbox-simulator]: https://github.com/MatrixBOX-dev/simulator
 [matrixbox.app]: https://matrixbox.app
-[paint]: ./apps/paint
