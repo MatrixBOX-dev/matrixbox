@@ -114,7 +114,7 @@ reach us at
   preview web content
 - [gif-resizer] - A tool to resize GIF's so they can render properly on the
   device
-- <a href="https://github.com/matrixbox/matrixbox-tools">tools</a> - A collection of tools and helper files
+- [tools] - A collection of tools and helper files
 
 
 [@matrixbox.app]: https://www.instagram.com/matrixbox.online
@@ -122,6 +122,8 @@ reach us at
 [PuTTY]: https://en.wikipedia.org/wiki/PuTTY
 [`boot.py`]: ./boot.py
 [email]: mailto:info@matrixbox.app
+[flash]: https://matrixbox.app/flash
 [gif-resizer]: https://github.com/MatrixBOX-dev/gif-resizer
 [matrixbox-simulator]: https://github.com/MatrixBOX-dev/simulator
 [matrixbox.app]: https://matrixbox.app
+[tools]: https://github.com/MatrixBOX-dev/matrixbox-tools
