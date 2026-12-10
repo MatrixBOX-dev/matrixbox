@@ -25,17 +25,15 @@ PAGES = ("clock", "weather", "forecast", "calendar")
 
 # -- COLOUR SCHEMES (main, second, accent, dim, good, bad) ---------------------
 SCHEMES = {
-    "amber":   ("Classic Amber",  0xffb000, 0xff8a00, 0xffe14a, 0x4a3000, 0xffd060, 0xff5a1a),
     "airport": ("Airport",        0xf4f4f4, 0xffe14a, 0x4fd8ff, 0x3a3a3a, 0x3cff6e, 0xff3b3b),
     "green":   ("Terminal Green", 0x3cff6e, 0x1fbf4a, 0xb6ff9e, 0x0d3a17, 0xb6ff9e, 0xffdd33),
     "nordic":  ("Nordic Night",   0xd6ecff, 0x5aa0ff, 0x4fd8ff, 0x162a44, 0x7dffd0, 0xff7a9a),
-    "sunset":  ("Sunset",         0xff9a5a, 0xff5fa8, 0xffd24a, 0x40152f, 0xffd24a, 0xff3b3b),
     "pastel":  ("Cozy Pastel",    0xffe6cc, 0x9fe8c8, 0xc9a8ff, 0x363044, 0x9fe8c8, 0xff9a9a),
     "minimal": ("Minimal",        0xf4f4f4, 0x8a8a8a, 0xff3b3b, 0x2c2c2c, 0xf4f4f4, 0xff3b3b),
     "brand":   ("MatrixBOX",      0xf4f4f4, 0xff7a1a, 0xff7a1a, 0x3a1e08, 0x3cff6e, 0xff3b3b),
     "night":   ("Night Red",      0xff2a10, 0xb01a08, 0xff6a40, 0x2a0600, 0xff2a10, 0xff6a40),
 }
-SCHEME_ORDER = ("amber", "airport", "green", "nordic", "sunset", "pastel", "minimal", "brand", "night")
+SCHEME_ORDER = ("brand", "airport", "green", "nordic", "pastel", "minimal", "night")
 C_BG, C_MAIN, C_SEC, C_ACC, C_DIM, C_GOOD, C_BAD, C_GHOST = 0, 1, 2, 3, 4, 5, 6, 7
 T = 15                # "no pixel" in letter bitmaps
 LAYER_C = {"#": C_MAIN, "y": C_ACC, "b": C_SEC, "d": C_GHOST}
@@ -44,7 +42,7 @@ LAYER_C = {"#": C_MAIN, "y": C_ACC, "b": C_SEC, "d": C_GHOST}
 try:
     with open(CFG_FILE) as f: cfg = json.loads(f.read())
 except: cfg = {}
-cfg.setdefault("scheme", "amber")
+cfg.setdefault("scheme", "brand")
 cfg.setdefault("brightness", 4)       # 1-10 (the page has a slider)
 if cfg.get("bscale") != 10: cfg["brightness"] = min(10, cfg["brightness"] * 2); cfg["bscale"] = 10   # v0.1 used 1-5
 cfg.setdefault("lang", "sv")
@@ -58,7 +56,7 @@ cfg.setdefault("lat", 59.33)
 cfg.setdefault("lon", 18.07)
 cfg.setdefault("tz", 60)                # minutes east of UTC, only if the time server is out
 cfg.setdefault("events", "09:30 Standup\n16:00 Tandläkare\n18:30 Middag")
-if cfg["scheme"] not in SCHEMES: cfg["scheme"] = "amber"
+if cfg["scheme"] not in SCHEMES: cfg["scheme"] = "brand"
 
 def save_cfg():
     try:
@@ -374,6 +372,16 @@ def scroll_show():
         for yy in range(win.height):
             for xx in range(win.width): win[xx, yy] = full[off + xx, yy]
 
+_BL = {}
+def _blank(f, ch):
+    """(blank columns on the left, on the right) of a letter."""
+    k = (id(f), ch)
+    if k not in _BL:
+        g = f[ch]; w = g[0]
+        ink = [x for x in range(w) if any((r >> (w - x)) & 1 for r in g[1:])]
+        _BL[k] = (ink[0], w - 1 - ink[-1]) if ink else (0, 0)
+    return _BL[k]
+
 def draw_clock(t):
     st = cfg["clock"]
     s = hm(t["h"], t["min"])
@@ -384,13 +392,20 @@ def draw_clock(t):
         text_c(bmp, date_str(t), DISP_W // 2, 13, C_SEC, f)
     else:
         f = font(st)
-        x = (DISP_W - text_w(s, f)) // 2
         y = 0 if st == "seg" else 1
-        for ch in s:
+        # 1 px of space on each side of the colon, measured from the letters' own blank columns
+        pos, x = [], 0
+        for i in range(len(s)):
+            ch = s[i]
+            if ch == ":" and i: x += 1 - (_blank(f, ":")[0] + _blank(f, s[i - 1])[1])
+            if i and s[i - 1] == ":": x += 1 - (_blank(f, ":")[1] + _blank(f, ch)[0])
+            pos.append(x)
+            x += f[ch][0]
+        x0 = (DISP_W - x) // 2
+        for i in range(len(s)):
+            ch = s[i]
             g = glyph(f, ch, C_MAIN)
-            if g is None: continue
-            if ch != ":" or blink: _blit(bmp, g, x, y)
-            x += g.width
+            if g is not None and (ch != ":" or blink): _blit(bmp, g, x0 + pos[i], y)
     y = 25                                    # bottom line in Compact: weather and date
     f = tfont()
     if weather["ok"]:
@@ -411,8 +426,9 @@ def draw_weather(t):
     lab = text_w("max " + hi, f) <= DISP_W - x - 6 and text_w("min " + lo, f) <= DISP_W - x - 6
     text_r(bmp, ("max " if lab else "") + hi, DISP_W, 0, C_GOOD, f)      # today's highest and lowest
     text_r(bmp, ("min " if lab else "") + lo, DISP_W, 8, C_SEC, f)
-    text(bmp, tx()["wx"][kind], 1, 16, C_ACC, f)
-    text(bmp, tx()["feels"] + " " + deg(weather["feels"]) + "°", 1, 24, C_SEC, f)
+    # bottom: one line in Tall (two Tall lines need 22 px, there are 16), taking turns every 3 s
+    if (t["s"] // 3) % 2 == 0: text(bmp, tx()["wx"][kind], 1, 18, C_ACC, font("tall"))
+    else: text(bmp, tx()["feels"] + " " + deg(weather["feels"]), 1, 18, C_SEC, font("tall"))
 
 def draw_forecast(t):
     if not weather["ok"]: return
@@ -423,8 +439,8 @@ def draw_forecast(t):
         cx = i * cw + cw // 2
         try: wd = (_days(int(day[:4]), int(day[5:7]), int(day[8:10])) + 4) % 7
         except: wd = 0
-        text_c(bmp, tx()["days"][wd], cx, 0, C_ACC, mini)
-        icon(bmp, True, ICON8_OF[wmo(code, 1)[1]], cx - 4, 7)
+        text_c(bmp, tx()["days"][wd], cx, 0, C_ACC, f)
+        icon(bmp, True, ICON8_OF[wmo(code, 1)[1]], cx - 4, 8)
         s = deg(mx) + "°"
         if text_w(s, f) > cw: s = deg(mx)           # "-10°" does not fit a 16 px column
         text_c(bmp, s, cx, 16, C_MAIN, f)
