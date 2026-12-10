@@ -1942,9 +1942,24 @@ def _frame_due(now, period):
     if nxt is None or not -period <= _tdiff(now, nxt) <= 3 * period: return now
     return nxt
 
+def scroll_timed():
+    # 32 pixel boards (X, XL): nothing is fetched in the background. The line moves one pixel per
+    # frame; when the constant wait (updatedelay) plus a random 0-10 s since the last update is up,
+    # scroll_mode() blanks the scrolling line, fetches the new departures and starts the line over.
+    period = _period_ms()
+    nxt = _frame_due(_ticks(), period)
+    rest = _tdiff(nxt, _ticks())
+    if rest > 12: time.sleep((rest - 10) / 1000)
+    while _tdiff(nxt, _ticks()) > 0: pass
+    _sf["next"] = _tadd(nxt, period)
+    _scroll_step()
+    if varinit.tg2.x < -varinit.scrollsum: scroll_mode()
+    elif time.monotonic() > varinit.shared["scroll_timer"] + varinit.updatedelay and varinit.shared["loop_counter"] >= 0: scroll_mode()
+
 def scroll_frame():
     # One turn of the main loop in the scroll view (code.py): waits for the next frame, drawing
     # meanwhile, then moves the rows one pixel.
+    if varinit.display.height <= 32: return scroll_timed()     # X and XL: see scroll_timed()
     period = _period_ms()
     nxt = _frame_due(_ticks(), period)
     if _sf["jobs"]:
