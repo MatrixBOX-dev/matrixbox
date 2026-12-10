@@ -5,8 +5,10 @@ from check_button import check_if_button_pressed
 from load_screen import *
 try: import bitmaptools
 except: bitmaptools = None
-try: from font_compact import font_compact    # (a draft font kept in the app's folder for now)
+try: from font_compact import font_compact    # (draft fonts kept in the app's folder for now)
 except ImportError: font_compact = font_small
+try: from font_bold import font_bold
+except ImportError: font_bold = font_small
 try: from supervisor import ticks_ms         # a small int: no memory used per call
 except: ticks_ms = lambda: int(time.monotonic() * 1000) & 0x1FFFFFFF
 
@@ -78,7 +80,7 @@ cfg.setdefault("custom", [])          # [{"name": ..., "url": ...}]
 cfg.setdefault("mode", "feed")
 if "font" in cfg:                     # v0.2 had one font for everything
     cfg.setdefault("hl_font", cfg["font"]); cfg.setdefault("body_font", cfg.pop("font"))
-cfg.setdefault("hl_font", "small")    # headlines: small, compact or mini
+cfg.setdefault("hl_font", "bold")     # headlines: small, bold, compact or mini
 cfg.setdefault("body_font", "compact")  # the text under headlines
 # (the source and the age are always in Mini)
 cfg.pop("clock", None)                # (v0.3 had a clock and weather row at the top)
@@ -101,7 +103,7 @@ cfg.setdefault("interval", 10)        # minutes between updates
 cfg.setdefault("tz", 60)              # minutes east of UTC, used only if the time server is out
 if cfg["mode"] not in MODES: cfg["mode"] = "feed"      # (v0.3 also had a List view)
 for _k in ("hl_font", "body_font"):
-    if cfg[_k] not in ("small", "compact", "mini"): cfg[_k] = "small"
+    if cfg[_k] not in ("small", "bold", "compact", "mini"): cfg[_k] = "small"
 
 def save_cfg():
     try:
@@ -181,6 +183,14 @@ _OVR_S = {
     '"': [".#.#", ".#.#", "....", "....", "....", "....", "....", "...."],
     "$": ["..#..", ".####", "#.#..", ".###.", "..#.#", "####.", "..#..", "....."],
 }
+_OVR_B = {        # Bold: like Small, its ( and , are empty and it has no ) ; " $
+    "(": ["...##", "..##.", ".##..", ".##..", ".##..", "..##.", "...##", "....."],
+    ")": [".##..", "..##.", "...##", "...##", "...##", "..##.", ".##..", "....."],
+    ",": ["....", "....", "....", "....", "....", "..##", "..##", ".##."],
+    ";": ["....", "....", "..##", "..##", "....", "..##", "..##", ".##."],
+    '"': [".##.##", ".##.##", "......", "......", "......", "......", "......", "......"],
+    "$": ["...##..", "..#####", ".##....", "..####.", ".....##", ".#####.", "...##..", "......."],
+}
 _OVR_C = {        # Compact: its ( is empty and it has no ) ; " $
     "(": ["...#", "..#.", "..#.", "..#.", "..#.", "...#", "...."],
     ")": [".#..", "..#.", "..#.", "..#.", "..#.", ".#..", "...."],
@@ -210,6 +220,7 @@ def _overrides(f):
     if f is font_small: return _OVR_S
     if f is font_mini: return _OVR_M
     if f is font_compact: return _OVR_C
+    if f is font_bold: return _OVR_B
     return None
 
 _GL = {}
@@ -360,7 +371,7 @@ def wrap(s, f, width):
 def pitch(f):
     return 7 if f is font_mini else 8 if f is font_compact else 9
 
-FONTS = {"small": font_small, "compact": font_compact, "mini": font_mini}
+FONTS = {"small": font_small, "bold": font_bold, "compact": font_compact, "mini": font_mini}
 
 def hl_font():
     return FONTS.get(cfg.get("hl_font"), font_small)

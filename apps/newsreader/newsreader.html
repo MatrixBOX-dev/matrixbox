@@ -1,6 +1,6 @@
 <header class="brand-header">
 <div class="brand-lockup">
-<svg class="brand-mark" viewBox="0 0 30 30" aria-hidden="true"><rect width="30" height="30" rx="8" fill="#000"/><rect x="6" y="8" width="5" height="5" rx="1" fill="#ff8a1f"/><line x1="13.5" y1="9" x2="24" y2="9" stroke="#fff" stroke-width="2" stroke-linecap="round"/><line x1="13.5" y1="12.5" x2="21" y2="12.5" stroke="#fff" stroke-width="2" stroke-linecap="round"/><line x1="6" y1="17" x2="24" y2="17" stroke="#ff8a1f" stroke-width="2" stroke-linecap="round"/><line x1="6" y1="21.5" x2="19" y2="21.5" stroke="#ff8a1f" stroke-width="2" stroke-linecap="round"/></svg>
+<!-- the orange M: "08 LED matrix with unlit pixels" --><svg class="brand-mark" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" aria-hidden="true"><circle cx="256" cy="256" r="256" fill="#ff8a1f"/><circle cx="192" cy="64" r="23.04" fill="#e87610"/><circle cx="256" cy="64" r="23.04" fill="#e87610"/><circle cx="320" cy="64" r="23.04" fill="#e87610"/><circle cx="128" cy="128" r="28.16" fill="#000000"/><circle cx="192" cy="128" r="23.04" fill="#e87610"/><circle cx="256" cy="128" r="23.04" fill="#e87610"/><circle cx="320" cy="128" r="23.04" fill="#e87610"/><circle cx="384" cy="128" r="28.16" fill="#000000"/><circle cx="64" cy="192" r="23.04" fill="#e87610"/><circle cx="128" cy="192" r="28.16" fill="#000000"/><circle cx="192" cy="192" r="28.16" fill="#000000"/><circle cx="256" cy="192" r="23.04" fill="#e87610"/><circle cx="320" cy="192" r="28.16" fill="#000000"/><circle cx="384" cy="192" r="28.16" fill="#000000"/><circle cx="448" cy="192" r="23.04" fill="#e87610"/><circle cx="64" cy="256" r="23.04" fill="#e87610"/><circle cx="128" cy="256" r="28.16" fill="#000000"/><circle cx="192" cy="256" r="23.04" fill="#e87610"/><circle cx="256" cy="256" r="28.16" fill="#000000"/><circle cx="320" cy="256" r="23.04" fill="#e87610"/><circle cx="384" cy="256" r="28.16" fill="#000000"/><circle cx="448" cy="256" r="23.04" fill="#e87610"/><circle cx="64" cy="320" r="23.04" fill="#e87610"/><circle cx="128" cy="320" r="28.16" fill="#000000"/><circle cx="192" cy="320" r="23.04" fill="#e87610"/><circle cx="256" cy="320" r="23.04" fill="#e87610"/><circle cx="320" cy="320" r="23.04" fill="#e87610"/><circle cx="384" cy="320" r="28.16" fill="#000000"/><circle cx="448" cy="320" r="23.04" fill="#e87610"/><circle cx="128" cy="384" r="28.16" fill="#000000"/><circle cx="192" cy="384" r="23.04" fill="#e87610"/><circle cx="256" cy="384" r="23.04" fill="#e87610"/><circle cx="320" cy="384" r="23.04" fill="#e87610"/><circle cx="384" cy="384" r="28.16" fill="#000000"/><circle cx="192" cy="448" r="23.04" fill="#e87610"/><circle cx="256" cy="448" r="23.04" fill="#e87610"/><circle cx="320" cy="448" r="23.04" fill="#e87610"/></svg>
 <span class="brand-name">Matrix<b>BOX</b> <span>Newsreader</span></span>
 </div>
 <a class="app-close" href="/exit" title="Exit app" aria-label="Exit app">&times;</a>
@@ -17,6 +17,7 @@
 <label style="margin-top:14px">Headline font</label>
 <div class="seg">
 <button id="hf_small" onclick="sfont('hl_font','hf_','small')">Small</button>
+<button id="hf_bold" onclick="sfont('hl_font','hf_','bold')">Bold</button>
 <button id="hf_compact" onclick="sfont('hl_font','hf_','compact')">Compact</button>
 <button id="hf_mini" onclick="sfont('hl_font','hf_','mini')">Mini</button>
 </div>
@@ -193,7 +194,7 @@ function delOwn(i){p("del_custom="+i).then(function(){ls();setTimeout(lh,4000)})
 
 fetch("/settings").then(function(r){return r.json()}).then(function(d){
  setOn("m_",d.mode);document.getElementById("mode_hint").textContent=HINT[d.mode]||"";
- setOn("hf_",d.hl_font||"small");setOn("bf_",d.body_font||"compact");setOn("st_",d.stop);
+ setOn("hf_",d.hl_font||"bold");setOn("bf_",d.body_font||"compact");setOn("st_",d.stop);
 setOn("n",d.per_source);setOn("i",d.interval);
  setOn("s_",d.summary||0);
  document.getElementById("age").checked=d.age!==0;
