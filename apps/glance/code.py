@@ -34,7 +34,7 @@ SCHEMES = {
     "night":   ("Night Red",      0xff2a10, 0xb01a08, 0xff6a40, 0x2a0600, 0xff2a10, 0xff6a40),
 }
 SCHEME_ORDER = ("brand", "airport", "green", "nordic", "pastel", "minimal", "night")
-C_BG, C_MAIN, C_SEC, C_ACC, C_DIM, C_GOOD, C_BAD, C_GHOST = 0, 1, 2, 3, 4, 5, 6, 7
+C_BG, C_MAIN, C_SEC, C_ACC, C_DIM, C_GOOD, C_BAD, C_GHOST, C_TIME = 0, 1, 2, 3, 4, 5, 6, 7, 8
 T = 15                # "no pixel" in letter bitmaps
 LAYER_C = {"#": C_MAIN, "y": C_ACC, "b": C_SEC, "d": C_GHOST}
 
@@ -77,13 +77,16 @@ def setup_palette():
     for i, c in ((C_MAIN, s[1]), (C_SEC, s[2]), (C_ACC, s[3]), (C_DIM, s[4]), (C_GOOD, s[5]), (C_BAD, s[6])):
         palette[i] = _scale(c)
     palette[C_GHOST] = _scale(s[4], 0.45)
+    # calendar: header in "second", titles in "main", times in "good" (or "accent" if that one
+    # looks the same as the header or the titles in this scheme)
+    palette[C_TIME] = _scale(s[5] if s[5] not in (s[1], s[2]) else s[3])
     palette[T] = (0, 0, 0)
 
 # -- TEXTS ---------------------------------------------------------------------
 TXT = {
     "en": {"days": ("sun", "mon", "tue", "wed", "thu", "fri", "sat"),
            "months": ("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"),
-           "feels": "feels", "in": "in", "now": "now", "none": "no more today", "tomorrow": "tomorrow",
+           "feels": "Feels like", "in": "in", "now": "now", "none": "no more today", "tomorrow": "tomorrow",
            "wx": {"clear": "Clear", "partly": "Partly cloudy", "cloud": "Cloudy", "fog": "Fog", "drizzle": "Drizzle",
                   "rain": "Rain", "heavy": "Heavy rain", "sleet": "Sleet", "snow": "Snow", "thunder": "Thunder"}},
 }
@@ -166,7 +169,20 @@ def text(bmp, s, x, y, c, f):
     return x
 
 def text_r(bmp, s, xr, y, c, f): return text(bmp, s, xr - text_w(s, f), y, c, f)
-def text_c(bmp, s, xc, y, c, f): return text(bmp, s, xc - text_w(s, f) // 2, y, c, f)
+def _lead(s, f):
+    """Blank columns before the first letter's ink."""
+    for ch in s:
+        k = _ch(f, ch)
+        if k is None: continue
+        g = f[k]; w = g[0]
+        for x in range(w):
+            if any((r >> (w - x)) & 1 for r in g[1:]): return x
+        return w
+    return 0
+
+def text_c(bmp, s, xc, y, c, f):
+    lb = _lead(s, f)
+    return text(bmp, s, xc - (text_w(s, f) - lb) // 2 - lb, y, c, f)
 
 def icon(bmp, small, name, x, y):
     f, names = (font_icons8, ICONS8) if small else (font_icons14, ICONS14)
@@ -335,37 +351,7 @@ def events_on(t):
 bmp = displayio.Bitmap(DISP_W, DISP_H, 16)
 screen = displayio.Group()
 screen.append(displayio.TileGrid(bmp, pixel_shader=palette))
-scroll = {"tg": None, "w": 0, "x": 0, "full": None, "win": None}
 state = {"page": 0, "since": 0.0, "drawn": "", "msg": ""}
-
-def drop_scroll():
-    if scroll["tg"] is not None:
-        for i in range(len(screen)):
-            if screen[i] is scroll["tg"]:
-                screen.pop(i); break
-    scroll["tg"] = scroll["full"] = scroll["win"] = None
-
-def scroll_title(s, x0, y, c, f):
-    """Text wider than the space from x0 to the right edge scrolls there: the whole text is drawn
-    once (two copies end to end) and a window onto it moves one pixel per step."""
-    drop_scroll()
-    w = text_w(s, f)
-    gap = 24
-    full = displayio.Bitmap(w + gap + DISP_W, f["fontheight"], 16)
-    text(full, s, 0, 0, c, f); text(full, s, w + gap, 0, c, f)
-    win = displayio.Bitmap(DISP_W - x0, f["fontheight"], 16)
-    tg = displayio.TileGrid(win, pixel_shader=palette, x=x0, y=y)
-    screen.append(tg)
-    scroll.update({"tg": tg, "w": w + gap, "x": 0, "full": full, "win": win})
-    scroll_show()
-
-def scroll_show():
-    full, win, off = scroll["full"], scroll["win"], scroll["x"]
-    if bitmaptools:
-        bitmaptools.blit(win, full, 0, 0, x1=off, y1=0, x2=off + win.width, y2=win.height)
-    else:
-        for yy in range(win.height):
-            for xx in range(win.width): win[xx, yy] = full[off + xx, yy]
 
 _BL = {}
 GAP = 2
@@ -427,7 +413,8 @@ def draw_weather(t):
     if (t["s"] // 3) % 2 == 0: text_c(bmp, tx()["wx"][kind], DISP_W // 2, 18, C_ACC, tf)
     else:                                       # Tall has no degree sign: a small ring is drawn after the number
         s = tx()["feels"] + " " + deg(weather["feels"])
-        x = text(bmp, s, (DISP_W - text_w(s, tf) - 4) // 2, 18, C_SEC, tf)
+        lb = _lead(s, tf)
+        x = text(bmp, s, (DISP_W - (text_w(s, tf) - lb + 4)) // 2 - lb, 18, C_SEC, tf)
         ring(bmp, x + 1, 18, C_SEC)
 
 def draw_forecast(t):
@@ -448,31 +435,122 @@ def draw_forecast(t):
         if text_w(s, f) > cw: s = deg(mn)
         text_c(bmp, s, cx, 24, C_SEC, f)
 
-def draw_calendar(t, first):
-    # Compact lines: the date, then one event per line ("16:00 Tandläkare"); the next event is
-    # brighter and its title scrolls if it is too long, the ones after it are cut at the edge
-    f = tfont()
-    x = icon(bmp, True, "calendar", 0, 0)
-    text(bmp, date_str(t), x + 2, 0, C_ACC, f)
+# -- CALENDAR PAGE -------------------------------------------------------------
+# The date on top, centred. Under it a list, one line per event: the time stands still and a title
+# too long for its line slides back and forth. With more lines than fit, the list moves up one line
+# at a time and starts over.
+LIST_Y = 8            # the list's top row
+LINE = 8              # one list line
+TITLE_X = text_w("00:00", font_compact) + 2   # titles start here (after the time and 2 px)
+cal = {"lines": [], "key": "", "v": 0, "vt": 0, "h": 0, "moving": False}
+
+def cal_lines(t):
     nowm = t["h"] * 60 + t["min"]
     left = [e for e in events_on(t) if e[0] > nowm - 30]          # an event that began < 30 min ago still shows
-    if first: drop_scroll()
-    y = 8
+    out = []
     if not left:
-        text(bmp, tx()["none"], 0, y, C_SEC, f)
-        y += 8
+        out.append((None, tx()["none"]))
         ev = events_on(split_time((t["days"] + 1) * 86400))
-        if ev: text(bmp, tx()["tomorrow"], 0, y, C_ACC, f); y += 8
-        left, first_c = ev, C_SEC
-    else: first_c = C_MAIN
-    for i, (m, title) in enumerate(left):
-        if y + 7 > DISP_H: break
-        x = text(bmp, hm(m // 60, m % 60), 0, y, C_GOOD if i == 0 and first_c == C_MAIN else C_SEC, f) + 3
-        if i == 0 and first_c == C_MAIN and text_w(title, f) > DISP_W - x:
-            if first: scroll_title(title, x, y, C_MAIN, f)
+        if ev: out.append((None, tx()["tomorrow"]))
+        left = ev
+    for m, title in left: out.append((hm(m // 60, m % 60), title))
+    return out
+
+def _line_bmp(s, c, f):
+    b = displayio.Bitmap(max(1, text_w(s, f)), f["fontheight"], 16)
+    b.fill(T)
+    text(b, s, 0, 0, c, f)
+    return b
+
+def cal_prepare(t):
+    f = tfont()
+    lines = cal_lines(t)
+    key = repr(lines) + cfg["scheme"]
+    if key == cal["key"]: return
+    cal["key"] = key
+    out = []
+    for tm, title in lines:
+        if tm is None: out.append((None, _line_bmp(title, C_MAIN, f), 0))
         else:
-            text(bmp, title, x, y, first_c if i == 0 else C_SEC, f)
-        y += 8
+            tb = _line_bmp(title, C_MAIN, f)
+            out.append((_line_bmp(tm, C_TIME, f), tb, max(0, tb.width - (DISP_W - TITLE_X))))
+    cal["lines"] = out
+    cal["v"] = cal["vt"] = cal["h"] = 0
+    cal["moving"] = len(out) * LINE > DISP_H - LIST_Y or any(o[2] for o in out)
+
+def _blit_clip(src, sx, x, y, w, ytop):
+    """Part of src (columns sx.. sx+w) at x, y; rows above ytop are left out."""
+    y1 = max(0, ytop - y)
+    y2 = min(src.height, DISP_H - y)
+    w = min(w, src.width - sx, DISP_W - x)
+    if y2 <= y1 or w <= 0: return
+    if bitmaptools:
+        bitmaptools.blit(bmp, src, x, y + y1, x1=sx, y1=y1, x2=sx + w, y2=y2, skip_source_index=T)
+    else:
+        for yy in range(y1, y2):
+            for xx in range(w):
+                v = src[sx + xx, yy]
+                if v != T: bmp[x + xx, y + yy] = v
+
+PAUSE = 25            # steps a title waits at each end before it slides back
+def _pingpong(over, h):
+    if not over: return 0
+    p = h % (2 * (over + PAUSE))
+    if p < PAUSE: return 0
+    if p < PAUSE + over: return p - PAUSE
+    if p < 2 * PAUSE + over: return over
+    return over - (p - 2 * PAUSE - over)
+
+def cal_draw_list():
+    rect_fill(0, LIST_Y, DISP_W, DISP_H)
+    lines = cal["lines"]
+    n = len(lines)
+    if not n: return
+    vis = (DISP_H - LIST_Y) // LINE
+    loop = n > vis
+    first = cal["v"] // LINE
+    for k in range(vis + 1):
+        i = first + k
+        if loop: i %= n + 1                   # one empty line between the end and the start again
+        if i >= n: continue
+        y = LIST_Y + k * LINE - cal["v"] % LINE
+        tb, xb, over = lines[i]
+        if tb is None: _blit_clip(xb, 0, 0, y, DISP_W, LIST_Y)
+        else:
+            _blit_clip(tb, 0, 0, y, TITLE_X, LIST_Y)
+            _blit_clip(xb, _pingpong(over, cal["h"]), TITLE_X, y, DISP_W - TITLE_X, LIST_Y)
+
+def rect_fill(x0, y0, x1, y1):
+    if bitmaptools: bitmaptools.fill_region(bmp, x0, y0, x1, y1, C_BG)
+    else:
+        for yy in range(y0, y1):
+            for xx in range(x0, x1): bmp[xx, yy] = C_BG
+
+LIST_HOLD = 60        # steps the list stands still between moves (about 3 s)
+def cal_step():
+    """One animation step (every SCROLL_MS). True if the screen changed."""
+    if not cal["moving"]: return False
+    cal["h"] += 1
+    n = len(cal["lines"])
+    if n * LINE > DISP_H - LIST_Y:
+        cal["vt"] += 1
+        if cal["vt"] > LIST_HOLD:                    # move up, one pixel per step, until the next line is on top
+            cal["v"] += 1
+            if cal["v"] % LINE == 0: cal["vt"] = 0
+            if cal["v"] >= (n + 1) * LINE: cal["v"] = 0
+    cal_draw_list()
+    return True
+
+def draw_calendar(t, first):
+    f = tfont()
+    s = date_str(t)
+    lb = _lead(s, f)
+    x0 = (DISP_W - (7 + 2 + text_w(s, f) - lb)) // 2   # icon (7 px of ink), 2 px, the date: centred together
+    icon(bmp, True, "calendar", x0 - 1, 0)              # (the icon's first column is blank)
+    text(bmp, s, x0 + 9 - lb, 0, C_SEC, f)
+    if first: cal["key"] = ""
+    cal_prepare(t)
+    cal_draw_list()
 
 def redraw(first=False):
     loc = local_now()
@@ -483,7 +561,6 @@ def redraw(first=False):
         return
     t = split_time(loc)
     p = PAGES[state["page"]]
-    if p != "calendar" and first: drop_scroll()
     if p == "clock": draw_clock(t)
     elif p == "weather": draw_weather(t)
     elif p == "forecast": draw_forecast(t)
@@ -583,11 +660,9 @@ while load_settings.app_running:
         b = check_if_button_pressed()
         if b == 1: next_page()
         elif b == 2: load_settings.app_running = False; break
-    if scroll["tg"] is not None and ticks_diff(t, last_scroll) >= SCROLL_MS:
+    if PAGES[state["page"]] == "calendar" and ticks_diff(t, last_scroll) >= SCROLL_MS:
         last_scroll = t
-        scroll["x"] = (scroll["x"] + 1) % scroll["w"]
-        scroll_show()
-        display.refresh()
+        if local_now() and cal_step(): display.refresh()
     now = time.monotonic()
     loc = local_now()
     if not loc and now - state.get("retry", 0) >= 30:     # no clock yet: try again now and then
@@ -597,7 +672,7 @@ while load_settings.app_running:
     sec = loc % 86400
     if sec != last_sec:                       # once a second: the page is drawn again
         last_sec = sec
-        hold = cfg["secs"] * (2 if scroll["tg"] is not None else 1)
+        hold = cfg["secs"] * (2 if PAGES[state["page"]] == "calendar" and cal["moving"] else 1)
         if cfg["secs"] and now - state["since"] >= hold and sum(cfg["pages"]) > 1:
             if now - weather["last"] >= WX_MIN:   # between pages: the screen may stand still a moment
                 fetch_weather()
@@ -608,4 +683,3 @@ while load_settings.app_running:
         if not cfg["secs"] and now - weather["last"] >= WX_MIN: fetch_weather()
     time.sleep(0.005)
 
-drop_scroll()
