@@ -513,6 +513,9 @@ def cal_prepare(t):
     out = []
     for tm, title in lines:
         if tm is None: out.append((None, _line_bmp(title, C_MAIN, f), 0))
+        elif tm == "--:--":                       # all day: no time, the title has the whole width
+            tb = _line_bmp(title, C_MAIN, f)
+            out.append((None, tb, max(0, tb.width - DISP_W)))
         else:
             tb = _line_bmp(title, C_MAIN, f)
             out.append((_line_bmp(tm, C_HI, f), tb, max(0, tb.width - (DISP_W - TITLE_X))))
@@ -556,7 +559,7 @@ def cal_draw_list():
         if i >= n: continue
         y = LIST_Y + k * LINE - cal["v"] % LINE
         tb, xb, over = lines[i]
-        if tb is None: _blit_clip(xb, 0, 0, y, DISP_W, LIST_Y)
+        if tb is None: _blit_clip(xb, _pingpong(over, cal["h"]), 0, y, DISP_W, LIST_Y)
         else:
             _blit_clip(tb, 0, 0, y, TITLE_X, LIST_Y)
             _blit_clip(xb, _pingpong(over, cal["h"]), TITLE_X, y, DISP_W - TITLE_X, LIST_Y)
