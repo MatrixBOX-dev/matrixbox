@@ -779,6 +779,7 @@ def webinterface_post(request):
             # only an installed app's folder (in /apps, or an older one in the top folder)
             if not load_settings.is_installed(dir): raise ValueError("not an installed app: " + str(dir))
             dir = load_settings.app_dir(dir)
+            _fonts = installer.app_fonts(dir)      # read before its version file goes
             try:
                 os.chdir(dir)
                 files = []
@@ -819,6 +820,13 @@ def webinterface_post(request):
                 os.chdir("/")
             try: os.rmdir(dir)
             except: pass
+            # Shared fonts the app listed that no other app uses any more go too
+            if _fonts and error_color != "red":
+                try:
+                    _gone = installer.remove_unused_fonts(_fonts)
+                    if _gone: load_settings.notify("Removed fonts no other app uses: " + ", ".join(_gone))
+                except Exception as e:
+                    print("remove fonts:", e)
             if error_color == "red":
                 _why = "Could not delete all files of " + str(request.params["delete"])
                 load_settings.notify(_why, "error")

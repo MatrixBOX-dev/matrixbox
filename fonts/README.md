@@ -29,9 +29,15 @@ systems before v1.020 never download this folder.
 
    When the app is installed or updated, the board downloads each listed
    font from this folder into `/fonts`. A font that is already there with
-   the same content is not written again. Deleting an app leaves its fonts,
-   since other apps may use them. A board with an older system than
-   `"system"` says "update the system first" instead of installing.
+   the same content is not written again, and an old copy of a listed font
+   in the app's own folder is removed (it would hide the shared one). A
+   board with an older system than `"system"` says "update the system
+   first" instead of installing.
+
+   When the app is deleted, each font it listed is removed from `/fonts`
+   unless another installed app still uses it: lists it in its version
+   file, or names it (`font_compact`) in one of its `.py` files. Fonts that
+   the deleted app did not list are never removed.
 
 2. **Import it by module name, with a fallback**, so the app still runs
    where the font is missing (a system before v1.020 installs the app but

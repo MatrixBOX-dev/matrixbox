@@ -228,7 +228,9 @@ def _download(app, third_party=False, _retried=False):
                 _back_to_home_screen()
                 return None
             _draw_progress(x + 1, len(fonts), fname, label="fonts")
-    return {"app": app, "downloads": downloads, "ext_raw": _ext_raw, "dir": app_path}
+    else:
+        fonts = []
+    return {"app": app, "downloads": downloads, "ext_raw": _ext_raw, "dir": app_path, "fonts": fonts}
 
 
 def _ver_num(v):
@@ -265,6 +267,65 @@ def _requirements(downloads):
                 fonts.append(name)
         return (needs if isinstance(needs, str) else ""), fonts
     return "", []
+
+
+def app_fonts(app_path):
+    """The shared fonts an installed app lists in its version file (names, as in "fonts")."""
+    try:
+        for f in os.listdir(app_path):
+            if f[0] == "v" and f[1:2].isdigit():
+                with open(app_path + "/" + f) as fh:
+                    return _requirements([(f, fh.read(), "w")])[1]
+    except Exception as e:
+        print("app fonts:", e)
+    return []
+
+
+def _file_contains(path, needle):
+    """True when the file holds the text needle. Read in pieces (an app's code can be large)."""
+    try:
+        keep = ""
+        with open(path) as f:
+            while True:
+                piece = f.read(2048)
+                if not piece: return False
+                if needle in keep + piece: return True
+                keep = piece[-(len(needle) - 1):] if len(needle) > 1 else ""
+    except Exception:
+        return False
+
+
+def _font_in_use(name):
+    """True when an installed app lists the font in its version file, or names it (font_<name>)
+    in one of the .py files of its folder: an app that uses a shared font without listing it
+    keeps it too."""
+    needle = "font_" + name
+    for app in load_settings.installed_apps():
+        path = load_settings.app_dir(app)
+        if name in app_fonts(path): return True
+        try: files = os.listdir(path)
+        except OSError: continue
+        for f in files:
+            if f[-3:] == ".py" and _file_contains(path + "/" + f, needle): return True
+    return False
+
+
+def remove_unused_fonts(fonts):
+    """After an app is deleted: removes from /fonts each of its fonts (the names its version
+    file listed) that no installed app uses any more. Fonts the app did not list are never
+    touched. Returns the names removed."""
+    removed = []
+    for name in fonts:
+        path = load_settings.FONTS_DIR + "/font_" + name + ".py"
+        try: os.stat(path)
+        except OSError: continue
+        if _font_in_use(name): continue
+        try:
+            os.remove(path)
+            removed.append(name)
+        except OSError as e:
+            print("remove font " + name + ":", e)
+    return removed
 
 
 def _same_file(path, data):
@@ -332,6 +393,11 @@ def _write(st):
                 load_settings.log_error(_why)
         downloads = None
         ok = error_color != "red"
+        # A copy of a shared font in the app's own folder (from a version before the app used
+        # /fonts) would be imported instead of the shared one: it goes.
+        for name in st.get("fonts", []):
+            try: os.remove(app_path + "/font_" + name + ".py")
+            except OSError: pass
     finally:
         try: microcontroller.cpu.frequency = 160000000
         except: pass
