@@ -9,18 +9,16 @@ from check_button import *
 import patches
 import storage
 
-if "apps" in os.listdir():
-    # One blackout for the whole move rather than one per app
-    with patches._Quiet():
-        for file in os.listdir("apps"):
-            try:
-                os.rename("apps/" + file, file)
-            except:
-                pass
-        try:
-            os.rmdir("apps")
-        except:
-            pass
+# Apps live in /apps (since system 1.020). Apps still in the top folder (from an older system)
+# are moved there; one blackout for the whole move rather than one per app.
+# (Until 1.019 this did the opposite: it emptied /apps into the top folder.)
+try:
+    _to_move = load_settings.apps_to_move()
+    if _to_move:
+        with patches._Quiet():
+            print("Moved into /apps:", load_settings.move_apps_into_folder(_to_move))
+except Exception as e:
+    print("move apps:", e)
 
 # Logo: rows 1-2 of the panel (y 1..12). "Matrix" is bright white, "BOX" orange
 # (red while the filesystem is read-only). Words are placed by their ink, so the
@@ -265,7 +263,7 @@ def initialize_app():
     try:
         clearscreen(lines=True)
         pcenter([(f"{load_settings.app_running}...", "brightwhite")])
-        os.chdir(load_settings.app_running)
+        os.chdir(_app_dir(load_settings.app_running))
         # Bluetooth setup is only answered from the home screen
         try: sys.modules["ble_setup"].stop()
         except Exception: pass
@@ -338,19 +336,37 @@ def savesettings(settings):
     clearscreen(False)
     return saved
 
+def _app_dir(app):
+    # (getattr: a system update that was cut off can leave this file newer than
+    # lib/load_settings.py; the board then still starts, so the update can be run again)
+    f = getattr(load_settings, "app_dir", None)
+    return f(app) if f else app
+
 def installed_apps():
-    installed_apps = []
-    for app in os.listdir("/"):
-        if app == "LICENSE": continue
-        if not "." in app:
+    f = getattr(load_settings, "installed_apps", None)
+    if f:
+        installed_apps = f()
+    else:
+        installed_apps = []
+        for app in os.listdir("/"):
+            if "." in app or app == "LICENSE": continue
             try:
-                if not "__init__.py" in os.listdir("/" + app): continue
-            except: continue
-            installed_apps.append(app)
+                if "__init__.py" in os.listdir("/" + app): installed_apps.append(app)
+            except OSError: pass
     return installed_apps if len(installed_apps) else ["No apps found"]
 
+def _menu_position(m):
+    # Where the entry shown (m[0]) is in the list as it was made: the apps, then "WiFi setup", then
+    # "Restart". The list is turned as the button steps through it, so "WiFi setup" tells how far.
+    try: return (len(m) - 2 - m.index(SETUP_ENTRY)) % len(m)
+    except Exception: return 0
+
 def show_first_app():
-    pprint(_menu()[0], line=-1, color="orange", clear=True, _refresh=True)
+    m = _menu()
+    # (getattr: after a system update that was cut off, lib/load_screen.py can be older than this file)
+    _dots = getattr(load_screen, "position_dots", None)
+    pprint(m[0], line=-1, color="orange", clear=True, _refresh=not _dots)
+    if _dots: _dots(_menu_position(m), len(m), _refresh=True)
 
 def render_home_screen():
     # Single place that draws the persistent LED screen -- other functions
@@ -383,8 +399,14 @@ def next_program_in_list(run=False):
         else: load_settings.app_running = m[0]
         return
     print(m)
+    old = m[0]
     m.append(m.pop(0))
-    scroll_line(m[0], color="orange")
+    # the dot of the new entry lights first, then its name rolls in
+    if not hasattr(load_screen, "roll_line"):       # (an older lib/load_screen.py, see show_first_app)
+        scroll_line(m[0], color="orange")
+        return
+    load_screen.position_dots(_menu_position(m), len(m))
+    load_screen.roll_line(m[0], old, color="orange")
 
 def check_for_button_next_program():
     global screensaver

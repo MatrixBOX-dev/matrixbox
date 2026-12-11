@@ -42,15 +42,7 @@ def _led_toggle():
     return load_settings.led_off
 
 def _get_installed_apps():
-    apps = []
-    for app in os.listdir("/"):
-        if app == "LICENSE": continue
-        if not "." in app:
-            try:
-                if not "__init__.py" in os.listdir("/" + app): continue
-            except: continue
-            apps.append(app)
-    return apps
+    return load_settings.installed_apps()
 
 def _app_ver(path):
     try:
@@ -152,15 +144,15 @@ def _make_online_app(app):
         load_settings.notify(app + " is not in the repository", "error")
         return
     stub = _ONLINE_INIT.replace("APPNAME", app).replace("BASEURL", repr(installer.repo_base())).replace("FILELIST", repr(names))
-    try: os.stat("/" + app)
-    except OSError: os.mkdir("/" + app)
+    _dir = load_settings.app_dir(app)
+    load_settings.make_dirs(_dir)
     try:
-        with open("/" + app + "/__init__.py") as f: old = f.read()
+        with open(_dir + "/__init__.py") as f: old = f.read()
     except OSError:
         old = None
     # only a stub (made here before) is rewritten; an installed app's __init__.py is left alone
     if old is not None and (old == stub or not old.startswith("# Runs online:")): return
-    with open("/" + app + "/__init__.py", "w") as f:
+    with open(_dir + "/__init__.py", "w") as f:
         f.write(stub)
 
 def _online_button_html(app):
@@ -352,16 +344,17 @@ def _app_icon_html(vd):
 def _app_row(dir, remote_vers):
     # One row of the Apps page: an installed app (version, Update or Reinstall, delete) or one only in the store.
     r_ver = remote_vers.get(dir, "")
-    if dir in os.listdir() and "__init__.py" in os.listdir(dir):
-        sz = _fmt_size(_dir_size(dir))
-        l_ver = _app_ver(dir)
+    if load_settings.is_installed(dir):
+        _path = load_settings.app_dir(dir)
+        sz = _fmt_size(_dir_size(_path))
+        l_ver = _app_ver(_path)
         ver_info = 'v' + l_ver if l_ver else sz
         if r_ver and l_ver and r_ver != l_ver:
             ver_info += ' &#x2192; v' + r_ver
             upd_btn = '<button class="btn btn-sm ibtn btn-update"' + _ibtn_attrs("Update") + ' onclick="install'+dir+'(event)">' + _ibtn_inner("Update") + '</button>'
         else:
             upd_btn = '<button class="btn btn-sm btn-warning ibtn"' + _ibtn_attrs("Reinstall") + ' onclick="install'+dir+'(event)">' + _ibtn_inner("Reinstall") + '</button>'
-        _vd = getattr(load_settings, 'remote_ver_data', {}).get(dir, {}) or _app_ver_data(dir)
+        _vd = getattr(load_settings, 'remote_ver_data', {}).get(dir, {}) or _app_ver_data(_path)
         # an update is waiting: show what the new version brings (every version after the installed one)
         _upd = bool(r_ver and l_ver and r_ver != l_ver)
         _show, _since = (r_ver, l_ver) if _upd else (l_ver or r_ver, "")
@@ -423,10 +416,9 @@ def list_available_apps(apps):
         if r_ver and dir not in _rvd: pending.append([dir, r_ver])
 
     # Under System: the installed apps A-Z, then the apps that are not installed A-Z.
-    _here = os.listdir()
+    _here = load_settings.installed_apps()
     def _installed(d):
-        try: return d in _here and "__init__.py" in os.listdir(d)
-        except OSError: return False
+        return d in _here
     _names = sorted([d for d in apps if d not in ("/", "lib")], key=lambda d: d.lower())
     for dir in [d for d in _names if _installed(d)] + [d for d in _names if not _installed(d)]:
         applist += _app_row(dir, remote_vers)
@@ -696,13 +688,8 @@ def _apps_content():
         # visits /system/settings afterward.
         top_html = wlan.status_banner()
     installed_apps = ""
-    for app in os.listdir("/"):
-        if app == "LICENSE": continue
-        if not "." in app:
-            try:
-                if not "__init__.py" in os.listdir("/" + app): continue
-            except: continue
-            ver = _app_ver(app)
+    for app in load_settings.installed_apps():
+            ver = _app_ver(load_settings.app_dir(app))
             ver_html = f'<div style="font-size:.7rem;color:var(--muted);margin-top:2px">v{ver}</div>' if ver else ''
             installed_apps += f'<div class="app-item"><div><span class="app-name">{app}</span>{ver_html}</div>' + _run_button_html(app) + """</div>"""
     if not installed_apps:
@@ -789,6 +776,10 @@ def webinterface_post(request):
             dir = request.params["delete"]
             error_color = "white"
             from load_screen import window
+            # only an installed app's folder (in /apps, or an older one in the top folder)
+            if not load_settings.is_installed(dir): raise ValueError("not an installed app: " + str(dir))
+            dir = load_settings.app_dir(dir)
+            _fonts = installer.app_fonts(dir)      # read before its version file goes
             try:
                 os.chdir(dir)
                 files = []
@@ -829,6 +820,13 @@ def webinterface_post(request):
                 os.chdir("/")
             try: os.rmdir(dir)
             except: pass
+            # Shared fonts the app listed that no other app uses any more go too
+            if _fonts and error_color != "red":
+                try:
+                    _gone = installer.remove_unused_fonts(_fonts)
+                    if _gone: load_settings.notify("Removed fonts no other app uses: " + ", ".join(_gone))
+                except Exception as e:
+                    print("remove fonts:", e)
             if error_color == "red":
                 _why = "Could not delete all files of " + str(request.params["delete"])
                 load_settings.notify(_why, "error")
@@ -1074,14 +1072,11 @@ def _third_party_cards(items):
         return '<p style="color:var(--muted);margin:8px 0">No 3rd party apps are available.</p>'
     cards = ""
     for app, remote_version, metadata in items:
-        installed = False
-        try:
-            installed = "__init__.py" in os.listdir("/" + app)
-        except OSError:
-            pass
+        installed = load_settings.is_installed(app)
+        _path = load_settings.app_dir(app)
         if installed:
-            local_version = _app_ver("/" + app)
-            version = "v" + local_version if local_version else _fmt_size(_dir_size("/" + app))
+            local_version = _app_ver(_path)
+            version = "v" + local_version if local_version else _fmt_size(_dir_size(_path))
             version_html = f'<span style="font-size:.75rem;color:var(--accent);font-weight:600;margin-left:6px">{version}</span>'
             update_available = bool(remote_version and local_version != remote_version)
             update_note = f'<div style="font-size:.7rem;color:var(--accent);margin-top:1px">&#x2192; v{remote_version} available</div>' if update_available else ""
@@ -1096,7 +1091,7 @@ def _third_party_cards(items):
                 install_button +
                 f"<button class=\"btn btn-sm\" style=\"background:#000;color:#fff;padding:7px 9px;box-shadow:none\" onclick=\"if(confirm('Delete {app}?'))_busyWait('/?delete={app}',event.currentTarget)\">&#x2715;</button>"
             )
-            size_html = f'<div style="font-size:.7rem;color:var(--muted);margin-top:1px">{_fmt_size(_dir_size("/" + app))}</div>'
+            size_html = f'<div style="font-size:.7rem;color:var(--muted);margin-top:1px">{_fmt_size(_dir_size(_path))}</div>'
         else:
             version_html = f'<span style="font-size:.75rem;color:var(--accent);font-weight:600;margin-left:6px">v{remote_version}</span>' if remote_version else ""
             update_note = ""
