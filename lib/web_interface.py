@@ -123,7 +123,16 @@ def _open(path, mode="r", *a, **k):
         return io.StringIO(_files[_p].decode("utf-8"))
     return _real_open(path, mode, *a, **k)
 _ns = {"__name__": "online_" + _name, "open": _open}
-exec(compile(_files["code.py"].decode("utf-8"), _name + "/code.py", "exec"), _ns)
+# The app's own __init__.py runs as it does when installed (main.py imports it): it may set the display's
+# bit depth before code.py loads, and restore it after. Its "import code" loads code.py from RAM, into _ns.
+_ran = []
+def _load_code():
+    _ran.append(True)
+    exec(compile(_files["code.py"].decode("utf-8"), _name + "/code.py", "exec"), _ns)
+_ns["_load_code"] = _load_code
+_init = _files["__init__.py"].decode("utf-8").replace("\\r", "").replace("import code\\n", "_load_code()\\n", 1) if "__init__.py" in _files else ""
+if _init: exec(compile(_init, _name + "/__init__.py", "exec"), _ns)
+if not _ran: _load_code()
 """
 
 def _can_run_online(app):
@@ -139,7 +148,7 @@ def _make_online_app(app):
     if not _can_run_online(app):
         load_settings.notify(app + " has helper files: install it instead", "error")
         return
-    names = [f for f in (installer.get_updates() or {}).get(app, []) if f != "__init__.py"]
+    names = list((installer.get_updates() or {}).get(app, []))   # with __init__.py: the stub runs it, see _ONLINE_INIT
     if "code.py" not in names:
         load_settings.notify(app + " is not in the repository", "error")
         return
