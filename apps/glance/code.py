@@ -5,9 +5,21 @@ from check_button import check_if_button_pressed
 from load_screen import *
 try: import bitmaptools
 except: bitmaptools = None
-from font_compact import font_compact      # draft fonts, kept in the app's folder for now
-from font_icons8 import font_icons8, ICONS8
-from font_icons14 import font_icons14, ICONS14
+# Shared fonts (listed in the version file, installed into /fonts with the app on system 1.020+).
+# Without them (an older system) the system fonts stand in, and the web page says why.
+_MISSING_FONTS = []
+def _font_missing(name):
+    if name in _MISSING_FONTS: return
+    _MISSING_FONTS.append(name)
+    try: load_settings.notify("Glance: the font " + name + " is missing, so a system font stands in. Update the system (v1.020 or later), then reinstall Glance.", "error")
+    except Exception as e: print("font missing:", name, e)
+try: from font_compact import font_compact
+except ImportError:
+    font_compact = font_small
+    _font_missing("compact")
+# Glance's own icons (only the ones it uses), in its folder
+from font_glance_icons8 import font_icons8, ICONS8
+from font_glance_icons14 import font_icons14, ICONS14
 try: from supervisor import ticks_ms
 except: ticks_ms = lambda: int(time.monotonic() * 1000) & 0x1FFFFFFF
 
@@ -111,10 +123,14 @@ _GL = {}
 _FONTS = {}
 
 def font(name):
-    """The draft fonts are loaded only when a page needs them."""
+    """The fonts are loaded only when a page needs them."""
     if name in _FONTS: return _FONTS[name]
-    if name == "seg": from font_seg24 import font_seg24 as f
-    elif name == "tall": from font_tall import font_tall as f
+    if name == "seg":
+        try: from font_seg24 import font_seg24 as f
+        except ImportError: f = font_large; _font_missing("seg24")
+    elif name == "tall":
+        try: from font_tall import font_tall as f
+        except ImportError: f = font_large; _font_missing("tall")
     elif name == "compact": f = font_compact
     elif name == "small": f = font_small
     elif name == "mini": f = font_mini
