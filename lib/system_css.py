@@ -185,4 +185,13 @@ html.dark .range-wrap input[type="range"]::-moz-range-thumb{background:#fff;bord
 html.dark .range-val{background:#252525}
 html.dark input[type="radio"],html.dark input[type="checkbox"]{accent-color:#fff}
 html.dark .wifi-nav-connect{background:#fff;color:#000}
+.brand-header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 6px 12px}
+.brand-lockup{display:flex;align-items:center;gap:10px;color:var(--text);min-width:0}
+.brand-mark{width:30px;height:32px;flex-shrink:0;display:flex;align-items:center}
+.brand-mark svg{width:30px;height:32px;display:block}
+.brand-name{font-size:1.45rem;font-weight:800;letter-spacing:-.6px;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.page .brand-header a.app-close{width:34px;height:34px;flex-shrink:0;display:flex;align-items:center;justify-content:center;border-radius:9px;background:#000;color:#fff;text-decoration:none;font-size:1.4rem;line-height:1}
+.page .brand-header a.app-close:hover{background:#e03c3c;color:#fff}
+html.dark .page .brand-header a.app-close{background:#fff;color:#000}
+html.dark .page .brand-header a.app-close:hover{background:#e03c3c;color:#fff}
 """
