@@ -372,7 +372,9 @@ def _same_file(path, data):
 
 
 def _write(st):
-    """Step 2 of an install: write the downloaded files, then finish the install."""
+    """Step 2 of an install: write the downloaded files, then finish the install.
+    True when everything was written; False when it stopped (too little storage, or a file
+    could not be written): the reason is then on the display, in a message and in the log."""
     app = st["app"]
     downloads = st["downloads"]
     _ext_raw = st["ext_raw"]
@@ -403,7 +405,7 @@ def _write(st):
             load_settings.log_error(_why)
             time.sleep(2)
             _back_to_home_screen()
-            return
+            return False
         if any(str(d[0]).startswith(load_settings.FONTS_DIR + "/") for d in downloads):
             try: load_settings.make_dirs(load_settings.FONTS_DIR)
             except Exception as e: print("fonts folder:", e)
@@ -432,8 +434,9 @@ def _write(st):
         # Failed: the old version marker stays, so the Apps page still offers the update, and
         # no restart is asked for.
         _back_to_home_screen()
-        return
+        return False
     _finish(app, _ext_raw, app_path)
+    return True
 
 
 def _finish(app, _ext_raw, app_path=None):
@@ -494,12 +497,12 @@ def stage_install(app, third_party=False):
 
 
 def commit_install(app):
-    """Step 2 for the Apps page: write what stage_install() downloaded. False when nothing waits."""
+    """Step 2 for the Apps page: write what stage_install() downloaded.
+    "written", "failed" (nothing or not everything was written) or "nothing" (nothing waits)."""
     st = _staged.pop(_key(app), None)
     if st is None:
-        return False
-    _write(st)
-    return True
+        return "nothing"
+    return "written" if _write(st) else "failed"
 
 
 def _back_to_home_screen():

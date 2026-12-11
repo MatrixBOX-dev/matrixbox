@@ -726,7 +726,7 @@ def webinterface_post(request):
         try:
             if request.params["phase"] == "download":
                 return (200, {}, "ready" if stage_install(request.params["install"], request.params.get("third_party") == "1") else "failed")
-            return (200, {}, "written" if commit_install(request.params["install"]) else "nothing")
+            return (200, {}, commit_install(request.params["install"]))
         except Exception as e:
             # A download or write that stops with an error (a WiFi timeout, a dropped
             # connection, too little memory) instead of a bad answer: write why in the error log,

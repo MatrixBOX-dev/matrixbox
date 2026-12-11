@@ -79,6 +79,12 @@ def connect_to_network(timeout=False, silent=False, save=False):
         return time.monotonic()
 
     STATUS = ""
+    # No network chosen yet (a new board, or one waiting in WiFi setup): there is nothing to
+    # try. Before, each try failed with "ssid length must be 1-32" and filled the error log.
+    if not str(settings.get("ssid", "") or "").strip():
+        STATUS = "No WiFi network chosen"
+        return time.monotonic()
+
     print("Connecting...")
 
     try:
