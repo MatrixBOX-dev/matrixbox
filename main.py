@@ -355,8 +355,18 @@ def installed_apps():
             except OSError: pass
     return installed_apps if len(installed_apps) else ["No apps found"]
 
+def _menu_position(m):
+    # Where the entry shown (m[0]) is in the list as it was made: the apps, then "WiFi setup", then
+    # "Restart". The list is turned as the button steps through it, so "WiFi setup" tells how far.
+    try: return (len(m) - 2 - m.index(SETUP_ENTRY)) % len(m)
+    except Exception: return 0
+
 def show_first_app():
-    pprint(_menu()[0], line=-1, color="orange", clear=True, _refresh=True)
+    m = _menu()
+    # (getattr: after a system update that was cut off, lib/load_screen.py can be older than this file)
+    _dots = getattr(load_screen, "position_dots", None)
+    pprint(m[0], line=-1, color="orange", clear=True, _refresh=not _dots)
+    if _dots: _dots(_menu_position(m), len(m), _refresh=True)
 
 def render_home_screen():
     # Single place that draws the persistent LED screen -- other functions
@@ -389,8 +399,14 @@ def next_program_in_list(run=False):
         else: load_settings.app_running = m[0]
         return
     print(m)
+    old = m[0]
     m.append(m.pop(0))
-    scroll_line(m[0], color="orange")
+    # the dot of the new entry lights first, then its name rolls in
+    if not hasattr(load_screen, "roll_line"):       # (an older lib/load_screen.py, see show_first_app)
+        scroll_line(m[0], color="orange")
+        return
+    load_screen.position_dots(_menu_position(m), len(m))
+    load_screen.roll_line(m[0], old, color="orange")
 
 def check_for_button_next_program():
     global screensaver
