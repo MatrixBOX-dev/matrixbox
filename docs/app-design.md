@@ -26,7 +26,7 @@ these rules; new apps (yours, or made with the built-in agent) should too.
 |---|---|---|
 | XS | 64 × 32 | Little room: one idea per screen, nearly full storage |
 | X | 128 × 32 | |
-| XL | 192 × 32 | Mounted turned 180°; the system handles the rotation |
+| XL | 192 × 32 | Mounted turned 180°: choosing XL in Settings sets the rotation to 180, and the system then turns everything an app draws. An app never turns its own drawing |
 | 2X | 128 × 64 | Two rows of 32 |
 
 - Never hard-code a size: use `settings["width"]` and `settings["height"]`
@@ -134,8 +134,11 @@ web interface while the app runs.
   ("MatrixBOX 2X") come from the system.
 - The content sits in `.page` (at most 480 px wide). Group settings in
   `.card` blocks, each starting with a `.section-title`.
-- Optional: a brand header at the top of the page (MatrixBOX + app name and a
-  close button), as Departures and Flights have.
+- Official MatrixBOX apps have a brand header at the top of the page: the
+  logo, then only the app's name (not "MatrixBOX" in words: the logo says
+  it), and a close button.
+- A third party app chooses its own header and logo. It does not use the
+  MatrixBOX logo.
 
 ### Colours and the two skins
 
@@ -146,7 +149,8 @@ web interface while the app runs.
 - Check every page in both skins.
 - Controls are black and white (switches, slider knobs, primary buttons);
   orange is for focus, links and the one thing to notice.
-- The logo, where an app page shows one: the orange MatrixBOX symbol (S9).
+- The logo on every official app's page: the orange MatrixBOX symbol (S9).
+  Third party apps use their own.
 
 ### Controls
 
