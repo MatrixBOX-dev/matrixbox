@@ -189,7 +189,10 @@ Use the system's controls so every app works the same:
 - Release notes per version: what the user will notice, in plain words, one
   point per change.
 - App folder name: lower case, one word, not the name of a Python module
-  (`time`, `json`, ...).
+  (`time`, `json`, ...) and not `apps`, `fonts` or `lib`.
+- An app only uses paths inside its own folder (relative paths), never its
+  own folder's full path: apps live in `/apps/<name>` from system v1.020 and
+  in `/<name>` before that.
 
 ## 5. Checklist before a release
 
