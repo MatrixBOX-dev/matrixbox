@@ -159,7 +159,6 @@ Use the system's controls so every app works the same:
 | Need | Use |
 |---|---|
 | On/off | `checkbox(id, checked, label, name=...)` from `web_components` (a switch) |
-| Save | `save_button()`: full width, at the end of the form |
 | A number in a range | `<div class="range-wrap"><input type="range">` + `.range-val` |
 | One of a few | segmented buttons (Departures' font size) or a `select` |
 | Password or key | `password_field()` (with show/hide) |
@@ -170,8 +169,25 @@ Use the system's controls so every app works the same:
   upper-case letters).
 - Ask for confirmation only before something that cannot be undone
   (deleting), with the browser's `confirm()`.
-- Save shows that it worked (a toast) and the board uses the new settings
-  at once, without a restart where possible.
+- **No Save button: every change saves itself.** The page sends each change
+  to the board as it is made, and the board uses it at once, without a
+  restart where possible.
+  - A switch, a `select` or a segmented button saves when it changes.
+  - A slider saves when it is let go, not while it is dragged.
+  - A text field saves when the user leaves it or presses Enter, not at each
+    key.
+  - Send only the setting that changed, as Departures does, not the whole
+    form.
+  - A change that worked needs no message: the board showing it is the
+    answer. A change that failed shows an error toast and the control goes
+    back to its old value.
+  - Each save writes a file, and the display stands still for a moment
+    while it does. So never save on a timer or while a value is still
+    moving, and do not write when the value is the same as before.
+  - A button is still right for an action (Search, Test, Delete, Restore
+    standard settings), and for something that must be sent in one piece,
+    such as a password or a key: name the button after what it does
+    ("Connect"), not "Save".
 - Every control is at least 34 px high, and the page works on a 360 px wide
   phone.
 
