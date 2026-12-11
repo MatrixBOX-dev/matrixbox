@@ -60,15 +60,15 @@ def password_field(field_id, name, placeholder):
 </div>"""
 
 def _matrixbox_mark():
-    # The orange MatrixBOX symbol (a box of LEDs showing an M), drawn here so the picture is not
-    # kept in memory as one long text.
+    # The MatrixBOX symbol (S2): a dark box of LEDs with an orange M, drawn here so the picture
+    # is not kept in memory as one long text. The thin edge keeps the box visible on a dark page.
     on = ("11", "12", "13", "14", "15", "22", "33", "42", "51", "52", "53", "54", "55")
-    out = ['<svg viewBox="0 0 80 86.3" aria-hidden="true"><rect x="47.6" y="0" width="20" height="16.1" rx="4" fill="#ff8a1f"/>'
-           '<rect x="0.75" y="7.1" width="78.5" height="78.5" rx="15" fill="#ff8a1f"/>']
+    out = ['<svg viewBox="0 0 80 86.3" aria-hidden="true"><rect x="47.6" y="0" width="20" height="16.1" rx="4" fill="#161616" stroke="#3a3a3a" stroke-width="1.5"/>'
+           '<rect x="0.75" y="7.1" width="78.5" height="78.5" rx="15" fill="#161616" stroke="#3a3a3a" stroke-width="1.5"/>']
     for x in range(7):
         for y in range(7):
             lit = (str(x) + str(y)) in on
-            out.append('<circle cx="%d" cy="%s" r="%s" fill="%s"/>' % (10 + x * 10, 16.3 + y * 10, "4.5" if lit else "3.7", "#000" if lit else "#d4630a"))
+            out.append('<circle cx="%d" cy="%s" r="%s" fill="%s"/>' % (10 + x * 10, 16.3 + y * 10, "4.4" if lit else "3.6", "#ff8a1f" if lit else "#2b2b2b"))
     out.append("</svg>")
     return "".join(out)
 
