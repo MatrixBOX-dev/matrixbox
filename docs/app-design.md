@@ -134,9 +134,19 @@ web interface while the app runs.
   ("MatrixBOX 2X") come from the system.
 - The content sits in `.page` (at most 480 px wide). Group settings in
   `.card` blocks, each starting with a `.section-title`.
+- **Every app has an "×" button that leaves the app**, at the top of its
+  page, on the same row as the app's title and at the right end of it (see
+  News or Flights). It opens `/exit`, which ends the app and shows the
+  board's start page:
+  `<a class="app-close" href="/exit" title="Exit app" aria-label="Exit app">&times;</a>`.
+  The system has no style for it yet: copy the `.brand-header` and
+  `.app-close` rules from `apps/news/news.html` (a 34 px square, black with
+  a white "×", white with a black "×" in the dark skin, red when pointed at).
+  This goes for third party apps too. It is the web page's way out, as the
+  long press is the button's.
 - Official MatrixBOX apps have a brand header at the top of the page: the
   logo, then only the app's name (not "MatrixBOX" in words: the logo says
-  it), and a close button.
+  it), and the "×" button.
 - A third party app chooses its own header and logo. It does not use the
   MatrixBOX logo.
 
@@ -223,6 +233,7 @@ Use the system's controls so every app works the same:
       what matters most.
 - [ ] Long text scrolls, nothing is cut off; frames are even.
 - [ ] Errors: a word or two on the LEDs, the reason on the web page.
+- [ ] Web page: an "×" button next to the app's title that leaves the app.
 - [ ] Web page: system navbar, cards, system controls; checked in light and
       dark and on a phone.
 - [ ] Version file: description, release notes, `"fonts"` and `"system"` if
