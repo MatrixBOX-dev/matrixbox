@@ -40,7 +40,9 @@ it to a computer as a disk drive.
    device: an app lists the ones it uses in its version file and they are
    installed with it (see [fonts/README.md](./fonts/README.md)). The system fonts
    (`font_mini`, `font_small`, `font_large`) stay in `/lib`
-5. To make or edit apps, use the built-in agent with an Anthropic API key or point any local coding agent to /system_prompt.md for context
+5. Follow the [app design guide](./docs/app-design.md) so the app looks and
+   behaves like the others, on the LEDs and on its web page
+6. To make or edit apps, use the built-in agent with an Anthropic API key or point any local coding agent to /system_prompt.md for context
 
 ## Recover your device
 
