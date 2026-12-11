@@ -29,16 +29,16 @@ it to a computer as a disk drive.
 
 1. The device runs [CircuitPython], a fork of Python for microcontrollers
 2. To get an idea of how to program an app you can study the provided apps like
-   [time] or [paint]
+   [time] or [paint], in the [matrixbox-apps] repository
 3. A new app is recognized on the device as a directory in the `/apps` folder
    (e.g. `/apps/appname`) with a `__init__.py` file inside. Apps in the root
    folder (`/appname`, from systems before v1.020, or copied there by hand)
    still work and are taken into `/apps` when the device starts, over a copy
    that is already there; third party apps stay in the root folder. An app
    cannot be called `apps`, `fonts` or `lib`
-4. Fonts shared by several apps are in [`fonts/`](./fonts) and go to `/fonts` on the
+4. Fonts shared by several apps are in the [matrixbox-fonts] repository and go to `/fonts` on the
    device: an app lists the ones it uses in its version file and they are
-   installed with it (see [fonts/README.md](./fonts/README.md)). The system fonts
+   installed with it (see the [matrixbox-fonts] README). The system fonts
    (`font_mini`, `font_small`, `font_large`) stay in `/lib`
 5. Follow the [app design guide](./docs/app-design.md) so the app looks and
    behaves like the others, on the LEDs and on its web page
@@ -129,6 +129,10 @@ reach us at
 
 [@matrixbox.app]: https://www.instagram.com/matrixbox.online
 [CircuitPython]: https://circuitpython.org/
+[matrixbox-apps]: https://github.com/MatrixBOX-dev/matrixbox-apps
+[matrixbox-fonts]: https://github.com/MatrixBOX-dev/matrixbox-fonts
+[time]: https://github.com/MatrixBOX-dev/matrixbox-apps/tree/main/time
+[paint]: https://github.com/MatrixBOX-dev/matrixbox-apps/tree/main/paint
 [PuTTY]: https://en.wikipedia.org/wiki/PuTTY
 [`boot.py`]: ./boot.py
 [email]: mailto:info@matrixbox.app
