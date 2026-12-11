@@ -238,7 +238,7 @@ def listen(socket):
         if request is None:
             return
         # garbage from earlier work is cleared before the request runs (CircuitPython only collects when it runs out)
-        gc.collect()
+        #gc.collect() # This had to be commented out in order to keep the main LOOP tight. Enabling it fixes the RAM overhead. A solution is needed.
         match = __match_route(request.path, request.method)
         if match:
             args, route = match
