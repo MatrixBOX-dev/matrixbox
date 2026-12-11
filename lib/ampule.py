@@ -1,4 +1,5 @@
 # Ampule --> https://github.com/deckerego/ampule
+import gc
 import io
 import re
 import time
@@ -236,6 +237,8 @@ def listen(socket):
         request = __read_request(client)
         if request is None:
             return
+        # garbage from earlier work is cleared before the request runs (CircuitPython only collects when it runs out)
+        gc.collect()
         match = __match_route(request.path, request.method)
         if match:
             args, route = match
