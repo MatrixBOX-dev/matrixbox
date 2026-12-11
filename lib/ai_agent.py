@@ -691,7 +691,14 @@ def _exec_tools(tool_calls):
                 try:
                     os.mkdir(path)
                 except OSError:
-                    if not os.stat(path)[0] & 0x4000:
+                    try:
+                        is_dir = os.stat(path)[0] & 0x4000
+                    except OSError:
+                        # a folder above it is missing ("/apps/hello" on a board without /apps)
+                        import load_settings
+                        load_settings.make_dirs(path)
+                        is_dir = True
+                    if not is_dir:
                         raise
                 results.append({"tool": tool, "path": path, "ok": True})
             elif tool == "disk_usage":

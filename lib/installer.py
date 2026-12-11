@@ -72,7 +72,7 @@ def _bootstrapper_urls(app):
         # Try local file first (reinstall), fall back to main repo (first install)
         content = None
         try:
-            with open("/" + app + "/__init__.py") as f:
+            with open(load_settings.app_dir(app) + "/__init__.py") as f:
                 content = f.read()
         except:
             r = requests.get(repo_base() + "apps/" + app + "/__init__.py", timeout=5)
@@ -103,6 +103,13 @@ def _key(app):
     return "/" if app == "system" else app
 
 
+def _install_dir(app, third_party=False):
+    """Where an app's files go: the folder it is installed in, or for a new install /apps/<name>.
+    A new 3rd party app goes to the top folder: such an app may name its own folder in its code."""
+    if load_settings.is_installed(app): return load_settings.app_dir(app)
+    return "/" + app if third_party else load_settings.APPS_DIR + "/" + app
+
+
 def _leave_download():
     try: microcontroller.cpu.frequency = 160000000
     except: pass
@@ -125,10 +132,12 @@ def _download(app, third_party=False, _retried=False):
     no_of_files = len(_files)
     print("Applist: ", applist, " Files: ", no_of_files)
     os.chdir("/")
+    app_path = "/"
     if app != "/":
-        try: os.mkdir(app)
-        except: pass
-        try: os.chdir(app)
+        app_path = _install_dir(app, third_party)
+        try: load_settings.make_dirs(app_path)
+        except Exception as e: print("install folder:", e)
+        try: os.chdir(app_path)
         except: pass
     from load_screen import window
     try: microcontroller.cpu.frequency = 240000000
@@ -183,7 +192,183 @@ def _download(app, third_party=False, _retried=False):
             downloads.append((file, resp.text, "w"))
         _draw_progress(x + 1, no_of_files, file)
     os.chdir("/")
-    return {"app": app, "downloads": downloads, "ext_raw": _ext_raw}
+    if app != "/":
+        # What the app's version file asks for: a newer system, and the shared fonts it uses
+        needs, fonts = _requirements(downloads)
+        have = _system_version()
+        if needs and have and _ver_num(needs) > _ver_num(have):
+            downloads = None
+            gc.collect()
+            pprint("Update system", color="white", line=-1, _refresh=True)
+            _why = str(app) + " needs system v" + needs + " (this board has v" + have + "). Update the system first, then install " + str(app) + "."
+            load_settings.notify(_why, "error")
+            load_settings.log_error(_why)
+            time.sleep(2)
+            _leave_download()
+            _back_to_home_screen()
+            return None
+        for x, name in enumerate(fonts):
+            fname = "font_" + name + ".py"
+            _draw_progress(x, len(fonts), fname, label="fonts")
+            resp = requests.get(repo_base() + "fonts/" + fname)
+            ok = resp.status_code == 200
+            if ok: downloads.append((load_settings.FONTS_DIR + "/" + fname, resp.text, "w"))
+            _status = resp.status_code
+            resp.close()
+            if not ok:
+                downloads = None
+                gc.collect()
+                _draw_progress(x + 1, len(fonts), fname, True, label="fonts")
+                pprint("Failed", color="white", line=-1, _refresh=True)
+                _why = "Install of " + str(app) + " failed: font " + fname + " (http " + str(_status) + ")"
+                load_settings.notify(_why, "error")
+                load_settings.log_error(_why)
+                time.sleep(2)
+                _leave_download()
+                _back_to_home_screen()
+                return None
+            _draw_progress(x + 1, len(fonts), fname, label="fonts")
+    else:
+        fonts = []
+    return {"app": app, "downloads": downloads, "ext_raw": _ext_raw, "dir": app_path, "fonts": fonts}
+
+
+def _ver_num(v):
+    try: return float(v)
+    except (TypeError, ValueError): return 0.0
+
+
+def _system_version():
+    """The system version of this board ("1.020"), from the version file in the top folder."""
+    try:
+        for f in os.listdir("/"):
+            if f[0] == "v" and f[1:2].isdigit(): return f[1:]
+    except OSError: pass
+    return ""
+
+
+_FONT_NAME_CHARS = "abcdefghijklmnopqrstuvwxyz0123456789_"
+
+
+def _requirements(downloads):
+    """From an app's version file (JSON): "system", the oldest system version the app runs on,
+    and "fonts", the shared fonts it uses (names without font_ and .py: "compact" is
+    fonts/font_compact.py). Returns (system version or "", [font names])."""
+    for fname, data, mode in downloads:
+        fname = str(fname)
+        if "/" in fname or fname[0:1] != "v" or not fname[1:2].isdigit(): continue
+        try: info = json.loads(data)
+        except Exception: return "", []
+        if not isinstance(info, dict): return "", []
+        needs = info.get("system", "")
+        fonts = []
+        for name in info.get("fonts", []) or []:
+            if isinstance(name, str) and name and all(c in _FONT_NAME_CHARS for c in name) and name not in fonts:
+                fonts.append(name)
+        return (needs if isinstance(needs, str) else ""), fonts
+    return "", []
+
+
+def app_fonts(app_path):
+    """The shared fonts an installed app lists in its version file (names, as in "fonts")."""
+    try:
+        for f in os.listdir(app_path):
+            if f[0] == "v" and f[1:2].isdigit():
+                with open(app_path + "/" + f) as fh:
+                    return _requirements([(f, fh.read(), "w")])[1]
+    except Exception as e:
+        print("app fonts:", e)
+    return []
+
+
+def _names_in_file(path, needles, found):
+    """Adds to the set found each of the texts in needles that the file holds. Read in pieces
+    (an app's code can be large), each with the end of the piece before, so a text across two
+    pieces is seen."""
+    try:
+        longest = max(len(n) for n in needles)
+        keep = ""
+        with open(path) as f:
+            while True:
+                piece = f.read(2048)
+                if not piece: return
+                text = keep + piece
+                for n in needles:
+                    if n not in found and n in text: found.add(n)
+                if len(found) == len(needles): return
+                keep = text[-(longest - 1):] if longest > 1 else ""
+    except Exception as e:
+        print("font scan " + path + ":", e)
+
+
+def _scan_code(path, needles, found, depth=0):
+    # the .py files of a folder and of its folders (an app's effects or skins), two levels down
+    try: names = os.listdir(path)
+    except OSError: return
+    for f in names:
+        if len(found) == len(needles): return
+        p = path + "/" + f
+        if f[-3:] == ".py": _names_in_file(p, needles, found)
+        elif "." not in f and depth < 2: _scan_code(p, needles, found, depth + 1)
+
+
+def fonts_in_use(names):
+    """Those of the font names that an installed app uses: it lists the font in its version
+    file, or names it (font_<name>) in its code. An app that uses a shared font without listing
+    it keeps the font too."""
+    used = set()
+    needles = ["font_" + n for n in names]
+    found = set()
+    for app in load_settings.installed_apps():
+        path = load_settings.app_dir(app)
+        for n in app_fonts(path):
+            if n in names: used.add(n)
+        _scan_code(path, needles, found)
+        if len(found) == len(needles): break
+    for n in names:
+        if "font_" + n in found: used.add(n)
+    return used
+
+
+def remove_unused_fonts(fonts):
+    """After an app is deleted: removes from /fonts each of its fonts (the names its version
+    file listed) that no installed app uses any more. Fonts the app did not list are never
+    touched. Returns the names removed."""
+    removed = []
+    here = []
+    for name in fonts:
+        try:
+            os.stat(load_settings.FONTS_DIR + "/font_" + name + ".py")
+            here.append(name)
+        except OSError: pass
+    if not here: return removed
+    used = fonts_in_use(here)
+    for name in here:
+        if name in used: continue
+        try:
+            os.remove(load_settings.FONTS_DIR + "/font_" + name + ".py")
+            removed.append(name)
+        except OSError as e:
+            print("remove font " + name + ":", e)
+    return removed
+
+
+def _same_file(path, data):
+    """True when the file at path already holds exactly this text (a shared font that another
+    app installed): it is not written again. Read in pieces, so no second copy sits in RAM."""
+    try:
+        if isinstance(data, str): data = data.encode("utf-8")    # sizes on the drive are in bytes
+        if os.stat(path)[6] != len(data): return False
+        pos = 0
+        with open(path, "rb") as f:
+            while True:
+                piece = f.read(1024)
+                if not piece: break
+                if data[pos:pos + len(piece)] != piece: return False
+                pos += len(piece)
+        return pos == len(data)
+    except Exception:
+        return False
 
 
 def _write(st):
@@ -191,6 +376,7 @@ def _write(st):
     app = st["app"]
     downloads = st["downloads"]
     _ext_raw = st["ext_raw"]
+    app_path = st.get("dir") or "/"
     error_color = "green"
     from load_screen import window
     try:
@@ -198,7 +384,7 @@ def _write(st):
         except: pass
         os.chdir("/")
         if app != "/":
-            try: os.chdir(app)
+            try: os.chdir(app_path)
             except: pass
         window.fill(0)
         display.refresh()
@@ -218,7 +404,11 @@ def _write(st):
             time.sleep(2)
             _back_to_home_screen()
             return
+        if any(str(d[0]).startswith(load_settings.FONTS_DIR + "/") for d in downloads):
+            try: load_settings.make_dirs(load_settings.FONTS_DIR)
+            except Exception as e: print("fonts folder:", e)
         for fname, data, mode in downloads:
+            if str(fname).startswith(load_settings.FONTS_DIR + "/") and _same_file(str(fname), data): continue
             try:
                 with open(str(fname), mode) as f: f.write(data)
             except Exception as e:
@@ -228,6 +418,12 @@ def _write(st):
                 load_settings.log_error(_why)
         downloads = None
         ok = error_color != "red"
+        # A copy of a shared font in the app's own folder (from a version before the app used
+        # /fonts) would be imported instead of the shared one: it goes.
+        if ok and app != "/":
+            for name in st.get("fonts", []):
+                try: os.remove(app_path + "/font_" + name + ".py")
+                except OSError: pass
     finally:
         try: microcontroller.cpu.frequency = 160000000
         except: pass
@@ -237,13 +433,14 @@ def _write(st):
         # no restart is asked for.
         _back_to_home_screen()
         return
-    _finish(app, _ext_raw)
+    _finish(app, _ext_raw, app_path)
 
 
-def _finish(app, _ext_raw):
+def _finish(app, _ext_raw, app_path=None):
+    if app != "/" and not app_path: app_path = load_settings.app_dir(app)
     # Readme and licence files that older versions downloaded: give the storage back
     for _junk in _REPO_ONLY_FILES:
-        try: os.remove(("/" if app == "/" else "/" + app + "/") + _junk)
+        try: os.remove(("/" if app == "/" else app_path + "/") + _junk)
         except OSError: pass
     # Update cached version: local now matches remote
     try:
@@ -261,14 +458,14 @@ def _finish(app, _ext_raw):
         else:
             r_ver = r_vers.get(app, "")
             if r_ver:
-                for f in os.listdir(app):
+                for f in os.listdir(app_path):
                     if f[0] == "v" and f[1:2].isdigit() and f[1:] != r_ver:
-                        try: os.remove(app + "/" + f)
+                        try: os.remove(app_path + "/" + f)
                         except: pass
     except: pass
     if _ext_raw:
         try:
-            with open("/" + app + "/.installed", "w") as f: f.write("")
+            with open(app_path + "/.installed", "w") as f: f.write("")
         except: pass
     if app == "/":
         # The new system files are used after a restart. The Apps page asks for it; if the
@@ -424,6 +621,10 @@ def _catalog_from_paths(paths, sha=None):
         elif parts[0] == "lib":
             dirname = parts[0]
             filename = "/".join(parts[1:])
+        elif parts[0] == "fonts":
+            # Shared fonts (since system 1.020) are not part of the system: an app's install
+            # downloads the ones its version file lists ("fonts"), into /fonts.
+            continue
         else:
             continue
         if dirname not in apps: apps[dirname] = []

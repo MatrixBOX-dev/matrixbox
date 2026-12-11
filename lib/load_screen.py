@@ -340,6 +340,60 @@ def scroll_line(new_text, line_num=-1, color="yellow"):
         line_window.append("")
     line_window[lin] = new_text
 
+
+def roll_line(new_text, old_text="", line_num=-1, color="yellow", step=1):
+    """Replace a text row: the old text rolls up and out while the new one rolls in from below,
+    like a counter wheel. step = rows moved per frame (2 is faster)."""
+    _font = font_mini
+    fh = _font["fontheight"]
+    max_lines = int(5 * (display.height // 32))
+    lin = max_lines - 1 if line_num == -1 else line_num
+    y_base = (6 * lin) + 1
+    w = display.width
+    _c = color if isinstance(color, int) else _color_map.get(color, 5)
+    def _cols(text):
+        out = []
+        for ch in text.lower():
+            if ch not in _font: ch = "_"
+            g = _font[ch]
+            gw = g[0]
+            for wx in range(gw):
+                if len(out) >= w: return out
+                sh = gw - wx
+                out.append([_c if (g[h + 1] >> sh) & 1 else 0 for h in range(fh)])
+        return out
+    old, new = _cols(old_text), _cols(new_text)
+    n = max(len(old), len(new))
+    blank = [0] * fh
+    # each column as one strip: the old rows, an empty row, the new rows. A frame shows fh rows of it.
+    strip = [(old[x] if x < len(old) else blank) + [0] + (new[x] if x < len(new) else blank) for x in range(n)]
+    del old, new
+    f = 0
+    while f < fh + 1:
+        f = min(fh + 1, f + step)
+        for x in range(n):
+            s = strip[x]
+            for h in range(fh):
+                window[x, y_base + h] = s[f + h]
+        display.refresh()
+
+def position_dots(index, count, line_num=-1, color="orange", others="white", _refresh=False):
+    """A row of small dots under a text row, one for each entry: the one at `index` is lit in
+    `color`. Shows where the user is in a list that the button steps through."""
+    max_lines = int(5 * (display.height // 32))
+    lin = max_lines - 1 if line_num == -1 else line_num
+    y = (6 * lin) + 7
+    w = display.width
+    if y >= display.height: return
+    _on = color if isinstance(color, int) else _color_map.get(color, 5)
+    _off = others if isinstance(others, int) else _color_map.get(others, 5)
+    for x in range(w): window[x, y] = 0
+    if count < 2: return                        # nothing to step through
+    count = min(count, (w - 2) // 2)            # (more entries than fit: the last dots are left out)
+    for i in range(count):
+        window[1 + i * 2, y] = _on if i == index else _off
+    if _refresh: display.refresh()
+
 def refresh(): display.refresh()
 
 def pcenter(rows, _refresh=True):
