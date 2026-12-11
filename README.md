@@ -32,7 +32,9 @@ it to a computer as a disk drive.
    [time] or [paint]
 3. A new app is recognized on the device as a directory in the root folder
    (e.g. `/appname`) with a `__init__.py` file inside
-4. To make or edit apps, use the built-in agent with an Anthropic API key or point any local coding agent to /system_prompt.md for context
+4. Follow the [app design guide](./docs/app-design.md) so the app looks and
+   behaves like the others, on the LEDs and on its web page
+5. To make or edit apps, use the built-in agent with an Anthropic API key or point any local coding agent to /system_prompt.md for context
 
 ## Recover your device
 
