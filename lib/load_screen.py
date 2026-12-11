@@ -156,6 +156,7 @@ def init_display(bit_depth=None):
         palette[9] = (0, 30, 3)    # dark green
         palette[11] = (50,30,0)    # orange
         palette[12] = (0,0,100)    # orange
+        palette[13] = (10,10,10)   # dark grey (the dots of the entries that are not chosen)
 
         # doublebuffer=True needs a frame actually pushed into BOTH internal
         # buffers before the physical LEDs reliably show new content -- the
@@ -192,7 +193,7 @@ def strlen(_string, font_size=font_mini):
 def _current_window():
     return window
 
-_color_map = {"black":0,"yellow":1,"brightwhite":2,"bright_white":2,"bright-white":2,"blue":3,"red":4,"white":5,"light_blue":6,"green":7,"grey":8,"black2":9,"pink":10,"orange":11}
+_color_map = {"black":0,"yellow":1,"brightwhite":2,"bright_white":2,"bright-white":2,"blue":3,"red":4,"white":5,"light_blue":6,"green":7,"grey":8,"black2":9,"pink":10,"orange":11,"darkgrey":13}
 
 def pprint(string, line=False, color="white", font=font_mini, _refresh=True, clear=True, top_offset=0, window=None, _clearscreen=True, hr=None, slow=False, block=False, shadow_color=0, overlay=False):
     if window is None: window = _current_window()
@@ -377,9 +378,9 @@ def roll_line(new_text, old_text="", line_num=-1, color="yellow", step=1):
                 window[x, y_base + h] = s[f + h]
         display.refresh()
 
-def position_dots(index, count, line_num=-1, color="orange", others="white", _refresh=False):
+def position_dots(index, count, line_num=-1, color="orange", others="darkgrey", _refresh=False):
     """A row of small dots under a text row, one for each entry: the one at `index` is lit in
-    `color`. Shows where the user is in a list that the button steps through."""
+    `color`, the others in dark grey. Shows where the user is in a list that the button steps through."""
     max_lines = int(5 * (display.height // 32))
     lin = max_lines - 1 if line_num == -1 else line_num
     y = (6 * lin) + 7
