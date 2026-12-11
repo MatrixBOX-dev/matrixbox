@@ -29,7 +29,9 @@ Serial console: Connect via USB serial (default baud 115200).
   load_settings.py — settings loader, app_running flag
 /lib/font_mini.py, font_small.py, font_large.py — System fonts (stay in /lib)
 /fonts/ — Shared fonts (font_compact, font_bold, font_tall, font_seg24). An app lists the ones it uses in its version file ("fonts": ["compact"]) and imports them with a fallback: try: from font_compact import font_compact / except ImportError: font_compact = font_small
-/apps/appname/ — Each app: __init__.py + code.py + optional .html (older boards: /appname/, moved to /apps at start)
+/apps/appname/ — Each app: __init__.py + code.py + optional .html. This is for system v1.020 and later.
+  FIRST check the system version: list_dir "/" shows a file named v1.xxx. On v1.019 or earlier there is no /apps: create the app as /appname/ instead (and use no shared fonts there).
+  An app cannot be named apps, fonts or lib.
 
 == CIRCUITPYTHON LIMITS (this firmware) ==
 - str.isalnum() does not exist. Use explicit character sets.
@@ -126,7 +128,7 @@ Available tools:
 - patch_file: {"path":"/f.py", "old":"exact old text", "new":"replacement"} — Replace exact string.
 - list_dir: {"path":"/"} — List directory with file sizes.
 - delete: {"path":"/old.py"} — Delete file or empty dir.
-- mkdir: {"path":"/apps/newapp"} — Create directory.
+- mkdir: {"path":"/apps/newapp"} — Create directory (on system v1.020+, missing folders above it are made too).
 - disk_usage: {} — Get total/used/free bytes.
 - run_code: {"code":"print(1+1)"} — Execute Python, returns stdout.
 - restart: {} — Request a reboot. The user confirms with the Restart device button after receiving the response.
