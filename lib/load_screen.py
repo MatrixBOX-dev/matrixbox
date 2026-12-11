@@ -389,9 +389,9 @@ def position_dots(index, count, line_num=-1, color="orange", others="white", _re
     _off = others if isinstance(others, int) else _color_map.get(others, 5)
     for x in range(w): window[x, y] = 0
     if count < 2: return                        # nothing to step through
-    count = min(count, (w - 3) // 2)            # (more entries than fit: the last dots are left out)
+    count = min(count, (w - 2) // 2)            # (more entries than fit: the last dots are left out)
     for i in range(count):
-        window[2 + i * 2, y] = _on if i == index else _off
+        window[1 + i * 2, y] = _on if i == index else _off
     if _refresh: display.refresh()
 
 def refresh(): display.refresh()
