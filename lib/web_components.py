@@ -58,3 +58,27 @@ def password_field(field_id, name, placeholder):
 <input type="password" id="{field_id}" name="{name}" placeholder="{placeholder}">
 <button type="button" class="pw-toggle" aria-label="Show password" onclick="var i=document.getElementById('{field_id}');i.type=i.type==='password'?'text':'password';this.classList.toggle('shown',i.type==='text')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path class="pw-off" d="M4 4l16 16"/></svg></button>
 </div>"""
+
+def _matrixbox_mark():
+    # The orange MatrixBOX symbol (a box of LEDs showing an M), drawn here so the picture is not
+    # kept in memory as one long text.
+    on = ("11", "12", "13", "14", "15", "22", "33", "42", "51", "52", "53", "54", "55")
+    out = ['<svg viewBox="0 0 80 86.3" aria-hidden="true"><rect x="47.6" y="0" width="20" height="16.1" rx="4" fill="#ff8a1f"/>'
+           '<rect x="0.75" y="7.1" width="78.5" height="78.5" rx="15" fill="#ff8a1f"/>']
+    for x in range(7):
+        for y in range(7):
+            lit = (str(x) + str(y)) in on
+            out.append('<circle cx="%d" cy="%s" r="%s" fill="%s"/>' % (10 + x * 10, 16.3 + y * 10, "4.5" if lit else "3.7", "#000" if lit else "#d4630a"))
+    out.append("</svg>")
+    return "".join(out)
+
+def app_header(name, logo=True):
+    """The row at the top of an app's page: a logo, the app's name, and at the right end the
+    "x" button that leaves the app (it opens /exit, which every app answers).
+    logo=True: the MatrixBOX symbol, for official apps. logo=False: no logo.
+    logo="<svg ...>" or "<img ...>": the app's own logo (third party apps), shown 30 px wide."""
+    name = str(name).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+    mark = _matrixbox_mark() if logo is True else (logo or "")
+    if mark: mark = '<span class="brand-mark">' + mark + '</span>'
+    return ('<header class="brand-header"><div class="brand-lockup">' + mark + '<span class="brand-name">' + name + '</span></div>'
+            '<a class="app-close" href="/exit" title="Exit app" aria-label="Exit app">&times;</a></header>')

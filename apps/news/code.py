@@ -1010,7 +1010,10 @@ def startup(status_line=""):
 # -- WEB -----------------------------------------------------------------------
 @ampule.route("/", method="GET")
 def page(request):
-    return (200, {}, header("News", app=True) + html_body + footer())
+    # The logo, the name and the "x" that leaves the app come from the system (1.021 and later).
+    # On an older system the row is left out; "Exit App" in the navbar is still there.
+    _top = globals().get("app_header")
+    return (200, {}, header("News", app=True) + (_top("News") if _top else "") + html_body + footer())
 
 @ampule.route("/exit", method="GET")
 def exit_app(request):

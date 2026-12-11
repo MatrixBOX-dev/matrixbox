@@ -2,7 +2,7 @@
 #from load_settings import savesettings
 from __main__ import *
 import __main__
-from web_components import checkbox, save_button, password_field, icon
+from web_components import checkbox, save_button, password_field, icon, app_header
 import storage
 from system_css import css
 import installer
