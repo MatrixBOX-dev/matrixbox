@@ -28,7 +28,7 @@ Serial console: Connect via USB serial (default baud 115200).
   check_button.py — check_if_button_pressed() returns 0/1/2
   load_settings.py — settings loader, app_running flag
 /lib/font_mini.py, font_small.py, font_large.py — System fonts (stay in /lib)
-/fonts/ — Fonts shared by apps (import by module name; may be missing on older systems)
+/fonts/ — Shared fonts (font_compact, font_bold, font_tall, font_seg24). An app lists the ones it uses in its version file ("fonts": ["compact"]) and imports them with a fallback: try: from font_compact import font_compact / except ImportError: font_compact = font_small
 /apps/appname/ — Each app: __init__.py + code.py + optional .html (older boards: /appname/, moved to /apps at start)
 
 == CIRCUITPYTHON LIMITS (this firmware) ==
