@@ -69,7 +69,12 @@ function _busyWait(url,btn){
         // already shown on the display, so the page only goes back to the list.
         fetch(url+sep+'phase=download',{method:"POST"}).then(function(r){return r.text()}).then(function(t){
             if(t!=='ready'){w.remove();done();return}
-            return fetch(url+sep+'phase=write',{method:"POST"}).then(after);
+            // "written" only when every file was written. Otherwise (storage full, a file that could not
+            // be written) the board has said why: back to the list, and no question about a restart.
+            return fetch(url+sep+'phase=write',{method:"POST"}).then(function(r){return r.text()}).then(function(t){
+                if(t!=='written'){w.remove();done();return}
+                after();
+            });
         }).catch(fail);
     }
     if(window._whenHome)_whenHome(act,fail,function(a){w.textContent='Closing '+a+'...'});else act('');}
