@@ -371,6 +371,16 @@ def _same_file(path, data):
         return False
 
 
+def _drop_empty_folder(app, app_path):
+    # A new app whose install stopped before the first file: its folder was made for the
+    # download and would stay as an app that cannot start. (rmdir only removes an empty folder.)
+    if app == "/" or not app_path or app_path == "/": return
+    try: os.chdir("/")
+    except Exception: pass
+    try: os.rmdir(app_path)
+    except OSError: pass
+
+
 def _write(st):
     """Step 2 of an install: write the downloaded files, then finish the install.
     True when everything was written; False when it stopped (too little storage, or a file
@@ -404,6 +414,7 @@ def _write(st):
             load_settings.notify(_why, "error")
             load_settings.log_error(_why)
             time.sleep(2)
+            _drop_empty_folder(app, app_path)
             _back_to_home_screen()
             return False
         if any(str(d[0]).startswith(load_settings.FONTS_DIR + "/") for d in downloads):
