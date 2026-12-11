@@ -119,9 +119,9 @@ function _sdStart(){
     if(!m)return;
     var apps=JSON.parse(m.getAttribute('data-apps'));
     m.removeAttribute('id');
-    _sdRun(m.getAttribute('data-base'),apps);
+    _sdRun(m.getAttribute('data-base'),m.getAttribute('data-apps-base'),apps);
 }
-function _sdRun(base,apps){
+function _sdRun(base,appsBase,apps){
     var miss=[];
     function get(u){return fetch(u).then(function(r){
         if(r.status===404)return null;
@@ -134,12 +134,14 @@ function _sdRun(base,apps){
         get('/f/store-detail?app='+encodeURIComponent(miss[i])).then(function(d){_sdApply(miss[i],d)}).catch(function(){}).then(function(){slow(i+1)});
     }
     Promise.all(apps.map(function(x){
-        return get(base+(x[0]==='system'?'':'apps/'+x[0]+'/')+'v'+x[1]).then(function(d){_sdApply(x[0],d)}).catch(function(){miss.push(x[0])});
+        return get((x[0]==='system'?base:appsBase+x[0]+'/')+'v'+x[1]).then(function(d){_sdApply(x[0],d)}).catch(function(){miss.push(x[0])});
     })).then(function(){slow(0)});
 }
 // GitHub is asked by the browser, not by the board: while the board downloads, it answers nothing
 // else (up to a minute on a weak WiFi signal). The board only downloads when the browser cannot.
 var _GH_STORE="""
+
+DOWNLOAD_JS_0A = """,_GH_APPS_API="""
 
 DOWNLOAD_JS_1 = """,_GH_TP_API="""
 
@@ -154,21 +156,33 @@ function _gh(u,asText,hdr){
         return asText?r.text():r.json();
     }).then(function(d){clearTimeout(t);return d},function(e){clearTimeout(t);throw e});
 }
-function _storeFromGitHub(){
-    if(!_GH_STORE)return Promise.reject(new Error('no GitHub address'));
-    // The file list of one snapshot (commit id) of main, so every download is the same version.
-    // Without the id the list of main itself, as before.
-    var api=_GH_STORE.split('/git/trees/')[0],sha='';
+function _ghSnapshot(api){
+    // The file list of one snapshot (commit id) of a repository's main branch, so every download is
+    // the same version. Without the id the list of main itself.
+    var sha='';
     return _gh(api+'/commits/main',true,{'Accept':'application/vnd.github.sha'}).then(function(s){
         s=(s||'').trim();if(/^[0-9a-f]{40}$/.test(s))sha=s;
     },function(){}).then(function(){
-        return _gh(sha?api+'/git/trees/'+sha+'?recursive=1':_GH_STORE);
+        return _gh(sha?api+'/git/trees/'+sha+'?recursive=1':api+'/git/trees/main?recursive=1');
     }).then(function(d){
-        var p=[],i,x;
+        var p=[],i;
         if(!d||!d.tree||!d.tree.length)throw new Error('no file list');
-        for(i=0;i<d.tree.length;i++){x=d.tree[i];if(x.type==='blob'&&(x.path.indexOf('/')<0||/^(apps|lib)\\//.test(x.path)))p.push(x.path);}
+        for(i=0;i<d.tree.length;i++){if(d.tree[i].type==='blob')p.push(d.tree[i].path);}
+        return {sha:sha,paths:p};
+    });
+}
+function _storeFromGitHub(){
+    if(!_GH_STORE||!_GH_APPS_API)return Promise.reject(new Error('no GitHub address'));
+    // The system (root files and lib) comes from the main repository, the apps from their own one.
+    var sys,apps;
+    return _ghSnapshot(_GH_STORE.split('/git/trees/')[0]).then(function(s){
+        sys=s;return _ghSnapshot(_GH_APPS_API.split('/git/trees/')[0]);
+    }).then(function(a){
+        apps=a;
+        var p=[],i,x;
+        for(i=0;i<sys.paths.length;i++){x=sys.paths[i];if(x.indexOf('/')<0||/^lib\//.test(x))p.push(x);}
         if(!p.length)throw new Error('no files');
-        return fetch('/f/store',{method:'POST',body:JSON.stringify({sha:sha,paths:p})});
+        return fetch('/f/store',{method:'POST',body:JSON.stringify({sha:sys.sha,paths:p,apps_sha:apps.sha,apps_paths:apps.paths})});
     }).then(function(r){if(!r.ok)throw new Error('board refused the list');return r;});
 }
 function _loadStore(force){

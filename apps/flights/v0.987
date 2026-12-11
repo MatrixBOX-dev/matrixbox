@@ -1,6 +1,0 @@
-{"description":"Live airplane positions",
-"v0.985" : ["first version"],
-"v0.986" : ["Screen stays off after saving settings when it was switched off in the menu", "No data is fetched while the screen is off"],
-"v0.987" : ["Live map is the default view; airport board (departures, arrivals, both) is optional", "Airport board: country dropdown (Sweden for now), own API key entered in the app", "Built-in API key removed", "Page layout matches Departures"],
-"icon":0,
-"emoji":"🛩️"}

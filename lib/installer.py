@@ -75,7 +75,7 @@ def _bootstrapper_urls(app):
             with open(load_settings.app_dir(app) + "/__init__.py") as f:
                 content = f.read()
         except:
-            r = requests.get(repo_base() + "apps/" + app + "/__init__.py", timeout=5)
+            r = requests.get(apps_base() + app + "/__init__.py", timeout=5)
             if r.status_code == 200:
                 content = r.text
             r.close()
@@ -159,7 +159,7 @@ def _download(app, third_party=False, _retried=False):
                     except: pass
         print("File: ", file)
         _draw_progress(x, no_of_files, file)
-        _url = (_ext_raw + _ext_prefix + file) if _ext_raw else (repo_base() + ("apps/" + app + "/" if app != "/" else "") + file)
+        _url = (_ext_raw + _ext_prefix + file) if _ext_raw else ((apps_base() + app + "/" + file) if app != "/" else (repo_base() + file))
         resp = requests.get(_url)
         print(resp.status_code)
         if resp.status_code != 200:
@@ -210,7 +210,7 @@ def _download(app, third_party=False, _retried=False):
         for x, name in enumerate(fonts):
             fname = "font_" + name + ".py"
             _draw_progress(x, len(fonts), fname, label="fonts")
-            resp = requests.get(repo_base() + "fonts/" + fname)
+            resp = requests.get(fonts_base() + fname)
             ok = resp.status_code == 200
             if ok: downloads.append((load_settings.FONTS_DIR + "/" + fname, resp.text, "w"))
             _status = resp.status_code
@@ -558,6 +558,27 @@ def repo_base():
     return url
 
 
+# Apps and the shared fonts have their own repositories (since the move), each folder at the root of
+# its repository: apps/<name> is <name>/ there. The system (root files and lib) stays in repository_url.
+_APPS_REPO = "MatrixBOX-dev/matrixbox-apps"
+_FONTS_REPO = "MatrixBOX-dev/matrixbox-fonts"
+APPS_API_URL = "https://api.github.com/repos/" + _APPS_REPO + "/git/trees/main?recursive=1"
+
+# The apps repository's commit id the catalogue was read from (the same idea as _snapshot).
+_apps_snapshot = None
+
+
+def apps_base():
+    """Where the apps are downloaded from: the apps repository, at the commit the catalogue was read from."""
+    sha = _apps_snapshot if _valid_sha(_apps_snapshot) else "main"
+    return "https://raw.githubusercontent.com/" + _APPS_REPO + "/" + sha + "/"
+
+
+def fonts_base():
+    """Where the shared fonts are downloaded from: the fonts repository's main branch."""
+    return "https://raw.githubusercontent.com/" + _FONTS_REPO + "/main/"
+
+
 def _latest_sha(owner, repo):
     """The commit id at the tip of main (a 40-character answer), or None."""
     try:
@@ -600,13 +621,17 @@ def _store_api_url():
 _REPO_ONLY_FILES = ("README.md", "LICENSE.md", "LICENSE", ".gitignore")
 
 
-def _catalog_from_paths(paths, sha=None):
-    """Builds the catalogue ({app: [files]}, "/" = the system) from the repository's file paths
-    and keeps it in RAM. The paths come from the board's own download (get_updates) or from the
-    browser, which fetches them from GitHub itself so the board does not stop answering."""
-    global _cached_apps, _cached_at, _snapshot
+def _catalog_from_paths(paths, sha=None, apps_paths=None, apps_sha=None):
+    """Builds the catalogue ({app: [files]}, "/" = the system) from the file paths and keeps it in
+    RAM. paths: the main repository's files (root files and lib; apps and fonts are ignored there).
+    apps_paths: the apps repository's files, each from its root ("<app>/<file>"). The paths come
+    from the board's own download (get_updates) or from the browser, which fetches them from GitHub
+    itself so the board does not stop answering."""
+    global _cached_apps, _cached_at, _snapshot, _apps_snapshot
     apps = {}
     root_files = []
+    paths = [p for p in paths if isinstance(p, str) and p.split("/")[0] not in ("apps", "fonts")]
+    paths = paths + ["apps/" + p for p in (apps_paths or []) if isinstance(p, str)]
     for path in paths:
         if not isinstance(path, str) or not path or path[0] == "/" or "\\" in path or ".." in path.split("/"): continue
         parts = path.split("/")
@@ -652,8 +677,24 @@ def _catalog_from_paths(paths, sha=None):
     load_settings.remote_ver_data = {}
     _cached_apps = apps
     _snapshot = sha if _valid_sha(sha) else None
+    _apps_snapshot = apps_sha if _valid_sha(apps_sha) else None
     _cached_at = time.monotonic()
     return apps
+
+
+def _tree_paths(repo, sha):
+    """The file paths in a GitHub repository ("owner/repo") at a commit id, or at main."""
+    url = f"https://api.github.com/repos/{repo}/git/trees/{sha or 'main'}?recursive=1"
+    resp = requests.get(url, headers={"User-Agent": "MatrixBox"}, timeout=10)
+    try:
+        if resp.status_code != 200:
+            raise RuntimeError("catalog request returned HTTP " + str(resp.status_code))
+        tree = json.loads(resp.text)["tree"]
+    finally:
+        resp.close()
+    if not isinstance(tree, list):
+        raise ValueError("catalog response does not contain a file tree")
+    return [item["path"] for item in tree if item["type"] == "blob"]
 
 
 def get_updates(force=False):
@@ -664,17 +705,9 @@ def get_updates(force=False):
     try:
         owner, repo = _repo_api_base()
         sha = _latest_sha(owner, repo)
-        url = f"https://api.github.com/repos/{owner}/{repo}/git/trees/{sha or 'main'}?recursive=1"
-        resp = requests.get(url, headers={"User-Agent": "MatrixBox"}, timeout=10)
-        try:
-            if resp.status_code != 200:
-                raise RuntimeError("catalog request returned HTTP " + str(resp.status_code))
-            tree = json.loads(resp.text)["tree"]
-        finally:
-            resp.close()
-        if not isinstance(tree, list):
-            raise ValueError("catalog response does not contain a file tree")
-        apps = _catalog_from_paths([item["path"] for item in tree if item["type"] == "blob"], sha)
+        paths = _tree_paths(owner + "/" + repo, sha)
+        apps_sha = _latest_sha(*_APPS_REPO.split("/"))
+        apps = _catalog_from_paths(paths, sha, _tree_paths(_APPS_REPO, apps_sha), apps_sha)
     except Exception as e:
         print("get_updates error:", e)
         apps = None

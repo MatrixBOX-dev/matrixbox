@@ -6,8 +6,8 @@ from web_components import checkbox, save_button, password_field, icon
 import storage
 from system_css import css
 import installer
-from js_code import _WIFI_NAV_JS, _THEME_JS, DOWNLOAD_JS_0, DOWNLOAD_JS_1, DOWNLOAD_JS_2, DOWNLOAD_JS_3, DOWNLOAD_JS_4, SHELL_JS
-from installer import (stage_install, commit_install, _THIRD_PARTY_APPS_API, _THIRD_PARTY_APPS_RAW, _fmt_size, _back_to_home_screen, _bootstrapper_urls, _cache_fresh, _catalog_from_paths, _draw_progress, _free_space, _get_third_party_apps, _repo_api_base, _space_needed, _store_api_url, repo_base, _third_party_app_metadata, _third_party_bootstrapper_urls, _total_space, get_updates, install_app)
+from js_code import _WIFI_NAV_JS, _THEME_JS, DOWNLOAD_JS_0, DOWNLOAD_JS_0A, DOWNLOAD_JS_1, DOWNLOAD_JS_2, DOWNLOAD_JS_3, DOWNLOAD_JS_4, SHELL_JS
+from installer import (stage_install, commit_install, _THIRD_PARTY_APPS_API, _THIRD_PARTY_APPS_RAW, _fmt_size, _back_to_home_screen, _bootstrapper_urls, _cache_fresh, _catalog_from_paths, _draw_progress, _free_space, _get_third_party_apps, _repo_api_base, _space_needed, _store_api_url, APPS_API_URL, apps_base, repo_base, _third_party_app_metadata, _third_party_bootstrapper_urls, _total_space, get_updates, install_app)
 try: _BOOT_ID = "".join(["%02x" % x for x in os.urandom(4)])
 except Exception: _BOOT_ID = str(time.monotonic_ns())
 #from main import connect_to_network
@@ -106,7 +106,7 @@ _base = BASEURL
 _names = FILELIST
 _files = {}
 for _n in _names:
-    _r = requests.get(_base + "apps/" + _name + "/" + _n, timeout=10)
+    _r = requests.get(_base + _name + "/" + _n, timeout=10)
     if _r.status_code != 200:
         _status = _r.status_code
         _r.close()
@@ -143,7 +143,7 @@ def _make_online_app(app):
     if "code.py" not in names:
         load_settings.notify(app + " is not in the repository", "error")
         return
-    stub = _ONLINE_INIT.replace("APPNAME", app).replace("BASEURL", repr(installer.repo_base())).replace("FILELIST", repr(names))
+    stub = _ONLINE_INIT.replace("APPNAME", app).replace("BASEURL", repr(installer.apps_base())).replace("FILELIST", repr(names))
     _dir = load_settings.app_dir(app)
     load_settings.make_dirs(_dir)
     try:
@@ -424,7 +424,7 @@ def list_available_apps(apps):
         applist += _app_row(dir, remote_vers)
     if pending:
         # in front of the list, so the last app stays the last element and gets no divider line
-        applist = "<div id='sd-pending' hidden data-base='" + repo_base() + "' data-apps='" + json.dumps(pending) + "'></div>" + applist
+        applist = "<div id='sd-pending' hidden data-base='" + repo_base() + "' data-apps-base='" + apps_base() + "' data-apps='" + json.dumps(pending) + "'></div>" + applist
     return applist
 
 
@@ -946,7 +946,7 @@ def _download_content(force=False):
 <div class="card"><div class="section-title">Download 3rd party apps</div>
 <p id="third-party-readme" style="font-size:.85rem;color:var(--muted);line-height:1.6;white-space:pre-line">Loading notice...</p>
 <div id="third-party-content" style="margin-top:12px"><div style="display:flex;justify-content:flex-end"><button class="btn btn-sm" onclick="_loadThirdPartyApps(this)">Show</button></div></div></div>
-<script>""" + DOWNLOAD_JS_0 + json.dumps(_store_api_url()) + DOWNLOAD_JS_1 + json.dumps(_THIRD_PARTY_APPS_API) + DOWNLOAD_JS_2 + json.dumps(_THIRD_PARTY_APPS_RAW) + DOWNLOAD_JS_3 + store_js + DOWNLOAD_JS_4 + """</script>"""
+<script>""" + DOWNLOAD_JS_0 + json.dumps(_store_api_url()) + DOWNLOAD_JS_0A + json.dumps(APPS_API_URL) + DOWNLOAD_JS_1 + json.dumps(_THIRD_PARTY_APPS_API) + DOWNLOAD_JS_2 + json.dumps(_THIRD_PARTY_APPS_RAW) + DOWNLOAD_JS_3 + store_js + DOWNLOAD_JS_4 + """</script>"""
 
 @ampule.route('/download')
 def download(request):
@@ -984,11 +984,14 @@ def _f_store_from_browser(request):
     # The Apps page fetched the repository's file list from GitHub in the browser and hands the
     # paths over (a JSON list), so the board has nothing to download and keeps answering.
     try:
-        # {"sha": commit id, "paths": [...]} from this system on; a plain list from older pages
+        # {"sha": commit id, "paths": [...], "apps_sha": ..., "apps_paths": [...]}: the main repository's
+        # files and the apps repository's files (each from its root), both as read by the browser
         data = json.loads(request.body)
-        paths, sha = (data.get("paths"), data.get("sha")) if isinstance(data, dict) else (data, None)
-        if not isinstance(paths, list): raise ValueError("not a list of paths")
-        apps = _catalog_from_paths(paths, sha)
+        if not isinstance(data, dict): raise ValueError("not a file list")
+        paths, sha = data.get("paths"), data.get("sha")
+        apps_paths, apps_sha = data.get("apps_paths"), data.get("apps_sha")
+        if not isinstance(paths, list) or not isinstance(apps_paths, list): raise ValueError("not a list of paths")
+        apps = _catalog_from_paths(paths, sha, apps_paths, apps_sha)
     except Exception as e:
         print("store file list from the browser:", e)
         return (400, {"Content-Type": "text/plain; charset=utf-8"}, "File list not usable")
@@ -999,7 +1002,7 @@ def _f_store_detail(request):
     # Fallback for browsers that cannot reach raw.githubusercontent.com directly
     app = request.params.get("app", "")
     # "system": the system's own version file, which is in the top folder of the repository
-    _path = "" if app == "system" else "apps/" + app + "/"
+    _src = repo_base() if app == "system" else apps_base() + app + "/"
     ver = getattr(load_settings, 'remote_versions', {}).get("/" if app == "system" else app, "")
     if not ver or app in ("/", "lib"):
         return (404, {}, "{}")
@@ -1008,7 +1011,7 @@ def _f_store_detail(request):
         cache = load_settings.remote_ver_data = {}
     if app not in cache:
         try:
-            vr = requests.get(repo_base() + _path + "v" + ver, headers={"User-Agent": "MatrixBox"}, timeout=5)
+            vr = requests.get(_src + "v" + ver, headers={"User-Agent": "MatrixBox"}, timeout=5)
             try:
                 cache[app] = json.loads(vr.text)
             finally:

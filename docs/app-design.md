@@ -5,7 +5,9 @@ so every app feels like part of the same product. The official apps follow
 these rules; new apps (yours, or made with the built-in agent) should too.
 
 > This folder (`docs/`) is not installed on boards: only the top-level files,
-> `lib/`, `apps/` and `fonts/` are.
+> `lib/` are. The apps and the shared fonts are in their own repositories
+> ([matrixbox-apps](https://github.com/MatrixBOX-dev/matrixbox-apps),
+> [matrixbox-fonts](https://github.com/MatrixBOX-dev/matrixbox-fonts)).
 
 ## 1. Principles
 
@@ -40,7 +42,7 @@ these rules; new apps (yours, or made with the built-in agent) should too.
 - System fonts: **Mini** (`font_mini`, small print), **Small** (`font_small`,
   normal text), **Large** (`font_large`, big text). They are always there.
 - Shared fonts (system v1.020 and later): **Compact**, **Bold**, **Tall**,
-  **Segment 24**. How to use them: [`fonts/README.md`](../fonts/README.md).
+  **Segment 24**. How to use them: the [matrixbox-fonts](https://github.com/MatrixBOX-dev/matrixbox-fonts) README.
 - At most two fonts on one screen, plus Mini for small print.
 - Centre text by its ink, not its box: every glyph has a blank first column,
   so subtract it when centring.
@@ -140,7 +142,7 @@ web interface while the app runs.
   board's start page:
   `<a class="app-close" href="/exit" title="Exit app" aria-label="Exit app">&times;</a>`.
   The system has no style for it yet: copy the `.brand-header` and
-  `.app-close` rules from `apps/news/news.html` (a 34 px square, black with
+  `.app-close` rules from `news/news.html` in matrixbox-apps (a 34 px square, black with
   a white "×", white with a black "×" in the dark skin, red when pointed at).
   This goes for third party apps too. It is the web page's way out, as the
   long press is the button's.
