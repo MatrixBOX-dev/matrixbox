@@ -377,7 +377,7 @@ def roll_line(new_text, old_text="", line_num=-1, color="yellow", step=1):
                 window[x, y_base + h] = s[f + h]
         display.refresh()
 
-def position_dots(index, count, line_num=-1, color="orange", others="white", _refresh=False):
+def position_dots(index, count, line_num=-1, color="brightwhite", others="orange", _refresh=False):
     """A row of small dots under a text row, one for each entry: the one at `index` is lit in
     `color`. Shows where the user is in a list that the button steps through."""
     max_lines = int(5 * (display.height // 32))
