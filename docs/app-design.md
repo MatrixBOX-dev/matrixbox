@@ -216,6 +216,13 @@ Use the system's controls so every app works the same:
 - `description` in the version file: one sentence that says what the app
   shows ("News headlines from around the world, scrolling on the board like
   a news feed").
+- Version numbers of official MatrixBOX apps: a new app starts at `1.001`,
+  and every update adds the smallest step, `0.001` (1.001, 1.002, ...
+  1.009, 1.010). Always three decimals, and never a number lower than one
+  already released: boards compare the numbers to see if there is an
+  update. An app released before this rule goes on from its own number in
+  steps of 0.001 (0.93 becomes 0.931). The version is the name of the
+  version file (`v1.001`) and of its newest list of release notes.
 - Release notes per version: what the user will notice, in plain words, one
   point per change.
 - App folder name: lower case, one word, not the name of a Python module
@@ -236,5 +243,6 @@ Use the system's controls so every app works the same:
 - [ ] Web page: an "×" button next to the app's title that leaves the app.
 - [ ] Web page: system navbar, cards, system controls; checked in light and
       dark and on a phone.
+- [ ] Version: one step (0.001) higher than the last one released.
 - [ ] Version file: description, release notes, `"fonts"` and `"system"` if
       it uses shared fonts.
