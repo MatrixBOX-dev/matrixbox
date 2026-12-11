@@ -72,7 +72,7 @@ def _bootstrapper_urls(app):
         # Try local file first (reinstall), fall back to main repo (first install)
         content = None
         try:
-            with open("/" + app + "/__init__.py") as f:
+            with open(load_settings.app_dir(app) + "/__init__.py") as f:
                 content = f.read()
         except:
             r = requests.get(repo_base() + "apps/" + app + "/__init__.py", timeout=5)
@@ -103,6 +103,13 @@ def _key(app):
     return "/" if app == "system" else app
 
 
+def _install_dir(app, third_party=False):
+    """Where an app's files go: the folder it is installed in, or for a new install /apps/<name>.
+    A new 3rd party app goes to the top folder: such an app may name its own folder in its code."""
+    if load_settings.is_installed(app): return load_settings.app_dir(app)
+    return "/" + app if third_party else load_settings.APPS_DIR + "/" + app
+
+
 def _leave_download():
     try: microcontroller.cpu.frequency = 160000000
     except: pass
@@ -125,10 +132,12 @@ def _download(app, third_party=False, _retried=False):
     no_of_files = len(_files)
     print("Applist: ", applist, " Files: ", no_of_files)
     os.chdir("/")
+    app_path = "/"
     if app != "/":
-        try: os.mkdir(app)
-        except: pass
-        try: os.chdir(app)
+        app_path = _install_dir(app, third_party)
+        try: load_settings.make_dirs(app_path)
+        except Exception as e: print("install folder:", e)
+        try: os.chdir(app_path)
         except: pass
     from load_screen import window
     try: microcontroller.cpu.frequency = 240000000
@@ -183,7 +192,7 @@ def _download(app, third_party=False, _retried=False):
             downloads.append((file, resp.text, "w"))
         _draw_progress(x + 1, no_of_files, file)
     os.chdir("/")
-    return {"app": app, "downloads": downloads, "ext_raw": _ext_raw}
+    return {"app": app, "downloads": downloads, "ext_raw": _ext_raw, "dir": app_path}
 
 
 def _write(st):
@@ -191,6 +200,7 @@ def _write(st):
     app = st["app"]
     downloads = st["downloads"]
     _ext_raw = st["ext_raw"]
+    app_path = st.get("dir") or "/"
     error_color = "green"
     from load_screen import window
     try:
@@ -198,7 +208,7 @@ def _write(st):
         except: pass
         os.chdir("/")
         if app != "/":
-            try: os.chdir(app)
+            try: os.chdir(app_path)
             except: pass
         window.fill(0)
         display.refresh()
@@ -237,13 +247,14 @@ def _write(st):
         # no restart is asked for.
         _back_to_home_screen()
         return
-    _finish(app, _ext_raw)
+    _finish(app, _ext_raw, app_path)
 
 
-def _finish(app, _ext_raw):
+def _finish(app, _ext_raw, app_path=None):
+    if app != "/" and not app_path: app_path = load_settings.app_dir(app)
     # Readme and licence files that older versions downloaded: give the storage back
     for _junk in _REPO_ONLY_FILES:
-        try: os.remove(("/" if app == "/" else "/" + app + "/") + _junk)
+        try: os.remove(("/" if app == "/" else app_path + "/") + _junk)
         except OSError: pass
     # Update cached version: local now matches remote
     try:
@@ -261,14 +272,14 @@ def _finish(app, _ext_raw):
         else:
             r_ver = r_vers.get(app, "")
             if r_ver:
-                for f in os.listdir(app):
+                for f in os.listdir(app_path):
                     if f[0] == "v" and f[1:2].isdigit() and f[1:] != r_ver:
-                        try: os.remove(app + "/" + f)
+                        try: os.remove(app_path + "/" + f)
                         except: pass
     except: pass
     if _ext_raw:
         try:
-            with open("/" + app + "/.installed", "w") as f: f.write("")
+            with open(app_path + "/.installed", "w") as f: f.write("")
         except: pass
     if app == "/":
         # The new system files are used after a restart. The Apps page asks for it; if the
@@ -410,6 +421,7 @@ def _catalog_from_paths(paths, sha=None):
     global _cached_apps, _cached_at, _snapshot
     apps = {}
     root_files = []
+    font_files = []     # fonts/ (since system 1.020): installed with the system, into /fonts
     for path in paths:
         if not isinstance(path, str) or not path or path[0] == "/" or "\\" in path or ".." in path.split("/"): continue
         parts = path.split("/")
@@ -424,6 +436,9 @@ def _catalog_from_paths(paths, sha=None):
         elif parts[0] == "lib":
             dirname = parts[0]
             filename = "/".join(parts[1:])
+        elif parts[0] == "fonts":
+            font_files.append(path)
+            continue
         else:
             continue
         if dirname not in apps: apps[dirname] = []
@@ -433,6 +448,7 @@ def _catalog_from_paths(paths, sha=None):
     if "lib" in apps:
         for f in apps["lib"]:
             system_files.append("lib/" + f)
+    system_files += font_files
     apps["/"] = system_files
     # Keep only dirs with __init__.py, "lib", or root "/"
     apps = {k: v for k, v in apps.items() if k in ("/", "lib") or "__init__.py" in v}

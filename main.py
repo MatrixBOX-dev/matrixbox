@@ -9,18 +9,16 @@ from check_button import *
 import patches
 import storage
 
-if "apps" in os.listdir():
-    # One blackout for the whole move rather than one per app
-    with patches._Quiet():
-        for file in os.listdir("apps"):
-            try:
-                os.rename("apps/" + file, file)
-            except:
-                pass
-        try:
-            os.rmdir("apps")
-        except:
-            pass
+# Apps live in /apps (since system 1.020). Apps still in the top folder (from an older system)
+# are moved there; one blackout for the whole move rather than one per app.
+# (Until 1.019 this did the opposite: it emptied /apps into the top folder.)
+try:
+    _to_move = load_settings.apps_to_move()
+    if _to_move:
+        with patches._Quiet():
+            print("Moved into /apps:", load_settings.move_apps_into_folder(_to_move))
+except Exception as e:
+    print("move apps:", e)
 
 # Logo: rows 1-2 of the panel (y 1..12). "Matrix" is bright white, "BOX" orange
 # (red while the filesystem is read-only). Words are placed by their ink, so the
@@ -265,7 +263,7 @@ def initialize_app():
     try:
         clearscreen(lines=True)
         pcenter([(f"{load_settings.app_running}...", "brightwhite")])
-        os.chdir(load_settings.app_running)
+        os.chdir(load_settings.app_dir(load_settings.app_running))
         # Bluetooth setup is only answered from the home screen
         try: sys.modules["ble_setup"].stop()
         except Exception: pass
@@ -339,14 +337,7 @@ def savesettings(settings):
     return saved
 
 def installed_apps():
-    installed_apps = []
-    for app in os.listdir("/"):
-        if app == "LICENSE": continue
-        if not "." in app:
-            try:
-                if not "__init__.py" in os.listdir("/" + app): continue
-            except: continue
-            installed_apps.append(app)
+    installed_apps = load_settings.installed_apps()
     return installed_apps if len(installed_apps) else ["No apps found"]
 
 def show_first_app():

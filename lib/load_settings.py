@@ -1,5 +1,103 @@
-import json
+import json, os, sys
 from __main__ import *
+
+# Shared fonts live in /fonts (since system 1.020). Searched after /lib, so the system fonts
+# (lib/font_mini.py, font_small.py, font_large.py) always come from /lib: an older system's
+# installer does not download the fonts folder, and the board must start without it.
+FONTS_DIR = "/fonts"
+if FONTS_DIR not in sys.path: sys.path.append(FONTS_DIR)
+
+# Installed apps live in /apps/<name> (since system 1.020). Before that they were folders in
+# the top folder, and an app that is still there (a 3rd party app, or a board whose drive was
+# read-only when the apps were moved) is found there too.
+APPS_DIR = "/apps"
+# Top folders that are never apps
+_NOT_APPS = ("lib", "apps", "fonts", "skins", "LICENSE")
+# A folder with this file was installed by a bootstrapper (3rd party apps). Such an app may
+# name its own folder in its code ("/departuresplus"), so it stays in the top folder.
+_TOP_FOLDER_MARKER = ".installed"
+
+
+def _is_app(path):
+    try: return "__init__.py" in os.listdir(path)
+    except OSError: return False
+
+
+def _valid_app_name(name):
+    return isinstance(name, str) and name != "" and "/" not in name and "." not in name and name not in _NOT_APPS
+
+
+def app_dir(name):
+    """The folder of an installed app: /apps/<name>, or /<name> for an app in the top folder.
+    For an app that is not installed: where a new install goes (/apps/<name>)."""
+    if _is_app(APPS_DIR + "/" + name): return APPS_DIR + "/" + name
+    if _is_app("/" + name): return "/" + name
+    return APPS_DIR + "/" + name
+
+
+def is_installed(name):
+    return _valid_app_name(name) and (_is_app(APPS_DIR + "/" + name) or _is_app("/" + name))
+
+
+def installed_apps():
+    """Names of the installed apps: those in /apps, then those still in the top folder."""
+    names = []
+    for base in (APPS_DIR, "/"):
+        try: entries = os.listdir(base)
+        except OSError: continue
+        for name in entries:
+            if name in names or not _valid_app_name(name): continue
+            if _is_app(base.rstrip("/") + "/" + name): names.append(name)
+    return names
+
+
+def make_dirs(path):
+    """Makes every missing folder of an absolute path ("/apps/time/images")."""
+    import os      # the guarded os of patches.py (this file is imported before it)
+    p = ""
+    for part in path.split("/"):
+        if not part: continue
+        p += "/" + part
+        try: os.stat(p)
+        except OSError: os.mkdir(p)
+
+
+def apps_to_move():
+    """The apps in the top folder that move_apps_into_folder() would move: not those with the
+    bootstrapper marker, and not one that /apps already has a folder of the same name for
+    (that one is used; the top copy is left alone)."""
+    names = []
+    try: top = os.listdir("/")
+    except OSError: return names
+    for name in top:
+        if not _valid_app_name(name) or not _is_app("/" + name): continue
+        try:
+            if _TOP_FOLDER_MARKER in os.listdir("/" + name): continue
+        except OSError: continue
+        try:
+            os.stat(APPS_DIR + "/" + name)
+            print("move apps: /apps/" + name + " is there already, /" + name + " stays")
+            continue
+        except OSError: pass
+        names.append(name)
+    return names
+
+
+def move_apps_into_folder(names=None):
+    """Moves the apps in the top folder into /apps (a rename: nothing is copied). Done at every
+    start, so a move that was cut off finishes next time. Returns the names moved. Stops at the
+    first failure (a drive that is read-only to the board: the rest would fail the same way)."""
+    import os      # the guarded os of patches.py (this file is imported before it)
+    moved = []
+    for name in (apps_to_move() if names is None else names):
+        try:
+            make_dirs(APPS_DIR)
+            os.rename("/" + name, APPS_DIR + "/" + name)
+            moved.append(name)
+        except OSError as e:
+            print("move apps: " + name + ": " + str(e))
+            break
+    return moved
 
 def settings():
      settings = {"ssid":"T-Skylt WIFI",                                                      # Default settings:

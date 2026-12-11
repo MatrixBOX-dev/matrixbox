@@ -30,9 +30,13 @@ it to a computer as a disk drive.
 1. The device runs [CircuitPython], a fork of Python for microcontrollers
 2. To get an idea of how to program an app you can study the provided apps like
    [time] or [paint]
-3. A new app is recognized on the device as a directory in the root folder
-   (e.g. `/appname`) with a `__init__.py` file inside
-4. To make or edit apps, use the built-in agent with an Anthropic API key or point any local coding agent to /system_prompt.md for context
+3. A new app is recognized on the device as a directory in the `/apps` folder
+   (e.g. `/apps/appname`) with a `__init__.py` file inside. Apps in the root
+   folder (`/appname`, from systems before v1.020) still work and are moved into
+   `/apps` when the device starts; third party apps stay in the root folder
+4. Fonts shared by several apps go in `/fonts` (import them by module name). The
+   system fonts (`font_mini`, `font_small`, `font_large`) stay in `/lib`
+5. To make or edit apps, use the built-in agent with an Anthropic API key or point any local coding agent to /system_prompt.md for context
 
 ## Recover your device
 
