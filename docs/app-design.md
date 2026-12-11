@@ -76,8 +76,28 @@ these rules; new apps (yours, or made with the built-in agent) should too.
 | Short (`check_if_button_pressed() == 1`) | Next page or view of the app |
 | Long, 0.8 s (`== 2`) | Leave the app |
 
-Every app keeps this. An app with one view may ignore short presses, but a
-long press always leaves.
+**Every app must leave on a long press. No exceptions.** The button is the
+only way to get out of an app without the web page, so an app that does not
+react to it traps the user until the board is restarted. An app with one view
+may ignore short presses, but never the long press.
+
+- Check the button in the main loop, often enough that a long press leaves
+  within about a second, also during scrolling, waiting and retries.
+- Long work (a download, drawing a big screen) is split up or checks the
+  button in between, so it never blocks leaving for more than a few seconds.
+- Leaving means ending the main loop: set `load_settings.app_running = False`
+  (or `sys.exit()`), and the system takes the board back to the start page.
+
+```python
+while load_settings.app_running:
+    ampule.listen(socket)                     # the web page
+    b = check_if_button_pressed()
+    if b == 2:                                # long press: leave the app
+        load_settings.app_running = False
+        break
+    if b == 1: next_view()                    # short press: next view
+    draw_frame()
+```
 
 ### Starting, waiting and errors
 
@@ -174,7 +194,8 @@ Use the system's controls so every app works the same:
 ## 5. Checklist before a release
 
 - [ ] Looks right on XS, X, XL and 2X (simulator, then a real board).
-- [ ] Short press = next view, long press = leave.
+- [ ] A long press leaves the app within about a second, from every view
+      and also while it loads or waits for data. Short press = next view.
 - [ ] No more than two fonts and four or five colours per screen; orange for
       what matters most.
 - [ ] Long text scrolls, nothing is cut off; frames are even.
