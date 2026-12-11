@@ -11,7 +11,7 @@ if FONTS_DIR not in sys.path: sys.path.append(FONTS_DIR)
 # the top folder, and an app that is still there (a 3rd party app, or a board whose drive was
 # read-only when the apps were moved) is found there too.
 APPS_DIR = "/apps"
-# Top folders that are never apps
+# Top folders that are never apps (so "apps" and "fonts" cannot be app names)
 _NOT_APPS = ("lib", "apps", "fonts", "skins", "LICENSE")
 # A folder with this file was installed by a bootstrapper (3rd party apps). Such an app may
 # name its own folder in its code ("/departuresplus"), so it stays in the top folder.
@@ -28,9 +28,10 @@ def _valid_app_name(name):
 
 
 def app_dir(name):
-    """The folder of an installed app: /apps/<name>, or /<name> for an app in the top folder.
+    """The folder of an installed app: /apps/<name>. An app in the top folder (/<name>) is used
+    when it is there: a 3rd party app, or a copy put there by hand, which is the newer one (it
+    is merged into /apps at the next start, see move_apps_into_folder).
     For an app that is not installed: where a new install goes (/apps/<name>)."""
-    if _is_app(APPS_DIR + "/" + name): return APPS_DIR + "/" + name
     if _is_app("/" + name): return "/" + name
     return APPS_DIR + "/" + name
 
@@ -62,37 +63,57 @@ def make_dirs(path):
         except OSError: os.mkdir(p)
 
 
+def _is_dir(path):
+    try: return bool(os.stat(path)[0] & 0x4000)
+    except OSError: return False
+
+
 def apps_to_move():
-    """The apps in the top folder that move_apps_into_folder() would move: not those with the
-    bootstrapper marker, and not one that /apps already has a folder of the same name for
-    (that one is used; the top copy is left alone)."""
+    """The folders in the top folder that move_apps_into_folder() takes into /apps: an app
+    (it has __init__.py), or a folder with the name of an app that is in /apps (files copied
+    there by hand, as an update of that app). Not those with the bootstrapper marker."""
     names = []
     try: top = os.listdir("/")
     except OSError: return names
     for name in top:
-        if not _valid_app_name(name) or not _is_app("/" + name): continue
+        if not _valid_app_name(name) or not _is_dir("/" + name): continue
+        if not (_is_app("/" + name) or _is_app(APPS_DIR + "/" + name)): continue
         try:
             if _TOP_FOLDER_MARKER in os.listdir("/" + name): continue
         except OSError: continue
-        try:
-            os.stat(APPS_DIR + "/" + name)
-            print("move apps: /apps/" + name + " is there already, /" + name + " stays")
-            continue
-        except OSError: pass
         names.append(name)
     return names
 
 
+def _merge_into(src, dst):
+    """Moves every file of the folder src into the folder dst, over a file of the same name
+    there, and removes src. Files that only dst has (its settings) stay."""
+    import os      # the guarded os of patches.py
+    make_dirs(dst)
+    for name in os.listdir(src):
+        s, d = src + "/" + name, dst + "/" + name
+        if _is_dir(s):
+            _merge_into(s, d)
+        else:
+            try: os.remove(d)
+            except OSError: pass
+            os.rename(s, d)
+    os.rmdir(src)
+
+
 def move_apps_into_folder(names=None):
-    """Moves the apps in the top folder into /apps (a rename: nothing is copied). Done at every
-    start, so a move that was cut off finishes next time. Returns the names moved. Stops at the
-    first failure (a drive that is read-only to the board: the rest would fail the same way)."""
+    """Moves the apps in the top folder into /apps. An app that /apps does not have is renamed
+    (nothing is copied). One that /apps has too was put in the top folder by hand, so it is the
+    newer one: its files go over those in /apps. Done at every start, so a move that was cut
+    off finishes next time. Returns the names moved. Stops at the first failure (a drive that
+    is read-only to the board: the rest would fail the same way)."""
     import os      # the guarded os of patches.py (this file is imported before it)
     moved = []
     for name in (apps_to_move() if names is None else names):
         try:
             make_dirs(APPS_DIR)
-            os.rename("/" + name, APPS_DIR + "/" + name)
+            if _is_dir(APPS_DIR + "/" + name): _merge_into("/" + name, APPS_DIR + "/" + name)
+            else: os.rename("/" + name, APPS_DIR + "/" + name)
             moved.append(name)
         except OSError as e:
             print("move apps: " + name + ": " + str(e))

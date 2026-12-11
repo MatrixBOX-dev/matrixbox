@@ -281,33 +281,53 @@ def app_fonts(app_path):
     return []
 
 
-def _file_contains(path, needle):
-    """True when the file holds the text needle. Read in pieces (an app's code can be large)."""
+def _names_in_file(path, needles, found):
+    """Adds to the set found each of the texts in needles that the file holds. Read in pieces
+    (an app's code can be large), each with the end of the piece before, so a text across two
+    pieces is seen."""
     try:
+        longest = max(len(n) for n in needles)
         keep = ""
         with open(path) as f:
             while True:
                 piece = f.read(2048)
-                if not piece: return False
-                if needle in keep + piece: return True
-                keep = piece[-(len(needle) - 1):] if len(needle) > 1 else ""
-    except Exception:
-        return False
+                if not piece: return
+                text = keep + piece
+                for n in needles:
+                    if n not in found and n in text: found.add(n)
+                if len(found) == len(needles): return
+                keep = text[-(longest - 1):] if longest > 1 else ""
+    except Exception as e:
+        print("font scan " + path + ":", e)
 
 
-def _font_in_use(name):
-    """True when an installed app lists the font in its version file, or names it (font_<name>)
-    in one of the .py files of its folder: an app that uses a shared font without listing it
-    keeps it too."""
-    needle = "font_" + name
+def _scan_code(path, needles, found, depth=0):
+    # the .py files of a folder and of its folders (an app's effects or skins), two levels down
+    try: names = os.listdir(path)
+    except OSError: return
+    for f in names:
+        if len(found) == len(needles): return
+        p = path + "/" + f
+        if f[-3:] == ".py": _names_in_file(p, needles, found)
+        elif "." not in f and depth < 2: _scan_code(p, needles, found, depth + 1)
+
+
+def fonts_in_use(names):
+    """Those of the font names that an installed app uses: it lists the font in its version
+    file, or names it (font_<name>) in its code. An app that uses a shared font without listing
+    it keeps the font too."""
+    used = set()
+    needles = ["font_" + n for n in names]
+    found = set()
     for app in load_settings.installed_apps():
         path = load_settings.app_dir(app)
-        if name in app_fonts(path): return True
-        try: files = os.listdir(path)
-        except OSError: continue
-        for f in files:
-            if f[-3:] == ".py" and _file_contains(path + "/" + f, needle): return True
-    return False
+        for n in app_fonts(path):
+            if n in names: used.add(n)
+        _scan_code(path, needles, found)
+        if len(found) == len(needles): break
+    for n in names:
+        if "font_" + n in found: used.add(n)
+    return used
 
 
 def remove_unused_fonts(fonts):
@@ -315,13 +335,18 @@ def remove_unused_fonts(fonts):
     file listed) that no installed app uses any more. Fonts the app did not list are never
     touched. Returns the names removed."""
     removed = []
+    here = []
     for name in fonts:
-        path = load_settings.FONTS_DIR + "/font_" + name + ".py"
-        try: os.stat(path)
-        except OSError: continue
-        if _font_in_use(name): continue
         try:
-            os.remove(path)
+            os.stat(load_settings.FONTS_DIR + "/font_" + name + ".py")
+            here.append(name)
+        except OSError: pass
+    if not here: return removed
+    used = fonts_in_use(here)
+    for name in here:
+        if name in used: continue
+        try:
+            os.remove(load_settings.FONTS_DIR + "/font_" + name + ".py")
             removed.append(name)
         except OSError as e:
             print("remove font " + name + ":", e)
@@ -395,9 +420,10 @@ def _write(st):
         ok = error_color != "red"
         # A copy of a shared font in the app's own folder (from a version before the app used
         # /fonts) would be imported instead of the shared one: it goes.
-        for name in st.get("fonts", []):
-            try: os.remove(app_path + "/font_" + name + ".py")
-            except OSError: pass
+        if ok and app != "/":
+            for name in st.get("fonts", []):
+                try: os.remove(app_path + "/font_" + name + ".py")
+                except OSError: pass
     finally:
         try: microcontroller.cpu.frequency = 160000000
         except: pass

@@ -32,8 +32,10 @@ it to a computer as a disk drive.
    [time] or [paint]
 3. A new app is recognized on the device as a directory in the `/apps` folder
    (e.g. `/apps/appname`) with a `__init__.py` file inside. Apps in the root
-   folder (`/appname`, from systems before v1.020) still work and are moved into
-   `/apps` when the device starts; third party apps stay in the root folder
+   folder (`/appname`, from systems before v1.020, or copied there by hand)
+   still work and are taken into `/apps` when the device starts, over a copy
+   that is already there; third party apps stay in the root folder. An app
+   cannot be called `apps`, `fonts` or `lib`
 4. Fonts shared by several apps are in [`fonts/`](./fonts) and go to `/fonts` on the
    device: an app lists the ones it uses in its version file and they are
    installed with it (see [fonts/README.md](./fonts/README.md)). The system fonts

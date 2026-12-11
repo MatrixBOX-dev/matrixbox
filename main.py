@@ -263,7 +263,7 @@ def initialize_app():
     try:
         clearscreen(lines=True)
         pcenter([(f"{load_settings.app_running}...", "brightwhite")])
-        os.chdir(load_settings.app_dir(load_settings.app_running))
+        os.chdir(_app_dir(load_settings.app_running))
         # Bluetooth setup is only answered from the home screen
         try: sys.modules["ble_setup"].stop()
         except Exception: pass
@@ -336,8 +336,23 @@ def savesettings(settings):
     clearscreen(False)
     return saved
 
+def _app_dir(app):
+    # (getattr: a system update that was cut off can leave this file newer than
+    # lib/load_settings.py; the board then still starts, so the update can be run again)
+    f = getattr(load_settings, "app_dir", None)
+    return f(app) if f else app
+
 def installed_apps():
-    installed_apps = load_settings.installed_apps()
+    f = getattr(load_settings, "installed_apps", None)
+    if f:
+        installed_apps = f()
+    else:
+        installed_apps = []
+        for app in os.listdir("/"):
+            if "." in app or app == "LICENSE": continue
+            try:
+                if "__init__.py" in os.listdir("/" + app): installed_apps.append(app)
+            except OSError: pass
     return installed_apps if len(installed_apps) else ["No apps found"]
 
 def show_first_app():
