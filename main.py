@@ -284,6 +284,9 @@ def initialize_app():
         load_settings.log_error(_why)
         time.sleep(2)
         settings["autostart"] = 0
+    except BaseException:
+        # Apps leave with sys.exit(), and whatever else ends an app brings back the home screen too
+        pass
     finally:
         # Apps that change the matrix's color bit depth (e.g. flights needs
         # 6) are expected to restore it themselves, but this is the safety
@@ -318,7 +321,8 @@ def initialize_app():
         os.chdir("/")
         if not wifi.radio.connected: _menu(setup_first=True)   # no WiFi: "WiFi setup" is at hand
         render_home_screen()
-        return False
+
+    return False
 
 def savesettings(settings):
     print("Saving...")
