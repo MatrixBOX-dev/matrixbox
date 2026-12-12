@@ -144,6 +144,7 @@ def _download(app, third_party=False, _retried=False):
     except: pass
     clearscreen(False)
     downloads = []
+    gc.collect()   # a clean heap before the downloads (each file is kept in memory until the write)
     window.fill(0)
     for x, file in enumerate(_files):
         if "/" in file:
@@ -190,8 +191,10 @@ def _download(app, third_party=False, _retried=False):
             downloads.append((file, bytearray(resp.content), "wb"))
         else:
             downloads.append((file, resp.text, "w"))
+        gc.collect()   # the response buffers are not needed any more
         _draw_progress(x + 1, no_of_files, file)
     os.chdir("/")
+    gc.collect()
     if app != "/":
         # What the app's version file asks for: a newer system, and the shared fonts it uses
         needs, fonts = _requirements(downloads)
@@ -215,6 +218,7 @@ def _download(app, third_party=False, _retried=False):
             if ok: downloads.append((load_settings.FONTS_DIR + "/" + fname, resp.text, "w"))
             _status = resp.status_code
             resp.close()
+            gc.collect()
             if not ok:
                 downloads = None
                 gc.collect()
@@ -420,6 +424,7 @@ def _write(st):
         if any(str(d[0]).startswith(load_settings.FONTS_DIR + "/") for d in downloads):
             try: load_settings.make_dirs(load_settings.FONTS_DIR)
             except Exception as e: print("fonts folder:", e)
+        gc.collect()   # room for the writes
         for fname, data, mode in downloads:
             if str(fname).startswith(load_settings.FONTS_DIR + "/") and _same_file(str(fname), data): continue
             try:
@@ -429,7 +434,9 @@ def _write(st):
                 _why = "Install: could not write " + str(fname) + " (" + str(e) + ")"
                 load_settings.notify(_why, "error")
                 load_settings.log_error(_why)
+            gc.collect()
         downloads = None
+        gc.collect()   # the downloaded files are released now
         ok = error_color != "red"
         # A copy of a shared font in the app's own folder (from a version before the app used
         # /fonts) would be imported instead of the shared one: it goes.
