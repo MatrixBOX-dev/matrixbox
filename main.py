@@ -452,9 +452,8 @@ while 1:
             load_settings.app_running = autostart
         check_for_button_next_program()
         if time.monotonic() > check_network_again_timer + 10 and not (ble_setup and ble_setup.connected()):
+            # The WiFi power stays at the setting (it used to climb to 18-20 here with every try)
             print("Attempting... " + str(wifi.radio.tx_power))
-            wifi.radio.tx_power += 1
-            if wifi.radio.tx_power == 21: wifi.radio.tx_power = 18
             check_network_again_timer = wlan.connect_to_network(timeout=3, silent=True)
             if setup_open: wlan.show_status_on_led()  # the bottom row of the setup instructions
         if wifi.radio.connected and not settings.get("keep_setup_network", 1): wifi.radio.stop_ap()
