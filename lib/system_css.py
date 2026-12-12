@@ -25,6 +25,9 @@ NAV_CSS = """
 .sig i.on{background:#00c853}
 .nav-x{color:var(--muted);font-size:1rem;font-weight:700;text-decoration:none;width:32px;height:32px;display:flex;align-items:center;justify-content:center;border-radius:8px;border:1px solid var(--border);background:none;cursor:pointer;transition:color .15s,border-color .15s,background .15s;margin-left:4px;flex-shrink:0}
 .nav-x:hover{color:#ff6060;border-color:rgba(255,96,96,.4);background:rgba(255,96,96,.08)}
+.nav-exit{display:flex;align-items:center;gap:6px;height:32px;padding:0 10px;margin-left:4px;flex-shrink:0;border-radius:8px;border:1px solid var(--border);color:var(--text);font-size:.8rem;font-weight:700;text-decoration:none;white-space:nowrap;transition:color .15s,border-color .15s,background .15s}
+.nav-exit span{font-size:1.15rem;line-height:1}
+.nav-exit:hover{color:#fff;border-color:#e03c3c;background:#e03c3c}
 .nav-theme:hover{color:#fff;border-color:rgba(255,255,255,.5);background:rgba(255,255,255,.08)}
 html:not(.dark) .nav-theme .ti-sun,html.dark .nav-theme .ti-moon{display:none}
 .nav-menu{position:relative;flex-shrink:0}
@@ -42,6 +45,7 @@ html:not(.dark) .nav-theme .ti-sun,html.dark .nav-theme .ti-moon{display:none}
 .nav-info,.nav-perf{display:none}
 .nav-sep,.nav-sep+.nav-title{display:none}
 .nav-menu-info{display:block}
+.navbar.in-app .nav-size,.navbar.in-app .sig,.navbar.in-app .wifi-nav{display:none}
 }
 .wifi-nav{position:relative;flex-shrink:0}
 .wifi-nav>summary{height:30px;display:flex;align-items:center;padding:0 8px;border:1px solid var(--border);border-radius:8px;color:var(--muted);font-size:.65rem;letter-spacing:.3px;white-space:nowrap;list-style:none;cursor:pointer}
@@ -185,13 +189,4 @@ html.dark .range-wrap input[type="range"]::-moz-range-thumb{background:#fff;bord
 html.dark .range-val{background:#252525}
 html.dark input[type="radio"],html.dark input[type="checkbox"]{accent-color:#fff}
 html.dark .wifi-nav-connect{background:#fff;color:#000}
-.brand-header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 6px 12px}
-.brand-lockup{display:flex;align-items:center;gap:10px;color:var(--text);min-width:0}
-.brand-mark{width:30px;height:32px;flex-shrink:0;display:flex;align-items:center}
-.brand-mark svg{width:30px;height:32px;display:block}
-.brand-name{font-size:1.45rem;font-weight:800;letter-spacing:-.6px;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.page .brand-header a.app-close{width:34px;height:34px;flex-shrink:0;display:flex;align-items:center;justify-content:center;border-radius:9px;background:#000;color:#fff;text-decoration:none;font-size:1.4rem;line-height:1}
-.page .brand-header a.app-close:hover{background:#e03c3c;color:#fff}
-html.dark .page .brand-header a.app-close{background:#fff;color:#000}
-html.dark .page .brand-header a.app-close:hover{background:#e03c3c;color:#fff}
 """

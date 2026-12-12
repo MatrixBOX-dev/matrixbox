@@ -2,7 +2,7 @@
 #from load_settings import savesettings
 from __main__ import *
 import __main__
-from web_components import checkbox, save_button, password_field, icon, app_header
+from web_components import checkbox, save_button, password_field, icon
 import storage
 from system_css import css
 import installer
@@ -467,7 +467,6 @@ _NAV_ICON_PATHS = {
     "settings": '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
     "bulb": '<path d="M9 21h6"/><path d="M10 17h4"/><path d="M12 3a6 6 0 0 0-3.2 11.1c.7.5 1.2 1.3 1.2 2.2v.2h4v-.2c0-.9.5-1.7 1.2-2.2A6 6 0 0 0 12 3z"/>',
     "refresh": '<path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 3v6h-6"/>',
-    "x": '<path d="M18 6 6 18M6 6l12 12"/>',
     "terminal": '<polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/>',
     "download": '<path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M5 21h14"/>',
     "sun": '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
@@ -522,7 +521,7 @@ def _size_box():
 
 def navbar(title=None, app=False):
     # Shared navbar: logo always top-left (doubles as back/home), only the
-    # title and the menu's last item (Restart Device vs Exit App) vary.
+    # title and, in an app, the Exit button next to the menu vary.
     ip = str(wifi.radio.ipv4_address) if wifi.radio.ipv4_address else "OFFLINE"
     rssi = _rssi()
     perf = _perf()
@@ -535,8 +534,9 @@ def navbar(title=None, app=False):
     # (the page then waits for the board and reloads by itself, see _waitRestart below)
     action_item = f'<button class="nav-menu-item{_reboot_cls}" onclick="if(confirm(\'Restart?\')){{var z=function(){{}};fetch(\'/system/reset\',{{method:\'POST\'}}).then(z,z);_waitRestart()}}">{_nav_icon("refresh")} Restart Device</button>'
     burger_cls = _reboot_cls
-    if app:
-        action_item = f'<a class="nav-menu-item" href="/exit">{_nav_icon("x")} Exit App</a>' + action_item
+    # In an app the way out stays in sight on the sticky navbar, not tucked away in the menu.
+    # On a phone the size, signal and WiFi items make room for it; WiFi is still in Settings.
+    exit_btn = '<a class="nav-exit" href="/exit" title="Exit app" aria-label="Exit app">Exit <span aria-hidden="true">&times;</span></a>' if app else ""
     has_page_title = title and title != "MatrixBox"
     # Always rendered; hidden client-side when already on "/" (script below) --
     # that's the true home page when idle, or an app's own root page when one
@@ -555,7 +555,7 @@ def navbar(title=None, app=False):
     # Plain link, not SPA nav() -- that only swaps #content, leaving this navbar stale.
     logo = '<a class="nav-brand" href="/">Matrix<span style="color:#ff8a1f;font-weight:900">BOX</span></a>' + _size_box()
     left = f'{logo}<span class="nav-sep">/</span><span class="nav-title">{title}</span>' if has_page_title else logo
-    return f"""<nav class="navbar">
+    return f"""<nav class="navbar{" in-app" if app else ""}">
 {left}
 <div class="nav-spacer"></div>
 <div class="nav-info">{ro_badge}<span id="clk"></span><span>{ip}</span></div>
@@ -565,6 +565,7 @@ def navbar(title=None, app=False):
 <div class="nav-perf-row"><span class="nav-perf-label">LOOP</span><span id="perf-loop">{perf['loop_ms']}ms</span></div>
 <div class="nav-perf-row"><span class="nav-perf-label">MEM</span><span id="perf-mem">{perf['mem_pct']}% ({perf['mem_free']} free)</span></div>
 </div>
+{exit_btn}
 {theme_btn}
 <div class="nav-menu">
 <button class="nav-x{burger_cls}" onclick="var m=this.nextElementSibling;var willOpen=!m.classList.contains('open');document.querySelectorAll('.nav-menu-list.open').forEach(function(e){{e.classList.remove('open')}});if(willOpen)m.classList.add('open');event.stopPropagation();" title="Menu">{_nav_icon("menu")}</button>
@@ -960,7 +961,7 @@ def _download_content(force=False):
 @ampule.route('/download')
 def download(request):
     force = request.params.get("reload") == "1"
-    # (also answered while an app runs: the menu then offers "Exit App")
+    # (also answered while an app runs: the navbar then offers "Exit")
     return (200, {}, _shell(_download_content(force), "Apps", "/f/download", app=bool(load_settings.app_running)))
 
 @ampule.route("/f/apps")
