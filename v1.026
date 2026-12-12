@@ -19,5 +19,6 @@
 "v1.022" : ["The row at the top of an app's page (logo, app name and the \"x\" button that leaves the app) now comes from the system, so it looks the same in every app; apps are updated one by one to use it"],
 "v1.023" : ["Apps page: an install that stopped (storage full, or a file that could not be written) is no longer reported as done, and a system update that stopped no longer asks for a restart", "A board with no WiFi network chosen no longer tries to connect every few seconds, which filled the error log with \"ssid length must be 1-32\""],
 "v1.024" : ["The logo at the top of every app's page is the dark MatrixBOX box with the orange M (it was the orange box)", "Start page on the display: the dot of the chosen entry is white and the others are orange (it was orange and gray)"],
-"v1.025" : ["When the board has to restart itself after a crash, the reason is written to the error log (errors.txt), so a board that keeps restarting tells why", "Installing an app: memory is tidied between the files, so a large app no longer stops with a memory error"]
+"v1.025" : ["When the board has to restart itself after a crash, the reason is written to the error log (errors.txt), so a board that keeps restarting tells why", "Installing an app: memory is tidied between the files, so a large app no longer stops with a memory error"],
+"v1.026" : ["WiFi power: the board keeps the power set in Settings while it looks for the network (it used to raise it to 18-20 with every try)", "WiFi power on a new board is 17 (it was 19)"]
 }
