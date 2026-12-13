@@ -486,7 +486,7 @@ def _wifi_nav():
     import wlan
     ssid = str(settings.get("ssid", ""))
     return ('<details class="wifi-nav">'
-            '<summary title="WiFi">&#9881; WiFi</summary>'
+            '<summary title="WiFi">' + icon("wifi").replace('class="bi"', 'class="bi wn-i"', 1) + '<span class="wn-t">&#9881; WiFi</span></summary>'
             '<div class="wifi-nav-panel">'
             '<div class="wifi-nav-row"><label for="nav-ssid">Network</label>'
             '<button type="button" class="wifi-nav-rescan" id="nav-rescan" title="Rescan for networks">&#x21bb;</button></div>'
@@ -534,9 +534,10 @@ def navbar(title=None, app=False):
     # (the page then waits for the board and reloads by itself, see _waitRestart below)
     action_item = f'<button class="nav-menu-item{_reboot_cls}" onclick="if(confirm(\'Restart?\')){{var z=function(){{}};fetch(\'/system/reset\',{{method:\'POST\'}}).then(z,z);_waitRestart()}}">{_nav_icon("refresh")} Restart Device</button>'
     burger_cls = _reboot_cls
-    # In an app the way out stays in sight on the sticky navbar, not tucked away in the menu.
-    # On a phone the size, signal and WiFi items make room for it; WiFi is still in Settings.
-    exit_btn = '<a class="nav-exit" href="/exit" title="Exit app" aria-label="Exit app">Exit <span aria-hidden="true">&times;</span></a>' if app else ""
+    # In an app the way out stays in sight on the sticky navbar, not tucked away in the menu:
+    # an "x" button at the right end. On a phone the bar is a little tighter and the WiFi
+    # button is only its icon, so everything fits.
+    exit_btn = '<a class="nav-x nav-exit" href="/exit" title="Exit app" aria-label="Exit app">&times;</a>' if app else ""
     has_page_title = title and title != "MatrixBox"
     # Always rendered; hidden client-side when already on "/" (script below) --
     # that's the true home page when idle, or an app's own root page when one
@@ -555,7 +556,7 @@ def navbar(title=None, app=False):
     # Plain link, not SPA nav() -- that only swaps #content, leaving this navbar stale.
     logo = '<a class="nav-brand" href="/">Matrix<span style="color:#ff8a1f;font-weight:900">BOX</span></a>' + _size_box()
     left = f'{logo}<span class="nav-sep">/</span><span class="nav-title">{title}</span>' if has_page_title else logo
-    return f"""<nav class="navbar{" in-app" if app else ""}">
+    return f"""<nav class="navbar">
 {left}
 <div class="nav-spacer"></div>
 <div class="nav-info">{ro_badge}<span id="clk"></span><span>{ip}</span></div>
@@ -565,7 +566,6 @@ def navbar(title=None, app=False):
 <div class="nav-perf-row"><span class="nav-perf-label">LOOP</span><span id="perf-loop">{perf['loop_ms']}ms</span></div>
 <div class="nav-perf-row"><span class="nav-perf-label">MEM</span><span id="perf-mem">{perf['mem_pct']}% ({perf['mem_free']} free)</span></div>
 </div>
-{exit_btn}
 {theme_btn}
 <div class="nav-menu">
 <button class="nav-x{burger_cls}" onclick="var m=this.nextElementSibling;var willOpen=!m.classList.contains('open');document.querySelectorAll('.nav-menu-list.open').forEach(function(e){{e.classList.remove('open')}});if(willOpen)m.classList.add('open');event.stopPropagation();" title="Menu">{_nav_icon("menu")}</button>
@@ -581,6 +581,7 @@ def navbar(title=None, app=False):
 {action_item}
 </div>
 </div>
+{exit_btn}
 </nav>
 <script>function _ck(){{var d=new Date(),h=d.getHours(),m=d.getMinutes(),t=(h<10?'0':'')+h+':'+(m<10?'0':'')+m;var c=document.getElementById('clk');if(c)c.textContent=t;var c2=document.getElementById('clk2');if(c2)c2.textContent=t;}}_ck();setInterval(_ck,15000);
 function _rs(){{fetch('/system/rssi').then(function(r){{return r.text()}}).then(function(v){{var s=document.getElementById('sig');if(!s)return;var r=parseInt(v),n=r>-45?5:r>-55?4:r>-65?3:r>-75?2:r>-85?1:0;s.title=r+' dBm';var b=s.querySelectorAll('i');for(var i=0;i<b.length;i++){{if(i<n)b[i].classList.add('on');else b[i].classList.remove('on');}}}}).catch(function(){{}});}}_rs();setInterval(_rs,30000);

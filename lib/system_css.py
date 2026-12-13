@@ -25,8 +25,7 @@ NAV_CSS = """
 .sig i.on{background:#00c853}
 .nav-x{color:var(--muted);font-size:1rem;font-weight:700;text-decoration:none;width:32px;height:32px;display:flex;align-items:center;justify-content:center;border-radius:8px;border:1px solid var(--border);background:none;cursor:pointer;transition:color .15s,border-color .15s,background .15s;margin-left:4px;flex-shrink:0}
 .nav-x:hover{color:#ff6060;border-color:rgba(255,96,96,.4);background:rgba(255,96,96,.08)}
-.nav-exit{display:flex;align-items:center;gap:6px;height:32px;padding:0 10px;margin-left:4px;flex-shrink:0;border-radius:8px;border:1px solid var(--border);color:var(--text);font-size:.8rem;font-weight:700;text-decoration:none;white-space:nowrap;transition:color .15s,border-color .15s,background .15s}
-.nav-exit span{font-size:1.15rem;line-height:1}
+.nav-exit{color:var(--text);font-size:1.3rem;font-weight:400;line-height:1}
 .nav-exit:hover{color:#fff;border-color:#e03c3c;background:#e03c3c}
 .nav-theme:hover{color:#fff;border-color:rgba(255,255,255,.5);background:rgba(255,255,255,.08)}
 html:not(.dark) .nav-theme .ti-sun,html.dark .nav-theme .ti-moon{display:none}
@@ -45,11 +44,23 @@ html:not(.dark) .nav-theme .ti-sun,html.dark .nav-theme .ti-moon{display:none}
 .nav-info,.nav-perf{display:none}
 .nav-sep,.nav-sep+.nav-title{display:none}
 .nav-menu-info{display:block}
-.navbar.in-app .nav-size,.navbar.in-app .sig,.navbar.in-app .wifi-nav{display:none}
+.navbar{padding:0 8px;gap:4px}
+.navbar .nav-x{margin-left:0}
+.nav-brand{margin-right:2px}
 }
 .wifi-nav{position:relative;flex-shrink:0}
 .wifi-nav>summary{height:30px;display:flex;align-items:center;padding:0 8px;border:1px solid var(--border);border-radius:8px;color:var(--muted);font-size:.65rem;letter-spacing:.3px;white-space:nowrap;list-style:none;cursor:pointer}
 .wifi-nav>summary::-webkit-details-marker{display:none}
+.wifi-nav>summary .wn-i{display:none}
+@media (max-width:480px){
+.wifi-nav>summary{width:32px;height:32px;padding:0;justify-content:center}
+.wifi-nav>summary .wn-t{display:none}
+.wifi-nav>summary .wn-i{display:block}
+}
+@media (max-width:480px){
+.wifi-nav{position:static}
+.navbar .wifi-nav-panel{right:8px;top:calc(100% + 4px)}
+}
 .wifi-nav[open]>summary{color:var(--text);border-color:var(--accent)}
 .wifi-nav-panel{--text:#121212;--muted:#6b6b6b;--border:#d8d8d8;--surface:#fff;--surface2:#f6f6f6;--surface3:#ececec;--shadow:0 4px 24px rgba(0,0,0,.25);color:var(--text);position:absolute;right:0;top:calc(100% + 8px);width:min(300px,calc(100vw - 28px));padding:12px;background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);box-shadow:var(--shadow);z-index:110;display:flex;flex-direction:column;gap:8px}
 .wifi-nav-row{display:flex;align-items:center;justify-content:space-between}
