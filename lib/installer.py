@@ -16,16 +16,46 @@ def _free_space():
     return s[0] * s[3]  # block size * free blocks
 
 
+PIECE = 2048      # a downloaded file is kept in pieces of this size (see _get_pieces)
+
+
+def _get_pieces(resp):
+    """The body of a response as a list of pieces of at most PIECE bytes, read straight from the
+    connection. A file is never one block in memory: right after a long run the free memory is in
+    small pieces, and a large file (the system's web_interface.py is over 80 KB) could not get one
+    (as text it even needed two: the bytes, then the text)."""
+    pieces = []
+    for piece in resp.iter_content(chunk_size=PIECE):
+        pieces.append(piece)
+    # A connection that drops ends the body early without an error: a file shorter than the
+    # server said stops the install (the install route logs why) instead of being written cut off.
+    want = resp.headers.get("content-length")
+    if want and _size(pieces) != int(want):
+        raise OSError("download cut off: " + str(_size(pieces)) + " of " + str(want) + " bytes")
+    return pieces
+
+
+def _size(pieces):
+    n = 0
+    for p in pieces: n += len(p)
+    return n
+
+
+def _text(pieces):
+    # (only for the small files that are read: a version file, a font)
+    return b"".join(pieces).decode("utf-8")
+
+
 def _space_needed(downloads):
-    # Bytes of free storage an install needs for these (name, data, mode) files, counted from the
+    # Bytes of free storage an install needs for these (name, pieces) files, counted from the
     # current folder. A file is written over the one it replaces, so only what it grows by counts
-    # (in whole storage blocks). Text gets a little extra for letters that take two bytes.
+    # (in whole storage blocks).
     bs = os.statvfs("/")[0] or 512
     need = 0
-    for fname, data, mode in downloads:
+    for fname, data in downloads:
         try: old = os.stat(str(fname))[6]
         except OSError: old = 0
-        new = len(data) + (len(data) // 50 if mode == "w" else 0)
+        new = _size(data)
         need += max(0, (new + bs - 1) // bs - (old + bs - 1) // bs) * bs
     return need + 4 * bs      # the new version marker and the folder entries
 
@@ -187,12 +217,13 @@ def _download(app, third_party=False, _retried=False):
             _leave_download()
             _back_to_home_screen()
             return None
-        if file.rsplit(".", 1)[-1] in ("mpy", "gif", "bmp", "png", "jpg", "bin", "raw"):
-            downloads.append((file, bytearray(resp.content), "wb"))
-        elif "/" not in file and file[0:1] == "v" and file[1:2].isdigit():
-            downloads.append((file, _latest_notes_only(file, resp.text), "w"))
-        else:
-            downloads.append((file, resp.text, "w"))
+        # Every file is kept as it came, in pieces, and written as bytes (text files too: the
+        # bytes on the drive are the same as when they went through text).
+        data = _get_pieces(resp)
+        if "/" not in file and file[0:1] == "v" and file[1:2].isdigit():
+            data = [_latest_notes_only(file, _text(data)).encode("utf-8")]
+        downloads.append((file, data))
+        data = None
         gc.collect()   # the response buffers are not needed any more
         _draw_progress(x + 1, no_of_files, file)
     os.chdir("/")
@@ -217,7 +248,7 @@ def _download(app, third_party=False, _retried=False):
             _draw_progress(x, len(fonts), fname, label="fonts")
             resp = requests.get(fonts_base() + fname)
             ok = resp.status_code == 200
-            if ok: downloads.append((load_settings.FONTS_DIR + "/" + fname, resp.text, "w"))
+            if ok: downloads.append((load_settings.FONTS_DIR + "/" + fname, _get_pieces(resp)))
             _status = resp.status_code
             resp.close()
             gc.collect()
@@ -273,10 +304,10 @@ def _requirements(downloads):
     """From an app's version file (JSON): "system", the oldest system version the app runs on,
     and "fonts", the shared fonts it uses (names without font_ and .py: "compact" is
     fonts/font_compact.py). Returns (system version or "", [font names])."""
-    for fname, data, mode in downloads:
+    for fname, data in downloads:
         fname = str(fname)
         if "/" in fname or fname[0:1] != "v" or not fname[1:2].isdigit(): continue
-        try: info = json.loads(data)
+        try: info = json.loads(data if isinstance(data, str) else _text(data))
         except Exception: return "", []
         if not isinstance(info, dict): return "", []
         needs = info.get("system", "")
@@ -294,7 +325,7 @@ def app_fonts(app_path):
         for f in os.listdir(app_path):
             if f[0] == "v" and f[1:2].isdigit():
                 with open(app_path + "/" + f) as fh:
-                    return _requirements([(f, fh.read(), "w")])[1]
+                    return _requirements([(f, fh.read())])[1]
     except Exception as e:
         print("app fonts:", e)
     return []
@@ -372,12 +403,12 @@ def remove_unused_fonts(fonts):
     return removed
 
 
-def _same_file(path, data):
-    """True when the file at path already holds exactly this text (a shared font that another
-    app installed): it is not written again. Read in pieces, so no second copy sits in RAM."""
+def _same_file(path, pieces):
+    """True when the file at path already holds exactly these bytes (a shared font that another
+    app installed): it is not written again."""
     try:
-        if isinstance(data, str): data = data.encode("utf-8")    # sizes on the drive are in bytes
-        if os.stat(path)[6] != len(data): return False
+        if os.stat(path)[6] != _size(pieces): return False
+        data = b"".join(pieces)      # (fonts are small)
         pos = 0
         with open(path, "rb") as f:
             while True:
@@ -440,10 +471,11 @@ def _write(st):
             try: load_settings.make_dirs(load_settings.FONTS_DIR)
             except Exception as e: print("fonts folder:", e)
         gc.collect()   # room for the writes
-        for fname, data, mode in downloads:
+        for fname, data in downloads:
             if str(fname).startswith(load_settings.FONTS_DIR + "/") and _same_file(str(fname), data): continue
             try:
-                with open(str(fname), mode) as f: f.write(data)
+                with open(str(fname), "wb") as f:
+                    for piece in data: f.write(piece)
             except Exception as e:
                 error_color = "red"
                 _why = "Install: could not write " + str(fname) + " (" + str(e) + ")"
