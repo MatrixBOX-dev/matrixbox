@@ -266,7 +266,7 @@ def textbox(settings):
         + '<div class="field-warn" id="eb_warn"' + ('' if not _on else ' style="display:none"') + '>'
           'With the button off, pressing or holding it does nothing in any app or on the start screen. The display can then '
           'only be controlled from this web page, so keep the address of the board at hand. (Holding it while the board '
-          'powers on still unlocks the drive for USB.) Press Save Settings to keep the change.</div>')
+          'powers on still unlocks the drive for USB.)</div>')
     # Bluetooth setup (lib/ble_setup.py): always on while the board has no WiFi; this keeps it on afterwards too.
     _bl = str(settings.get("ble_setup", 0)).lower() not in ("false", "0", "", "none")
     main_html += ('<label>Bluetooth setup</label>'
@@ -275,7 +275,7 @@ def textbox(settings):
           'from matrixbox.app/bt, without joining the board\'s own setup network. It is always on while the board has no WiFi. '
           'Turn this on to keep it available on the start screen after the board is connected, for example to move it to '
           'another network later. It is never on while an app runs.</div>')
-    # The board's own setup network: switches at once (lib/wlan.py, /system/wifi/ap_toggle), not with Save Settings.
+    # The board's own setup network: switches at once (lib/wlan.py, /system/wifi/ap_toggle).
     _ks = str(settings.get("keep_setup_network", 1)).lower() not in ("false", "0", "", "none")
     main_html += ('<label>Setup network</label>'
         + checkbox("ap_chk", _ks, "Keep setup network on",
@@ -486,7 +486,7 @@ def _wifi_nav():
     import wlan
     ssid = str(settings.get("ssid", ""))
     return ('<details class="wifi-nav">'
-            '<summary title="WiFi">' + icon("wifi").replace('class="bi"', 'class="bi wn-i"', 1) + '<span class="wn-t">&#9881; WiFi</span></summary>'
+            '<summary title="WiFi" aria-label="WiFi">' + icon("wifi") + '</summary>'
             '<div class="wifi-nav-panel">'
             '<div class="wifi-nav-row"><label for="nav-ssid">Network</label>'
             '<button type="button" class="wifi-nav-rescan" id="nav-rescan" title="Rescan for networks">&#x21bb;</button></div>'
@@ -562,15 +562,11 @@ def navbar(title=None, app=False):
 <div class="nav-info">{ro_badge}<span id="clk"></span><span>{ip}</span></div>
 {_sig_bars(rssi)}
 {_wifi_nav()}
-<div class="nav-perf" id="perf" title="Main loop time / free memory">
-<div class="nav-perf-row"><span class="nav-perf-label">LOOP</span><span id="perf-loop">{perf['loop_ms']}ms</span></div>
-<div class="nav-perf-row"><span class="nav-perf-label">MEM</span><span id="perf-mem">{perf['mem_pct']}% ({perf['mem_free']} free)</span></div>
-</div>
 {theme_btn}
 <div class="nav-menu">
 <button class="nav-x{burger_cls}" onclick="var m=this.nextElementSibling;var willOpen=!m.classList.contains('open');document.querySelectorAll('.nav-menu-list.open').forEach(function(e){{e.classList.remove('open')}});if(willOpen)m.classList.add('open');event.stopPropagation();" title="Menu">{_nav_icon("menu")}</button>
 <div class="nav-menu-list">
-<div class="nav-menu-info"><span id="clk2"></span><span id="ip2">{ip}</span><span>LOOP <span id="perf-loop2">{perf['loop_ms']}ms</span></span><span>MEM <span id="perf-mem2">{perf['mem_pct']}%</span></span></div>
+<div class="nav-menu-info"><span id="clk2"></span><span id="ip2">{ip}</span><span>LOOP <span id="perf-loop2">{perf['loop_ms']}ms</span></span><span>MEM <span id="perf-mem2">{perf['mem_pct']}%</span> ({perf['mem_free']} free)</span></div>
 {home_item}
 <a class="nav-menu-item" href="/system/settings">{_nav_icon("settings")} Settings</a>
 {led_item}
@@ -754,7 +750,9 @@ def webinterface_post(request):
             request.params = parsed_data
             print(parsed_data)
             print("POSTED body:", request.body)
+            _auto = "auto" in parsed_data       # one setting, sent by the page when it changed (no Save button)
             for setting in parsed_data:
+                if setting == "auto": continue
                 if parsed_data[setting] or setting in ("autostart", "screensaver"):
                     try:
                         val = parsed_data[setting]
@@ -763,15 +761,17 @@ def webinterface_post(request):
                         settings[setting] = val
                     except: pass
             clearscreen(True)
-            if not savesettings(settings):
+            _saved = savesettings(settings)
+            if not _saved:
                 wlan.STATUS = "Couldn't save settings (read-only filesystem)"
-                load_settings.notify(wlan.STATUS, "error")
+                if not _auto: load_settings.notify(wlan.STATUS, "error")
             clearscreen(False)
             __main__.autostart = settings.get("autostart", False)
             __main__.screensaver_app = settings.get("screensaver", "")
             try: apply_display_settings()
             except Exception as e: print("apply_display_settings:", e)
             render_home_screen()
+            if _auto: return (200, {}, "ok" if _saved else "failed")
             return (200, {}, """<meta http-equiv="refresh" content="0; url=../" />""")
         except: pass
 
@@ -900,21 +900,41 @@ def rotate(request):
         pprint("Size: " + str(display.width) + "x" + str(display.height))
     return (200, {}, "")
 
+# The settings page has no Save button: each setting is sent when it changes (a switch or a list
+# at once, a slider when let go, a text field when left). A failed save puts the control back and
+# says so.
+SETTINGS_AUTOSAVE_JS = """<script>(function(){var f=document.getElementById('settingsform');if(!f)return;
+function send(n,v,el,old){fetch('/system/settings',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:encodeURIComponent(n)+'='+encodeURIComponent(v)+'&auto=1'}).then(function(r){return r.text()}).then(function(t){if(t.indexOf('ok')!==0)throw 0}).catch(function(){if(el){if(el.type==='checkbox')el.checked=!el.checked;else if(old!==undefined)el.value=old}if(window._toast)_toast('Could not save the setting','error')})}
+f.addEventListener('focusin',function(e){e.target._old=e.target.value});
+f.addEventListener('change',function(e){var t=e.target,id=t.id;
+if(id==='as_chk'||id==='as_sel'){send('autostart',document.getElementById('autostart').value,t,t._old);return}
+if(id==='ss_chk'||id==='ss_sel'){send('screensaver',document.getElementById('screensaver').value,t,t._old);return}
+if(!t.name||t.type==='hidden')return;
+if(t.type==='checkbox'){send(t.name,t.checked?'1':'0',t);return}
+if(t.type==='text'&&!t.value)return;
+send(t.name,t.value,t,t._old)});})();</script>"""
+
 def _settings_content():
     global settings
     main_html, app_html, adv_html = textbox(settings)
     # Skip a card with no fields -- otherwise just a title over dead space.
     main_card =f'<div class="card"><div class="section-title">Device Settings</div>{main_html}</div>' if main_html else ""
     app_card = f'<div class="card"><div class="section-title">App Behavior</div><div class="app-behavior">{app_html}</div></div>' if app_html else ""
+    # Unlock disk: last in Advanced, with what it does.
+    adv_html += ('<label>USB drive</label>' + unlock
+        + '<div class="field-help">Restarts the board with its storage unlocked, so it shows up as a USB drive on a computer '
+          'connected with a USB cable and its files can be reached from there. It lasts until the board restarts again; '
+          'after that the drive is locked and hidden as usual. Only needed to repair or copy files by hand. '
+          'Holding the button while the board powers on does the same.</div>')
     adv_card = f'<div class="card"><details><summary>Advanced <span class="caret">&#9660;</span></summary>{adv_html}</details></div>' if adv_html else ""
-    return """<div class="logo"><h1>Settings</h1><p>Configure your device</p></div>
+    return """<div class="logo"><h1>Settings</h1><p>Every change saves itself</p></div>
 """ + _quick_actions_card() + wlan.config_card() + f"""
-<form id="settingsform" onsubmit="sav(event)">
+<form id="settingsform" onsubmit="return false">
 {main_card}
 {app_card}
 {adv_card}
 </form>
-""" + '<div class="settings-actions">' + unlock + save_button(form_id="settingsform") + '</div>'
+""" + SETTINGS_AUTOSAVE_JS
 
 @ampule.route("/system/settings", method="GET")
 def settings_page(request):
