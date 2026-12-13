@@ -161,14 +161,14 @@ function _gh(u,asText,hdr){
         return asText?r.text():r.json();
     }).then(function(d){clearTimeout(t);return d},function(e){clearTimeout(t);throw e});
 }
-function _ghSnapshot(api){
-    // The file list of one snapshot (commit id) of a repository's main branch, so every download is
-    // the same version. Without the id the list of main itself.
-    var sha='';
-    return _gh(api+'/commits/main',true,{'Accept':'application/vnd.github.sha'}).then(function(s){
+function _ghSnapshot(api,branch){
+    // The file list of one snapshot (commit id) of a repository's branch (main if not given), so
+    // every download is the same version. Without the id the list of the branch itself.
+    var sha='';branch=branch||'main';
+    return _gh(api+'/commits/'+branch,true,{'Accept':'application/vnd.github.sha'}).then(function(s){
         s=(s||'').trim();if(/^[0-9a-f]{40}$/.test(s))sha=s;
     },function(){}).then(function(){
-        return _gh(sha?api+'/git/trees/'+sha+'?recursive=1':api+'/git/trees/main?recursive=1');
+        return _gh(sha?api+'/git/trees/'+sha+'?recursive=1':api+'/git/trees/'+branch+'?recursive=1');
     }).then(function(d){
         var p=[],i;
         if(!d||!d.tree||!d.tree.length)throw new Error('no file list');
@@ -179,15 +179,17 @@ function _ghSnapshot(api){
 function _storeFromGitHub(){
     if(!_GH_STORE||!_GH_APPS_API)return Promise.reject(new Error('no GitHub address'));
     // The system (root files and lib) comes from the main repository, the apps from their own one.
-    var sys,apps;
+    // The apps: from the branch in their address (the slim "dist" copy), else from main.
+    var sys,apps,aapi=_GH_APPS_API.split('/git/trees/'),abr=(aapi[1]||'main').split('?')[0];
     return _ghSnapshot(_GH_STORE.split('/git/trees/')[0]).then(function(s){
-        sys=s;return _ghSnapshot(_GH_APPS_API.split('/git/trees/')[0]);
+        sys=s;return _ghSnapshot(aapi[0],abr).then(function(a){a.branch=abr;return a},function(){
+            return _ghSnapshot(aapi[0],'main').then(function(a){a.branch='main';return a});});
     }).then(function(a){
         apps=a;
         var p=[],i,x;
         for(i=0;i<sys.paths.length;i++){x=sys.paths[i];if(x.indexOf('/')<0||/^lib\//.test(x))p.push(x);}
         if(!p.length)throw new Error('no files');
-        return fetch('/f/store',{method:'POST',body:JSON.stringify({sha:sys.sha,paths:p,apps_sha:apps.sha,apps_paths:apps.paths})});
+        return fetch('/f/store',{method:'POST',body:JSON.stringify({sha:sys.sha,paths:p,apps_sha:apps.sha,apps_paths:apps.paths,apps_branch:apps.branch})});
     }).then(function(r){if(!r.ok)throw new Error('board refused the list');return r;});
 }
 function _loadStore(force){
