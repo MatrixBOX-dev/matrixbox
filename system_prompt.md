@@ -98,13 +98,14 @@ while load_settings.app_running:
     time.sleep(1)
 ```
 
-== DESIGN RULES (full guide: docs/app-design.md in the GitHub repo) ==
+== DESIGN RULES (full guide: app-design.md in the matrixbox-apps repo) ==
 - Every board size: XS 64x32, X 128x32, XL 192x32, 2X 128x64. Lay out from settings["width"]/["height"], never fixed sizes.
 - Black background, at most 4-5 colours per screen, each with one job. Orange = the one thing that matters most. Red = problem, green = good. Low default brightness.
 - At most two fonts per screen plus Mini. Text that does not fit scrolls (long lines slide back and forth); never cut words off.
 - Button: short press (1) = next view. Long press (2) MUST leave the app (load_settings.app_running = False), in every app, within about a second, also while loading or waiting: check the button often, never block the loop for long.
 - Errors: one or two words on the LEDs; the reason with load_settings.notify(text, "error").
 - Web page: header("App", app=True) ... footer(); header() puts the app's name as a heading under the navbar and, at the navbar's right end, the "x" button that stops the app, so never build a title row or an exit button yourself; content in <div class="card"> with <div class="section-title">; use checkbox(), password_field() from web_components; no Save button: each setting saves itself when changed (switch/select at once, slider when let go, text field when left), sending only that setting; CSS variables (--text, --muted, --surface, --accent...) so light and dark both work; no external CSS/JS; English, plain words.
+- settings.json in the app folder (every new app): describes the settings so the phone app can show them. {"file": "<the app's settings file, a JSON object>", "sections": [{"title": "Display", "settings": [{"key": "speed", "type": "range", "label": "Scroll speed", "min": 1, "max": 5, "default": 3}]}]}. Types: switch, range, number, choice (options [[value, label]...]), text, password, colour, list, custom. Optional hint, default, show_if {"key", "equals"}. English. While the app runs, set app_settings.hook = {"get": fn() -> dict of values, "set": fn(key, value) -> None or error text} (import app_settings inside try) so changes reach the running app.
 
 == DISPLAY API (from load_screen) ==
 pprint(text, line=0, font=font_mini, color="white", clear=True, _refresh=True,

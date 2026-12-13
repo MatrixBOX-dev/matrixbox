@@ -1,0 +1,215 @@
+# The installed apps and their settings as data (JSON), for the MatrixBOX phone app.
+#
+# An app describes its settings in settings.json in its folder (see app-design.md in
+# MatrixBOX-dev/matrixbox-apps):
+#   {"file": "settings.txt", "sections": [{"title": .., "settings": [{"key", "type", "label", ..}]}]}
+# The values stay where the app keeps them: "file", a JSON object, in the app's folder.
+#
+# System routes (they answer while an app runs too):
+#   GET  /system/apps                     the system's version, the running app, free space, and
+#                                         per installed app its version, description and whether
+#                                         it has settings.json
+#   GET  /system/app-settings?app=<name>  {"ok", "app", "running", "schema", "values"}
+#   POST /system/app-settings?app=<name>  body {"key": .., "value": ..}
+#                                         -> {"ok": true, "value": ..} or {"ok": false, "error": ..}
+#
+# While an app runs it owns its values: it keeps them in memory and saves them itself, so a
+# write to its file would be lost. A running app that has settings.json therefore sets
+#   app_settings.hook = {"get": fn() -> dict, "set": fn(key, value) -> None or error text}
+# (main.py clears it when the app ends). A running app without a hook: its settings can only
+# be changed on its own page. An app that does not run: the values are read from and written
+# to its file here.
+import json, os
+import ampule, load_settings
+
+hook = None
+
+_MAX_TEXT = 200
+
+
+def _json(obj, code=200):
+    return (code, {"Content-Type": "application/json"}, json.dumps(obj))
+
+
+def _fail(why, code=400):
+    return _json({"ok": False, "error": why}, code)
+
+
+def _running():
+    a = load_settings.app_running
+    return a if isinstance(a, str) else ""
+
+
+def _version_file(path):
+    # The newest version file of a folder ("v1.028"): (version, its JSON or {})
+    best = ""
+    try:
+        for f in os.listdir(path):
+            if f[0] == "v" and f[1:2].isdigit() and f[1:] > best: best = f[1:]
+    except OSError:
+        return "", {}
+    if not best: return "", {}
+    try:
+        with open(path.rstrip("/") + "/v" + best) as fh:
+            return best, json.loads(fh.read())
+    except Exception:
+        return best, {}
+
+
+def _exists(path):
+    try:
+        os.stat(path)
+        return True
+    except OSError:
+        return False
+
+
+def _schema(name):
+    with open(load_settings.app_dir(name) + "/settings.json") as f:
+        s = json.loads(f.read())
+    if not isinstance(s, dict) or not isinstance(s.get("sections"), list):
+        raise ValueError("settings.json has no sections")
+    return s
+
+
+def _settings_of(schema):
+    out = {}
+    for sec in schema["sections"]:
+        for st in sec.get("settings", ()):
+            if isinstance(st, dict) and st.get("key"): out[st["key"]] = st
+    return out
+
+
+def _values_file(name, schema):
+    f = schema.get("file", "")
+    if not isinstance(f, str) or not f or f.startswith("/") or ".." in f:
+        raise ValueError("settings.json names no usable file")
+    return load_settings.app_dir(name) + "/" + f
+
+
+def _read_values(name, schema):
+    try:
+        with open(_values_file(name, schema)) as f:
+            v = json.loads(f.read())
+        return v if isinstance(v, dict) else {}
+    except OSError:
+        return {}      # not made yet: the app writes it at its first start
+
+
+def _check(st, v, current):
+    # The value to store for setting st, or raises ValueError with the reason.
+    t = st.get("type")
+    if t == "switch":
+        if v not in (True, False, 0, 1): raise ValueError("on or off")
+        like = current if current is not None else st.get("default", 0)
+        return bool(v) if isinstance(like, bool) else int(bool(v))
+    if t in ("range", "number"):
+        if isinstance(v, bool) or not isinstance(v, (int, float)): raise ValueError("a number")
+        if isinstance(v, float) and not isinstance(st.get("step", 1), float):
+            if v != int(v): raise ValueError("a whole number")
+            v = int(v)
+        lo, hi = st.get("min"), st.get("max")
+        if (lo is not None and v < lo) or (hi is not None and v > hi):
+            raise ValueError("between %s and %s" % (lo, hi))
+        return v
+    if t in ("choice", "colour"):
+        opts = st.get("options")
+        if opts:
+            allowed = [o[0] if isinstance(o, list) else o for o in opts]
+            if v not in allowed: raise ValueError("one of " + ", ".join(str(a) for a in allowed))
+        return v
+    if t in ("text", "password"):
+        if not isinstance(v, str) or len(v) > _MAX_TEXT: raise ValueError("a text up to %d letters" % _MAX_TEXT)
+        return v
+    if t == "list":
+        if not isinstance(v, list) or not all(isinstance(x, str) and len(x) <= _MAX_TEXT for x in v):
+            raise ValueError("a list of texts")
+        return v
+    raise ValueError("changed on the app's own page")    # custom, or a type this system does not know
+
+
+def _app_name(request):
+    name = ampule.url_decoder(request.params.get("app", ""))
+    return name if load_settings.is_installed(name) else ""
+
+
+@ampule.route("/system/apps")
+def _apps(request):
+    apps = []
+    for name in load_settings.installed_apps():
+        path = load_settings.app_dir(name)
+        ver, data = _version_file(path)
+        apps.append({"name": name, "version": ver,
+                     "description": str(data.get("description", "")) if isinstance(data, dict) else "",
+                     "settings": _exists(path + "/settings.json")})
+    sys_ver, _ = _version_file("/")
+    try:
+        s = os.statvfs("/")
+        free = s[0] * s[3]
+    except Exception:
+        free = None
+    return _json({"ok": True, "system": sys_ver, "running": _running(), "free": free, "apps": apps})
+
+
+@ampule.route("/system/app-settings")
+def _get(request):
+    name = _app_name(request)
+    if not name: return _fail("No such app", 404)
+    try:
+        schema = _schema(name)
+    except OSError:
+        return _fail("This app has no settings.json", 404)
+    except Exception as e:
+        return _fail("settings.json: " + str(e), 500)
+    running = _running() == name
+    try:
+        src = hook["get"]() if (running and hook) else _read_values(name, schema)
+    except Exception as e:
+        return _fail("Could not read the settings: " + str(e), 500)
+    values = {}
+    for key, st in _settings_of(schema).items():
+        if st.get("type") in ("custom", "password"): continue    # custom: the app's page; never send a password back
+        values[key] = src.get(key, st.get("default"))
+    return _json({"ok": True, "app": name, "running": running, "schema": schema, "values": values})
+
+
+@ampule.route("/system/app-settings", method="POST")
+def _set(request):
+    name = _app_name(request)
+    if not name: return _fail("No such app", 404)
+    try:
+        body = json.loads(request.body or "{}")
+        key, v = body["key"], body["value"]
+    except Exception:
+        return _fail("Send {\"key\": .., \"value\": ..}")
+    try:
+        schema = _schema(name)
+    except Exception:
+        return _fail("This app has no usable settings.json", 404)
+    st = _settings_of(schema).get(key)
+    if not st: return _fail("No setting " + str(key), 404)
+    running = _running() == name
+    if running and not hook:
+        return _fail("Change this on the app's own page while it runs", 409)
+    try:
+        current = (hook["get"]() if running else _read_values(name, schema)).get(key)
+        v = _check(st, v, current)
+    except ValueError as e:
+        return _fail(str(key) + " must be " + str(e))
+    if running:
+        try:
+            why = hook["set"](key, v)
+        except Exception as e:
+            why = str(e)
+        if why: return _fail(why)
+        return _json({"ok": True, "value": hook["get"]().get(key, v)})
+    values = _read_values(name, schema)
+    if values.get(key) == v and key in values:
+        return _json({"ok": True, "value": v})     # nothing changed: nothing is written
+    values[key] = v
+    try:
+        with open(_values_file(name, schema), "w") as f:
+            f.write(json.dumps(values))
+    except Exception as e:
+        return _fail("Could not save (is the drive unlocked over USB?): " + str(e), 500)
+    return _json({"ok": True, "value": v})
