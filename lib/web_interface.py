@@ -564,7 +564,7 @@ def navbar(title=None, app=False):
                  f'<span class="ti ti-sun">{_nav_icon("sun")}</span><span class="ti ti-moon">{_nav_icon("moon")}</span></button>')
     # Plain link, not SPA nav() -- that only swaps #content, leaving this navbar stale.
     logo = '<a class="nav-brand" href="/">Matrix<span style="color:#ff8a1f;font-weight:900">BOX</span></a>' + _size_box()
-    left = f'{logo}<span class="nav-sep">/</span><span class="nav-title">{title}</span>' if has_page_title else logo
+    left = logo      # no page or app name in the bar: the page itself says what it is
     return f"""<nav class="navbar">
 {left}
 <div class="nav-spacer"></div>

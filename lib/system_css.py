@@ -42,7 +42,6 @@ html:not(.dark) .nav-theme .ti-sun,html.dark .nav-theme .ti-moon{display:none}
 .nav-menu-info{padding:6px 10px 10px;margin-bottom:4px;border-bottom:1px solid var(--border);color:var(--muted);font-size:.68rem;letter-spacing:.2px;line-height:1.6}
 .nav-menu-info>span{display:block}
 @media (max-width:480px){
-.nav-sep,.nav-sep+.nav-title{display:none}
 .navbar{padding:0 8px;gap:4px}
 .navbar .nav-x{margin-left:0}
 .sig-menu{margin:0 3px}
@@ -52,7 +51,7 @@ html:not(.dark) .nav-theme .ti-sun,html.dark .nav-theme .ti-moon{display:none}
 .wifi-nav>summary{width:32px;height:32px;display:flex;align-items:center;justify-content:center;border:1px solid var(--border);border-radius:8px;color:var(--muted);list-style:none;cursor:pointer;transition:color .15s,border-color .15s,background .15s}
 .wifi-nav>summary:hover{color:#fff;border-color:rgba(255,255,255,.5);background:rgba(255,255,255,.08)}
 .wifi-nav>summary::-webkit-details-marker{display:none}
-@media (max-width:760px){
+@media (max-width:600px){
 .nav-info{display:none}
 .sig-list .nav-menu-info>.narrow-only{display:block}
 }
