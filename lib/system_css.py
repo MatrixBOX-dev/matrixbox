@@ -84,6 +84,7 @@ body{background:var(--bg);color:var(--text);font-family:'Segoe UI',system-ui,-ap
 .logo{text-align:center;padding:26px 0 18px}
 .logo h1{font-size:1.8rem;font-weight:800;color:var(--text);letter-spacing:-.5px}
 .logo p{color:var(--muted);font-size:.82rem;margin-top:6px}
+.app-title{padding:22px 16px 6px}
 .card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);padding:16px;margin-bottom:10px;box-shadow:var(--shadow)}
 .section-title{font-size:.65rem;color:var(--muted);text-transform:uppercase;letter-spacing:1.4px;font-weight:700;margin-bottom:12px;padding-bottom:8px;border-bottom:1px solid var(--border)}
 .app-item,.download-item{display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--border)}

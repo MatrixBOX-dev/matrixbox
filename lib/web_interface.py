@@ -519,7 +519,7 @@ def _size_box():
         return ""
     return f'<a class="nav-size" href="/system/settings" title="Display size - open settings">{size}</a>'
 
-def navbar(title=None, app=False):
+def navbar(title=None, app=False, page=False):
     # Shared navbar: logo always top-left (doubles as back/home), only the
     # title and, in an app, the Exit button next to the menu vary.
     ip = str(wifi.radio.ipv4_address) if wifi.radio.ipv4_address else "OFFLINE"
@@ -537,7 +537,24 @@ def navbar(title=None, app=False):
     # In an app the way out stays in sight on the sticky navbar, not tucked away in the menu:
     # an "x" button at the right end. On a phone the bar is a little tighter and the WiFi
     # button is only its icon, so everything fits.
-    exit_btn = '<a class="nav-x nav-exit" href="/exit" title="Exit app" aria-label="Exit app">&times;</a>' if app else ""
+    # The x closes what is on screen and goes one step up:
+    #   a system page (Settings, File Manager, Terminal, Agent, Apps; page=True) -> "/", which is the
+    #     running app's own page, or the start page when no app runs
+    #   an app's own page -> stops the app and shows the start page
+    #   the start page -> no x
+    if page:
+        exit_btn = '<a class="nav-x nav-exit" href="/" title="Close" aria-label="Close">&times;</a>'
+    elif app:
+        exit_btn = '<a class="nav-x nav-exit" href="/exit" title="Exit app" aria-label="Exit app">&times;</a>'
+    else:
+        exit_btn = ""
+    _running = load_settings.app_running if isinstance(load_settings.app_running, str) else ""
+    _app_name = (_running[:1].upper() + _running[1:]) if _running else ""
+    # An app's own page: its name as the heading right under the bar (not in the bar).
+    app_heading = ""
+    if app and not page:
+        _hn = title if title and title not in ("MatrixBox", "Settings") else _app_name
+        if _hn: app_heading = '<div class="logo app-title"><h1>' + _hn + '</h1></div>'
     # The signal bars are a button: it opens a small panel with loop time and memory and, when
     # the bar is too narrow to show them in the middle (a phone), the clock and the address.
     _toggle = "var m=this.nextElementSibling;var willOpen=!m.classList.contains('open');document.querySelectorAll('.nav-menu-list.open').forEach(function(e){e.classList.remove('open')});if(willOpen)m.classList.add('open');event.stopPropagation();"
@@ -551,7 +568,7 @@ def navbar(title=None, app=False):
     # Always rendered; hidden client-side when already on "/" (script below) --
     # that's the true home page when idle, or an app's own root page when one
     # is running, and either way "Home" there would just reload the same page.
-    home_item = f'<a class="nav-menu-item" id="nav-home-item" href="/">{_nav_icon("home")} Home</a>'
+    home_item = f'<a class="nav-menu-item" id="nav-home-item" href="/">{_nav_icon("home")} {_app_name or "Home"}</a>'
     # The Apps page also answers while an app runs (its addresses are system routes, see the
     # end of this file). Its buttons close the app first, see _whenHome below.
     download_item = f'<a class="nav-menu-item" href="/download">{_nav_icon("download")} Apps</a>'
@@ -599,7 +616,7 @@ function _whenHome(cb,fail,say){{_state().then(function(s){{if(!s.app){{cb('');r
 function _waitRestart(){{var w=document.createElement('div');w.style.cssText='position:fixed;top:52px;left:0;right:0;background:#ff8a1f;color:#000;text-align:center;font-weight:700;font-size:.86rem;padding:10px;z-index:200';w.textContent='Restarting... this page reloads by itself';document.body.appendChild(w);var n=0;function p(){{_state().then(function(s){{if(s.boot!==_BOOT||++n>=45)location.reload();else setTimeout(p,1500)}},function(){{if(++n>=45)location.reload();else setTimeout(p,1500)}})}}setTimeout(p,3000)}}
 if(location.pathname==='/'){{var _h=document.getElementById('nav-home-item');if(_h)_h.remove();}}
 document.title='{tab_title()}';</script>
-{_THEME_JS}"""
+{_THEME_JS}{app_heading}"""
 
 
 def _dark_enabled():
@@ -653,7 +670,7 @@ def footer(back=False):
     return f"""{back_html}</div></body></html>"""
 
 def _shell(content, title="MatrixBox", frag="/f/apps", app=False):
-    nav = navbar(title, app)
+    nav = navbar(title, app, page=(title != "MatrixBox"))
     _shell_js = SHELL_JS.replace("{frag}", frag)
     return f"""<!DOCTYPE html>
 <html lang="en"{_html_cls()}><head>
