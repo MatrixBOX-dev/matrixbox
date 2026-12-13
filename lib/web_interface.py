@@ -2,7 +2,7 @@
 #from load_settings import savesettings
 from __main__ import *
 import __main__
-from web_components import checkbox, save_button, password_field, icon, app_header
+from web_components import checkbox, save_button, password_field, icon
 import storage
 from system_css import css
 import installer
@@ -266,7 +266,7 @@ def textbox(settings):
         + '<div class="field-warn" id="eb_warn"' + ('' if not _on else ' style="display:none"') + '>'
           'With the button off, pressing or holding it does nothing in any app or on the start screen. The display can then '
           'only be controlled from this web page, so keep the address of the board at hand. (Holding it while the board '
-          'powers on still unlocks the drive for USB.) Press Save Settings to keep the change.</div>')
+          'powers on still unlocks the drive for USB.)</div>')
     # Bluetooth setup (lib/ble_setup.py): always on while the board has no WiFi; this keeps it on afterwards too.
     _bl = str(settings.get("ble_setup", 0)).lower() not in ("false", "0", "", "none")
     main_html += ('<label>Bluetooth setup</label>'
@@ -275,7 +275,7 @@ def textbox(settings):
           'from matrixbox.app/bt, without joining the board\'s own setup network. It is always on while the board has no WiFi. '
           'Turn this on to keep it available on the start screen after the board is connected, for example to move it to '
           'another network later. It is never on while an app runs.</div>')
-    # The board's own setup network: switches at once (lib/wlan.py, /system/wifi/ap_toggle), not with Save Settings.
+    # The board's own setup network: switches at once (lib/wlan.py, /system/wifi/ap_toggle).
     _ks = str(settings.get("keep_setup_network", 1)).lower() not in ("false", "0", "", "none")
     main_html += ('<label>Setup network</label>'
         + checkbox("ap_chk", _ks, "Keep setup network on",
@@ -467,7 +467,6 @@ _NAV_ICON_PATHS = {
     "settings": '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
     "bulb": '<path d="M9 21h6"/><path d="M10 17h4"/><path d="M12 3a6 6 0 0 0-3.2 11.1c.7.5 1.2 1.3 1.2 2.2v.2h4v-.2c0-.9.5-1.7 1.2-2.2A6 6 0 0 0 12 3z"/>',
     "refresh": '<path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 3v6h-6"/>',
-    "x": '<path d="M18 6 6 18M6 6l12 12"/>',
     "terminal": '<polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/>',
     "download": '<path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M5 21h14"/>',
     "sun": '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
@@ -487,7 +486,7 @@ def _wifi_nav():
     import wlan
     ssid = str(settings.get("ssid", ""))
     return ('<details class="wifi-nav">'
-            '<summary title="WiFi">&#9881; WiFi</summary>'
+            '<summary title="WiFi" aria-label="WiFi">' + icon("wifi") + '</summary>'
             '<div class="wifi-nav-panel">'
             '<div class="wifi-nav-row"><label for="nav-ssid">Network</label>'
             '<button type="button" class="wifi-nav-rescan" id="nav-rescan" title="Rescan for networks">&#x21bb;</button></div>'
@@ -520,9 +519,9 @@ def _size_box():
         return ""
     return f'<a class="nav-size" href="/system/settings" title="Display size - open settings">{size}</a>'
 
-def navbar(title=None, app=False):
+def navbar(title=None, app=False, page=False):
     # Shared navbar: logo always top-left (doubles as back/home), only the
-    # title and the menu's last item (Restart Device vs Exit App) vary.
+    # title and, in an app, the Exit button next to the menu vary.
     ip = str(wifi.radio.ipv4_address) if wifi.radio.ipv4_address else "OFFLINE"
     rssi = _rssi()
     perf = _perf()
@@ -535,13 +534,41 @@ def navbar(title=None, app=False):
     # (the page then waits for the board and reloads by itself, see _waitRestart below)
     action_item = f'<button class="nav-menu-item{_reboot_cls}" onclick="if(confirm(\'Restart?\')){{var z=function(){{}};fetch(\'/system/reset\',{{method:\'POST\'}}).then(z,z);_waitRestart()}}">{_nav_icon("refresh")} Restart Device</button>'
     burger_cls = _reboot_cls
-    if app:
-        action_item = f'<a class="nav-menu-item" href="/exit">{_nav_icon("x")} Exit App</a>' + action_item
+    # In an app the way out stays in sight on the sticky navbar, not tucked away in the menu:
+    # an "x" button at the right end. On a phone the bar is a little tighter and the WiFi
+    # button is only its icon, so everything fits.
+    # The x closes what is on screen and goes one step up:
+    #   a system page (Settings, File Manager, Terminal, Agent, Apps; page=True) -> "/", which is the
+    #     running app's own page, or the start page when no app runs
+    #   an app's own page -> stops the app and shows the start page
+    #   the start page -> no x
+    if page:
+        exit_btn = '<a class="nav-x nav-exit" href="/" title="Close" aria-label="Close">&times;</a>'
+    elif app:
+        exit_btn = '<a class="nav-x nav-exit" href="/exit" title="Exit app" aria-label="Exit app">&times;</a>'
+    else:
+        exit_btn = ""
+    _running = load_settings.app_running if isinstance(load_settings.app_running, str) else ""
+    _app_name = (_running[:1].upper() + _running[1:]) if _running else ""
+    # An app's own page: its name as the heading right under the bar (not in the bar).
+    app_heading = ""
+    if app and not page:
+        _hn = title if title and title not in ("MatrixBox", "Settings") else _app_name
+        if _hn: app_heading = '<div class="logo app-title"><h1>' + _hn + '</h1></div>'
+    # The signal bars are a button: it opens a small panel with loop time and memory and, when
+    # the bar is too narrow to show them in the middle (a phone), the clock and the address.
+    _toggle = "var m=this.nextElementSibling;var willOpen=!m.classList.contains('open');document.querySelectorAll('.nav-menu-list.open').forEach(function(e){e.classList.remove('open')});if(willOpen)m.classList.add('open');event.stopPropagation();"
+    sig_menu = ('<div class="nav-menu sig-menu">' + _sig_bars(rssi).replace('<span class="sig"', '<button type="button" class="sig" onclick="' + _toggle + '"', 1).replace("</span>", "</button>")
+                + '<div class="nav-menu-list sig-list" onclick="event.stopPropagation()"><div class="nav-menu-info">'
+                + '<span class="narrow-only" id="clk2"></span><span class="narrow-only" id="ip2">' + ip + '</span>'
+                + '<span>LOOP <span id="perf-loop2">' + str(perf['loop_ms']) + 'ms</span></span>'
+                + '<span>MEM <span id="perf-mem2">' + str(perf['mem_pct']) + '%</span> (' + str(perf['mem_free']) + ' free)</span>'
+                + '</div></div></div>')
     has_page_title = title and title != "MatrixBox"
     # Always rendered; hidden client-side when already on "/" (script below) --
     # that's the true home page when idle, or an app's own root page when one
     # is running, and either way "Home" there would just reload the same page.
-    home_item = f'<a class="nav-menu-item" id="nav-home-item" href="/">{_nav_icon("home")} Home</a>'
+    home_item = f'<a class="nav-menu-item" id="nav-home-item" href="/">{_nav_icon("home")} {_app_name or "Home"}</a>'
     # The Apps page also answers while an app runs (its addresses are system routes, see the
     # end of this file). Its buttons close the app first, see _whenHome below.
     download_item = f'<a class="nav-menu-item" href="/download">{_nav_icon("download")} Apps</a>'
@@ -554,22 +581,17 @@ def navbar(title=None, app=False):
                  f'<span class="ti ti-sun">{_nav_icon("sun")}</span><span class="ti ti-moon">{_nav_icon("moon")}</span></button>')
     # Plain link, not SPA nav() -- that only swaps #content, leaving this navbar stale.
     logo = '<a class="nav-brand" href="/">Matrix<span style="color:#ff8a1f;font-weight:900">BOX</span></a>' + _size_box()
-    left = f'{logo}<span class="nav-sep">/</span><span class="nav-title">{title}</span>' if has_page_title else logo
+    left = logo      # no page or app name in the bar: the page itself says what it is
     return f"""<nav class="navbar">
 {left}
 <div class="nav-spacer"></div>
 <div class="nav-info">{ro_badge}<span id="clk"></span><span>{ip}</span></div>
-{_sig_bars(rssi)}
+{sig_menu}
 {_wifi_nav()}
-<div class="nav-perf" id="perf" title="Main loop time / free memory">
-<div class="nav-perf-row"><span class="nav-perf-label">LOOP</span><span id="perf-loop">{perf['loop_ms']}ms</span></div>
-<div class="nav-perf-row"><span class="nav-perf-label">MEM</span><span id="perf-mem">{perf['mem_pct']}% ({perf['mem_free']} free)</span></div>
-</div>
 {theme_btn}
 <div class="nav-menu">
 <button class="nav-x{burger_cls}" onclick="var m=this.nextElementSibling;var willOpen=!m.classList.contains('open');document.querySelectorAll('.nav-menu-list.open').forEach(function(e){{e.classList.remove('open')}});if(willOpen)m.classList.add('open');event.stopPropagation();" title="Menu">{_nav_icon("menu")}</button>
 <div class="nav-menu-list">
-<div class="nav-menu-info"><span id="clk2"></span><span id="ip2">{ip}</span><span>LOOP <span id="perf-loop2">{perf['loop_ms']}ms</span></span><span>MEM <span id="perf-mem2">{perf['mem_pct']}%</span></span></div>
 {home_item}
 <a class="nav-menu-item" href="/system/settings">{_nav_icon("settings")} Settings</a>
 {led_item}
@@ -580,6 +602,7 @@ def navbar(title=None, app=False):
 {action_item}
 </div>
 </div>
+{exit_btn}
 </nav>
 <script>function _ck(){{var d=new Date(),h=d.getHours(),m=d.getMinutes(),t=(h<10?'0':'')+h+':'+(m<10?'0':'')+m;var c=document.getElementById('clk');if(c)c.textContent=t;var c2=document.getElementById('clk2');if(c2)c2.textContent=t;}}_ck();setInterval(_ck,15000);
 function _rs(){{fetch('/system/rssi').then(function(r){{return r.text()}}).then(function(v){{var s=document.getElementById('sig');if(!s)return;var r=parseInt(v),n=r>-45?5:r>-55?4:r>-65?3:r>-75?2:r>-85?1:0;s.title=r+' dBm';var b=s.querySelectorAll('i');for(var i=0;i<b.length;i++){{if(i<n)b[i].classList.add('on');else b[i].classList.remove('on');}}}}).catch(function(){{}});}}_rs();setInterval(_rs,30000);
@@ -593,7 +616,7 @@ function _whenHome(cb,fail,say){{_state().then(function(s){{if(!s.app){{cb('');r
 function _waitRestart(){{var w=document.createElement('div');w.style.cssText='position:fixed;top:52px;left:0;right:0;background:#ff8a1f;color:#000;text-align:center;font-weight:700;font-size:.86rem;padding:10px;z-index:200';w.textContent='Restarting... this page reloads by itself';document.body.appendChild(w);var n=0;function p(){{_state().then(function(s){{if(s.boot!==_BOOT||++n>=45)location.reload();else setTimeout(p,1500)}},function(){{if(++n>=45)location.reload();else setTimeout(p,1500)}})}}setTimeout(p,3000)}}
 if(location.pathname==='/'){{var _h=document.getElementById('nav-home-item');if(_h)_h.remove();}}
 document.title='{tab_title()}';</script>
-{_THEME_JS}"""
+{_THEME_JS}{app_heading}"""
 
 
 def _dark_enabled():
@@ -647,7 +670,7 @@ def footer(back=False):
     return f"""{back_html}</div></body></html>"""
 
 def _shell(content, title="MatrixBox", frag="/f/apps", app=False):
-    nav = navbar(title, app)
+    nav = navbar(title, app, page=(title != "MatrixBox"))
     _shell_js = SHELL_JS.replace("{frag}", frag)
     return f"""<!DOCTYPE html>
 <html lang="en"{_html_cls()}><head>
@@ -752,7 +775,9 @@ def webinterface_post(request):
             request.params = parsed_data
             print(parsed_data)
             print("POSTED body:", request.body)
+            _auto = "auto" in parsed_data       # one setting, sent by the page when it changed (no Save button)
             for setting in parsed_data:
+                if setting == "auto": continue
                 if parsed_data[setting] or setting in ("autostart", "screensaver"):
                     try:
                         val = parsed_data[setting]
@@ -761,15 +786,17 @@ def webinterface_post(request):
                         settings[setting] = val
                     except: pass
             clearscreen(True)
-            if not savesettings(settings):
+            _saved = savesettings(settings)
+            if not _saved:
                 wlan.STATUS = "Couldn't save settings (read-only filesystem)"
-                load_settings.notify(wlan.STATUS, "error")
+                if not _auto: load_settings.notify(wlan.STATUS, "error")
             clearscreen(False)
             __main__.autostart = settings.get("autostart", False)
             __main__.screensaver_app = settings.get("screensaver", "")
             try: apply_display_settings()
             except Exception as e: print("apply_display_settings:", e)
             render_home_screen()
+            if _auto: return (200, {}, "ok" if _saved else "failed")
             return (200, {}, """<meta http-equiv="refresh" content="0; url=../" />""")
         except: pass
 
@@ -898,21 +925,41 @@ def rotate(request):
         pprint("Size: " + str(display.width) + "x" + str(display.height))
     return (200, {}, "")
 
+# The settings page has no Save button: each setting is sent when it changes (a switch or a list
+# at once, a slider when let go, a text field when left). A failed save puts the control back and
+# says so.
+SETTINGS_AUTOSAVE_JS = """<script>(function(){var f=document.getElementById('settingsform');if(!f)return;
+function send(n,v,el,old){fetch('/system/settings',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:encodeURIComponent(n)+'='+encodeURIComponent(v)+'&auto=1'}).then(function(r){return r.text()}).then(function(t){if(t.indexOf('ok')!==0)throw 0}).catch(function(){if(el){if(el.type==='checkbox')el.checked=!el.checked;else if(old!==undefined)el.value=old}if(window._toast)_toast('Could not save the setting','error')})}
+f.addEventListener('focusin',function(e){e.target._old=e.target.value});
+f.addEventListener('change',function(e){var t=e.target,id=t.id;
+if(id==='as_chk'||id==='as_sel'){send('autostart',document.getElementById('autostart').value,t,t._old);return}
+if(id==='ss_chk'||id==='ss_sel'){send('screensaver',document.getElementById('screensaver').value,t,t._old);return}
+if(!t.name||t.type==='hidden')return;
+if(t.type==='checkbox'){send(t.name,t.checked?'1':'0',t);return}
+if(t.type==='text'&&!t.value)return;
+send(t.name,t.value,t,t._old)});})();</script>"""
+
 def _settings_content():
     global settings
     main_html, app_html, adv_html = textbox(settings)
     # Skip a card with no fields -- otherwise just a title over dead space.
     main_card =f'<div class="card"><div class="section-title">Device Settings</div>{main_html}</div>' if main_html else ""
     app_card = f'<div class="card"><div class="section-title">App Behavior</div><div class="app-behavior">{app_html}</div></div>' if app_html else ""
+    # Unlock disk: last in Advanced, with what it does.
+    adv_html += ('<label>USB drive</label>' + unlock
+        + '<div class="field-help">Restarts the board with its storage unlocked, so it shows up as a USB drive on a computer '
+          'connected with a USB cable and its files can be reached from there. It lasts until the board restarts again; '
+          'after that the drive is locked and hidden as usual. Only needed to repair or copy files by hand. '
+          'Holding the button while the board powers on does the same.</div>')
     adv_card = f'<div class="card"><details><summary>Advanced <span class="caret">&#9660;</span></summary>{adv_html}</details></div>' if adv_html else ""
-    return """<div class="logo"><h1>Settings</h1><p>Configure your device</p></div>
+    return """<div class="logo"><h1>Settings</h1><p>Every change saves itself</p></div>
 """ + _quick_actions_card() + wlan.config_card() + f"""
-<form id="settingsform" onsubmit="sav(event)">
+<form id="settingsform" onsubmit="return false">
 {main_card}
 {app_card}
 {adv_card}
 </form>
-""" + '<div class="settings-actions">' + unlock + save_button(form_id="settingsform") + '</div>'
+""" + SETTINGS_AUTOSAVE_JS
 
 @ampule.route("/system/settings", method="GET")
 def settings_page(request):
@@ -960,7 +1007,7 @@ def _download_content(force=False):
 @ampule.route('/download')
 def download(request):
     force = request.params.get("reload") == "1"
-    # (also answered while an app runs: the menu then offers "Exit App")
+    # (also answered while an app runs: the navbar then offers "Exit")
     return (200, {}, _shell(_download_content(force), "Apps", "/f/download", app=bool(load_settings.app_running)))
 
 @ampule.route("/f/apps")
