@@ -1047,7 +1047,8 @@ def _f_store_from_browser(request):
         paths, sha = data.get("paths"), data.get("sha")
         apps_paths, apps_sha = data.get("apps_paths"), data.get("apps_sha")
         if not isinstance(paths, list) or not isinstance(apps_paths, list): raise ValueError("not a list of paths")
-        apps = _catalog_from_paths(paths, sha, apps_paths, apps_sha)
+        # (the branch the apps were read from: "dist", or "main" when dist was not readable)
+        apps = _catalog_from_paths(paths, sha, apps_paths, apps_sha, data.get("apps_branch") or "main")
     except Exception as e:
         print("store file list from the browser:", e)
         return (400, {"Content-Type": "text/plain; charset=utf-8"}, "File list not usable")
