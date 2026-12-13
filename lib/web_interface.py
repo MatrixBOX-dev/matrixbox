@@ -538,6 +538,15 @@ def navbar(title=None, app=False):
     # an "x" button at the right end. On a phone the bar is a little tighter and the WiFi
     # button is only its icon, so everything fits.
     exit_btn = '<a class="nav-x nav-exit" href="/exit" title="Exit app" aria-label="Exit app">&times;</a>' if app else ""
+    # The signal bars are a button: it opens a small panel with loop time and memory and, when
+    # the bar is too narrow to show them in the middle (a phone), the clock and the address.
+    _toggle = "var m=this.nextElementSibling;var willOpen=!m.classList.contains('open');document.querySelectorAll('.nav-menu-list.open').forEach(function(e){e.classList.remove('open')});if(willOpen)m.classList.add('open');event.stopPropagation();"
+    sig_menu = ('<div class="nav-menu sig-menu">' + _sig_bars(rssi).replace('<span class="sig"', '<button type="button" class="sig" onclick="' + _toggle + '"', 1).replace("</span>", "</button>")
+                + '<div class="nav-menu-list sig-list" onclick="event.stopPropagation()"><div class="nav-menu-info">'
+                + '<span class="narrow-only" id="clk2"></span><span class="narrow-only" id="ip2">' + ip + '</span>'
+                + '<span>LOOP <span id="perf-loop2">' + str(perf['loop_ms']) + 'ms</span></span>'
+                + '<span>MEM <span id="perf-mem2">' + str(perf['mem_pct']) + '%</span> (' + str(perf['mem_free']) + ' free)</span>'
+                + '</div></div></div>')
     has_page_title = title and title != "MatrixBox"
     # Always rendered; hidden client-side when already on "/" (script below) --
     # that's the true home page when idle, or an app's own root page when one
@@ -560,13 +569,12 @@ def navbar(title=None, app=False):
 {left}
 <div class="nav-spacer"></div>
 <div class="nav-info">{ro_badge}<span id="clk"></span><span>{ip}</span></div>
-{_sig_bars(rssi)}
+{sig_menu}
 {_wifi_nav()}
 {theme_btn}
 <div class="nav-menu">
 <button class="nav-x{burger_cls}" onclick="var m=this.nextElementSibling;var willOpen=!m.classList.contains('open');document.querySelectorAll('.nav-menu-list.open').forEach(function(e){{e.classList.remove('open')}});if(willOpen)m.classList.add('open');event.stopPropagation();" title="Menu">{_nav_icon("menu")}</button>
 <div class="nav-menu-list">
-<div class="nav-menu-info"><span id="clk2"></span><span id="ip2">{ip}</span><span>LOOP <span id="perf-loop2">{perf['loop_ms']}ms</span></span><span>MEM <span id="perf-mem2">{perf['mem_pct']}%</span> ({perf['mem_free']} free)</span></div>
 {home_item}
 <a class="nav-menu-item" href="/system/settings">{_nav_icon("settings")} Settings</a>
 {led_item}
