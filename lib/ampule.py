@@ -160,21 +160,26 @@ def __send_response(client, code, headers, data):
     headers["Server"] = "Ampule/0.0.1-alpha (CircuitPython)"
     headers["Connection"] = "close"
     if isinstance(data, str):
-        data = data.encode("utf-8")
+        # A big page (Departures' settings page is about 76 KB) needs one free piece of memory of
+        # its size; right after an app starts the free memory is in small pieces. Tidy up once.
+        try: data = data.encode("utf-8")
+        except MemoryError:
+            gc.collect()
+            data = data.encode("utf-8")
     headers["Content-Length"] = len(data)
 
-    parts = []
-    parts.append(("HTTP/1.0 %i OK\r\n" % code).encode())
-    for k, v in headers.items():
-        parts.append(("%s: %s\r\n" % (k, v)).encode())
-    parts.append(b"\r\n")
-    parts.append(data)
-    parts.append(b"\r\n")
-    response_view = memoryview(b"".join(parts))   # slicing a memoryview does not copy the rest of the response
+    head = ("HTTP/1.0 %i OK\r\n" % code) + "".join("%s: %s\r\n" % (k, v) for k, v in headers.items()) + "\r\n"
+    # The head and the page go out one after the other: joined, the page would need a second
+    # copy of its size in memory at the same moment.
+    sent = __send_all(client, memoryview(head.encode()))
+    sent += __send_all(client, memoryview(data))   # slicing a memoryview does not copy the rest of the page
+    return sent + __send_all(client, memoryview(b"\r\n"))
 
+def __send_all(client, response_view):
     # unreliable sockets on ESP32-S2: see https://github.com/adafruit/circuitpython/issues/4420#issuecomment-814695753
     response_length = len(response_view)
     bytes_sent_total = 0
+    if not response_length: return 0
     while True:
         try:
             bytes_sent = client.send(response_view[bytes_sent_total:])
@@ -233,6 +238,7 @@ def listen(socket):
         #print("OS Error with socket:", e)
         raise e
 
+    request = None
     try:
         request = __read_request(client)
         if request is None:
@@ -242,7 +248,14 @@ def listen(socket):
         match = __match_route(request.path, request.method)
         if match:
             args, route = match
-            status, headers, body = route["func"](request, *args)
+            try:
+                status, headers, body = route["func"](request, *args)
+            except MemoryError:
+                # Only a plain page load is tried again: a request that changes something might
+                # already have changed it.
+                if request.method != "GET" or request.params: raise
+                gc.collect()
+                status, headers, body = route["func"](request, *args)
             __send_response(client, status, headers, body)
         else:
             #__send_response(client, 404, {}, "Not found") # 2026-09-06 Trying to fix web-UI bug 
@@ -251,12 +264,33 @@ def listen(socket):
     except BaseException as e:
         print("Error with request:", e)
         try:
-            __send_response(client, 500, {}, str(e) + ": Error - reflash device at: <a href='https://matrixbox.app/pages/flash'>https://matrixbox.app/pages/flash</a>")
-            #__send_response(client, 500, {}, "Error")
+            gc.collect()
+            body = _error_page(e, request is not None and request.method == "GET" and not request.params)
+            __send_response(client, 500, {}, body)
         except:
             pass
     finally:
         client.close()
+
+_ERROR_PAGE = ('<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
+               '%s<title>MatrixBOX</title><style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;'
+               'background:#141414;color:#eee;font:16px/1.5 system-ui,-apple-system,sans-serif}div{max-width:420px;padding:24px}'
+               'h1{font-size:20px;margin:0 0 8px}p{margin:0 0 10px;color:#bbb}a{color:#f39200}small{color:#777}</style></head>'
+               '<body><div><h1>%s</h1>%s</div></body></html>')
+
+def _error_page(e, retry):
+    """The page a request gets when it failed on the board (kept small: memory may be short)."""
+    if isinstance(e, MemoryError):
+        # Free memory comes back by itself: the page reloads a moment later.
+        return _ERROR_PAGE % ('<meta http-equiv="refresh" content="3">' if retry else "",
+                              "One moment",
+                              "<p>The board was short of memory for this page" + (" and tries again in a few seconds." if retry else ". Try again in a few seconds.") + "</p>")
+    why = str(e).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")[:200]
+    return _ERROR_PAGE % ("", "Something went wrong",
+                          "<p>The board could not show this page. Reload it.</p>"
+                          "<p>If it keeps happening, restart the board. If that does not help, install the firmware again: "
+                          "<a href='https://matrixbox.app/pages/setup#flash'>matrixbox.app/pages/setup</a></p>"
+                          "<small>" + type(e).__name__ + (": " + why if why else "") + "</small>")
 
 def route(rule, method='GET'):
     """Anything under /system/... is also promoted to system_route"""
