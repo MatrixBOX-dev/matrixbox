@@ -9,7 +9,7 @@
 #   GET  /system/apps                     the system's version, the running app, free space, and
 #                                         per installed app its version, description and whether
 #                                         it has settings.json
-#   GET  /system/app-settings?app=<name>  {"ok", "app", "running", "schema", "values", "data"}
+#   GET  /system/app-settings?app=<name>  {"ok", "app", "running", "schema", "values", "data", "hidden"}
 #   POST /system/app-settings?app=<name>  body {"key": .., "value": ..}
 #                                         -> {"ok": true, "value": ..} or {"ok": false, "error": ..}
 #
@@ -24,6 +24,8 @@
 # which). Its value is sent as it is kept, and it can only be changed while the app runs: the
 # app's hook checks it. A custom setting may name a JSON file in the app's folder as "data"
 # (lists the screen needs, such as countries); it comes along in "data" under the setting's key.
+# A setting with "live": true is changed only while the app runs too (the app does more than
+# store it). The hook's values may hold "_hidden": the keys that do not apply on this board.
 import json, os
 import ampule, load_settings
 
@@ -185,7 +187,10 @@ def _get(request):
                     data[key] = json.loads(f.read())
             except Exception as e:
                 print("app_settings data:", e)
-    return _json({"ok": True, "app": name, "running": running, "schema": schema, "values": values, "data": data})
+    hidden = src.get("_hidden") if (running and hook) else None
+    hidden = [k for k in hidden if isinstance(k, str)] if isinstance(hidden, list) else []
+    return _json({"ok": True, "app": name, "running": running, "schema": schema, "values": values,
+                  "data": data, "hidden": hidden})
 
 
 @ampule.route("/system/app-settings", method="POST")
@@ -206,7 +211,7 @@ def _set(request):
     running = _running() == name
     if running and not hook:
         return _fail("Change this on the app's own page while it runs", 409)
-    if st.get("type") == "custom" and not running:
+    if (st.get("type") == "custom" or st.get("live")) and not running:
         return _fail("Start the app on the board to change this", 409)
     try:
         current = (hook["get"]() if running else _read_values(name, schema)).get(key)
