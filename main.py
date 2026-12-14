@@ -310,6 +310,9 @@ def initialize_app():
         # The app is gone: so is its own screen switch, and the home screen shows again.
         load_settings.led_hook = None
         load_settings.led_off = False
+        # ...and so is its way of taking settings changes from the phone app
+        try: sys.modules["app_settings"].hook = None
+        except Exception: pass
         ampule.routes = ampule_routes_backup.copy()
         try:
             for codefile in os.listdir():
@@ -434,6 +437,8 @@ wifi.radio.tx_power = float(settings["wifi_power"])
 
 from web_interface import *
 import wlan
+try: import app_settings       # apps and their settings as data, for the phone app (lib/app_settings.py)
+except Exception as e: print("app_settings:", e)
 try: import ble_setup          # Bluetooth setup (draft), see lib/ble_setup.py
 except Exception as e:
     print("ble_setup:", e)
