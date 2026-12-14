@@ -773,6 +773,20 @@ def _tree_paths(repo, sha, branch="main"):
     return [item["path"] for item in tree if item["type"] == "blob"]
 
 
+# The list data.t-skylt.se keeps of the standard repositories (made every 5 minutes from GitHub,
+# which answers only 60 questions an hour per internet connection). Asked first; GitHub itself
+# when it does not answer, when the list is to be fresh this minute (force), or for other repositories.
+SERVER_LIST = "https://data.t-skylt.se/appstore/latest"
+
+def _from_server():
+    resp = requests.get(SERVER_LIST, headers={"User-Agent": "MatrixBox"}, timeout=10)
+    try:
+        if resp.status_code != 200: raise RuntimeError("HTTP " + str(resp.status_code))
+        d = json.loads(resp.text)
+    finally:
+        resp.close()
+    return _catalog_from_paths(d["system"]["paths"], d["system"]["sha"], d["apps"]["paths"], d["apps"]["sha"], d["apps"]["branch"])
+
 def get_updates(force=False):
     global _cached_apps
     if _cache_fresh() and not force:
@@ -780,6 +794,9 @@ def get_updates(force=False):
     print(settings)
     try:
         owner, repo = _repo_api_base()
+        if not force and (owner + "/" + repo).lower() == "matrixbox-dev/matrixbox":
+            try: return _from_server()
+            except Exception as e: print("app list from data.t-skylt.se:", e)
         sha = _latest_sha(owner, repo)
         paths = _tree_paths(owner + "/" + repo, sha)
         _owner, _repo = _APPS_REPO.split("/")
