@@ -325,7 +325,11 @@ def initialize_app():
         if not wifi.radio.connected: _menu(setup_first=True)   # no WiFi: "WiFi setup" is at hand
         render_home_screen()
 
-    return False
+    # The phone app can ask for another app while one runs (lib/app_settings.py, /system/run):
+    # it starts as soon as this one has ended.
+    nxt = getattr(load_settings, "run_next", None)
+    load_settings.run_next = None
+    return nxt if nxt and nxt in installed_apps() else False
 
 def savesettings(settings):
     print("Saving...")

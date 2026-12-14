@@ -9,9 +9,15 @@
 #   GET  /system/apps                     the system's version, the running app, free space, and
 #                                         per installed app its version, description and whether
 #                                         it has settings.json
-#   GET  /system/app-settings?app=<name>  {"ok", "app", "running", "schema", "values", "data", "hidden"}
+#   GET  /system/app-settings?app=<name>  {"ok", "app", "running", "schema", "values", "data", "hidden",
+#                                          "options"}
 #   POST /system/app-settings?app=<name>  body {"key": .., "value": ..}
 #                                         -> {"ok": true, "value": ..} or {"ok": false, "error": ..}
+#   POST /system/run                      body {"app": <name>} starts an app (the running one is
+#                                         closed first), {"stop": true} closes the running app
+#   GET  /system/board-settings           the system settings the phone app shows: {"ok", "values",
+#                                         "apps"} (never the WiFi password or other keys)
+#   POST /system/board-settings           body {"key": .., "value": ..}, as /system/app-settings
 #
 # While an app runs it owns its values: it keeps them in memory and saves them itself, so a
 # write to its file would be lost. A running app that has settings.json therefore sets
@@ -25,13 +31,16 @@
 # app's hook checks it. A custom setting may name a JSON file in the app's folder as "data"
 # (lists the screen needs, such as countries); it comes along in "data" under the setting's key.
 # A setting with "live": true is changed only while the app runs too (the app does more than
-# store it). The hook's values may hold "_hidden": the keys that do not apply on this board.
+# store it). The hook's values may hold "_hidden": the keys that do not apply on this board, and
+# "_options": {key: [[value, label], ..]} for a choice or multi whose options only the running
+# app knows (such a setting is "live" too).
 import json, os
 import ampule, load_settings
 
 hook = None
 
-_MAX_TEXT = 200
+_MAX_TEXT = 200        # a text's longest, unless the setting says "max" (at most _MAX_LONG)
+_MAX_LONG = 4000
 
 
 def _json(obj, code=200):
@@ -106,9 +115,17 @@ def _read_values(name, schema):
         return {}      # not made yet: the app writes it at its first start
 
 
-def _check(st, v, current):
-    # The value to store for setting st, or raises ValueError with the reason.
+def _hex_colour(v):
+    return isinstance(v, str) and len(v) == 7 and v[0] == "#" and all(c in "0123456789abcdefABCDEF" for c in v[1:])
+
+
+def _check(st, v, current, opts=None):
+    # The value to store for setting st, or raises ValueError with the reason. opts: the
+    # setting's options as the running app gives them (for options only it knows).
     t = st.get("type")
+    opts = st.get("options") or opts
+    allowed = [o[0] if isinstance(o, list) else o for o in opts] if opts else None
+    longest = min(int(st.get("max", _MAX_TEXT)), _MAX_LONG)
     if t == "switch":
         if v not in (True, False, 0, 1): raise ValueError("on or off")
         like = current if current is not None else st.get("default", 0)
@@ -122,18 +139,25 @@ def _check(st, v, current):
         if (lo is not None and v < lo) or (hi is not None and v > hi):
             raise ValueError("between %s and %s" % (lo, hi))
         return v
+    if t == "colour" and not allowed:
+        if not _hex_colour(v): raise ValueError("a colour as #rrggbb")
+        return v.lower()
     if t in ("choice", "colour"):
-        opts = st.get("options")
-        if opts:
-            allowed = [o[0] if isinstance(o, list) else o for o in opts]
-            if v not in allowed: raise ValueError("one of " + ", ".join(str(a) for a in allowed))
+        if allowed is None: raise ValueError("chosen while the app runs")
+        if v not in allowed: raise ValueError("one of " + ", ".join(str(a) for a in allowed))
+        return v
+    if t == "multi":
+        if allowed is None: raise ValueError("chosen while the app runs")
+        if not isinstance(v, list) or any(x not in allowed for x in v) or len(set(v)) != len(v):
+            raise ValueError("a list of: " + ", ".join(str(a) for a in allowed))
         return v
     if t in ("text", "password"):
-        if not isinstance(v, str) or len(v) > _MAX_TEXT: raise ValueError("a text up to %d letters" % _MAX_TEXT)
+        if not isinstance(v, str) or len(v) > longest: raise ValueError("a text up to %d letters" % longest)
         return v
     if t == "list":
-        if not isinstance(v, list) or not all(isinstance(x, str) and len(x) <= _MAX_TEXT for x in v):
+        if not isinstance(v, list) or not all(isinstance(x, str) and len(x) <= longest for x in v):
             raise ValueError("a list of texts")
+        if "max_items" in st and len(v) > int(st["max_items"]): raise ValueError("at most %d items" % int(st["max_items"]))
         return v
     if t == "custom": return v      # the app's hook checks it
     raise ValueError("changed on the app's own page")    # a type this system does not know
@@ -160,6 +184,46 @@ def _apps(request):
     except Exception:
         free = None
     return _json({"ok": True, "system": sys_ver, "running": _running(), "free": free, "apps": apps})
+
+
+class _Request:
+    # What an app's own /exit handler is given when the phone app closes the app.
+    params, headers, body = {}, {}, ""
+
+
+def _close_running():
+    # The running app closes as if its own page's x was pressed: its /exit handler (apps keep their
+    # own way of ending: a flag of their own, or load_settings.app_running). No handler: the system's.
+    for matcher, route in ampule.routes:
+        if route["method"] == "GET" and matcher.match("/exit"):
+            try:
+                route["func"](_Request())
+                return
+            except Exception as e:
+                print("app_settings exit:", e)
+    load_settings.app_running = False
+
+
+@ampule.route("/system/run", method="POST")
+def _run(request):
+    try:
+        body = json.loads(request.body or "{}")
+    except Exception:
+        return _fail("Send {\"app\": ..} or {\"stop\": true}")
+    running = _running()
+    if body.get("stop"):
+        load_settings.run_next = None
+        if running: _close_running()
+        return _json({"ok": True, "running": running, "next": ""})
+    name = str(body.get("app", ""))
+    if not load_settings.is_installed(name): return _fail("No such app", 404)
+    if running == name: return _json({"ok": True, "running": running, "next": ""})
+    if running:
+        load_settings.run_next = name       # main.py starts it when the running app has ended
+        _close_running()
+    else:
+        load_settings.app_running = name    # as the start page's Run does
+    return _json({"ok": True, "running": running, "next": name})
 
 
 @ampule.route("/system/app-settings")
@@ -189,8 +253,9 @@ def _get(request):
                 print("app_settings data:", e)
     hidden = src.get("_hidden") if (running and hook) else None
     hidden = [k for k in hidden if isinstance(k, str)] if isinstance(hidden, list) else []
+    options = src.get("_options") if (running and hook) else None
     return _json({"ok": True, "app": name, "running": running, "schema": schema, "values": values,
-                  "data": data, "hidden": hidden})
+                  "data": data, "hidden": hidden, "options": options if isinstance(options, dict) else {}})
 
 
 @ampule.route("/system/app-settings", method="POST")
@@ -214,8 +279,9 @@ def _set(request):
     if (st.get("type") == "custom" or st.get("live")) and not running:
         return _fail("Start the app on the board to change this", 409)
     try:
-        current = (hook["get"]() if running else _read_values(name, schema)).get(key)
-        v = _check(st, v, current)
+        src = hook["get"]() if running else _read_values(name, schema)
+        dyn = src.get("_options") if running else None
+        v = _check(st, v, src.get(key), dyn.get(key) if isinstance(dyn, dict) else None)
     except ValueError as e:
         return _fail(str(key) + " must be " + str(e))
     if running:
@@ -234,4 +300,76 @@ def _set(request):
             f.write(json.dumps(values))
     except Exception as e:
         return _fail("Could not save (is the drive unlocked over USB?): " + str(e), 500)
+    return _json({"ok": True, "value": v})
+
+
+# ---- System settings, for the phone app's own System settings screen ----
+# rotation 0/90/180/270, autostart and screensaver an installed app or "", the rest switches (0/1).
+_BOARD_KEYS = ("rotation", "autostart", "screensaver", "ble_setup", "keep_setup_network", "enable_button")
+_SWITCHES = ("ble_setup", "keep_setup_network", "enable_button")
+
+
+def _board_values():
+    import __main__
+    st = __main__.settings
+    v = {}
+    for k in _BOARD_KEYS:
+        x = st.get(k, 1 if k in ("keep_setup_network", "enable_button") else (0 if k != "autostart" and k != "screensaver" else ""))
+        if k in _SWITCHES: x = 0 if str(x).lower() in ("false", "0", "", "none") else 1
+        elif k == "rotation":
+            try: x = int(x)
+            except Exception: x = 0
+        else: x = x if isinstance(x, str) else ""
+        v[k] = x
+    v["ssid"] = st.get("ssid", "")
+    return v
+
+
+@ampule.route("/system/board-settings")
+def _board_get(request):
+    try:
+        return _json({"ok": True, "values": _board_values(), "apps": load_settings.installed_apps()})
+    except Exception as e:
+        return _fail(str(e), 500)
+
+
+@ampule.route("/system/board-settings", method="POST")
+def _board_set(request):
+    import __main__, sys
+    try:
+        body = json.loads(request.body or "{}")
+        key, v = body.get("key"), body.get("value")
+    except Exception:
+        return _fail("Send {\"key\": .., \"value\": ..}")
+    if key not in _BOARD_KEYS: return _fail("Unknown setting")
+    st = __main__.settings
+    if key == "rotation":
+        try: v = int(v)
+        except Exception: v = -1
+        if v not in (0, 90, 180, 270): return _fail("Rotation is 0, 90, 180 or 270")
+    elif key in ("autostart", "screensaver"):
+        v = "" if not v else str(v)
+        if v and not load_settings.is_installed(v): return _fail("No such app")
+    else:
+        if v not in (0, 1, True, False): return _fail("On or off")
+        v = 1 if v else 0
+    st[key] = v
+    if not __main__.savesettings(st): return _fail("The board could not save (its drive is read-only)", 500)
+    home = not _running()
+    if key == "rotation":
+        import load_screen
+        load_screen.display.rotation = v
+    elif key == "screensaver":     # (autostart is read when the board starts)
+        __main__.screensaver_app = v
+    elif key == "keep_setup_network":
+        w = sys.modules.get("wlan")
+        import wifi
+        if w and wifi.radio.connected:
+            try:
+                if v and not wifi.radio.ap_active: w.start_hotspot()
+                elif not v and wifi.radio.ap_active: wifi.radio.stop_ap()
+            except Exception as e: print("setup network:", e)
+    if home:
+        try: __main__.render_home_screen()
+        except Exception as e: print("home screen:", e)
     return _json({"ok": True, "value": v})
