@@ -15,6 +15,9 @@
 #                                         -> {"ok": true, "value": ..} or {"ok": false, "error": ..}
 #   POST /system/run                      body {"app": <name>} starts an app (the running one is
 #                                         closed first), {"stop": true} closes the running app
+#   GET  /system/board-settings           the system settings the phone app shows: {"ok", "values",
+#                                         "apps"} (never the WiFi password or other keys)
+#   POST /system/board-settings           body {"key": .., "value": ..}, as /system/app-settings
 #
 # While an app runs it owns its values: it keeps them in memory and saves them itself, so a
 # write to its file would be lost. A running app that has settings.json therefore sets
@@ -297,4 +300,76 @@ def _set(request):
             f.write(json.dumps(values))
     except Exception as e:
         return _fail("Could not save (is the drive unlocked over USB?): " + str(e), 500)
+    return _json({"ok": True, "value": v})
+
+
+# ---- System settings, for the phone app's own System settings screen ----
+# rotation 0/90/180/270, autostart and screensaver an installed app or "", the rest switches (0/1).
+_BOARD_KEYS = ("rotation", "autostart", "screensaver", "ble_setup", "keep_setup_network", "enable_button")
+_SWITCHES = ("ble_setup", "keep_setup_network", "enable_button")
+
+
+def _board_values():
+    import __main__
+    st = __main__.settings
+    v = {}
+    for k in _BOARD_KEYS:
+        x = st.get(k, 1 if k in ("keep_setup_network", "enable_button") else (0 if k != "autostart" and k != "screensaver" else ""))
+        if k in _SWITCHES: x = 0 if str(x).lower() in ("false", "0", "", "none") else 1
+        elif k == "rotation":
+            try: x = int(x)
+            except Exception: x = 0
+        else: x = x if isinstance(x, str) else ""
+        v[k] = x
+    v["ssid"] = st.get("ssid", "")
+    return v
+
+
+@ampule.route("/system/board-settings")
+def _board_get(request):
+    try:
+        return _json({"ok": True, "values": _board_values(), "apps": load_settings.installed_apps()})
+    except Exception as e:
+        return _fail(str(e), 500)
+
+
+@ampule.route("/system/board-settings", method="POST")
+def _board_set(request):
+    import __main__, sys
+    try:
+        body = json.loads(request.body or "{}")
+        key, v = body.get("key"), body.get("value")
+    except Exception:
+        return _fail("Send {\"key\": .., \"value\": ..}")
+    if key not in _BOARD_KEYS: return _fail("Unknown setting")
+    st = __main__.settings
+    if key == "rotation":
+        try: v = int(v)
+        except Exception: v = -1
+        if v not in (0, 90, 180, 270): return _fail("Rotation is 0, 90, 180 or 270")
+    elif key in ("autostart", "screensaver"):
+        v = "" if not v else str(v)
+        if v and not load_settings.is_installed(v): return _fail("No such app")
+    else:
+        if v not in (0, 1, True, False): return _fail("On or off")
+        v = 1 if v else 0
+    st[key] = v
+    if not __main__.savesettings(st): return _fail("The board could not save (its drive is read-only)", 500)
+    home = not _running()
+    if key == "rotation":
+        import load_screen
+        load_screen.display.rotation = v
+    elif key == "screensaver":     # (autostart is read when the board starts)
+        __main__.screensaver_app = v
+    elif key == "keep_setup_network":
+        w = sys.modules.get("wlan")
+        import wifi
+        if w and wifi.radio.connected:
+            try:
+                if v and not wifi.radio.ap_active: w.start_hotspot()
+                elif not v and wifi.radio.ap_active: wifi.radio.stop_ap()
+            except Exception as e: print("setup network:", e)
+    if home:
+        try: __main__.render_home_screen()
+        except Exception as e: print("home screen:", e)
     return _json({"ok": True, "value": v})
