@@ -9,7 +9,7 @@
 #   GET  /system/apps                     the system's version, the running app, free space, and
 #                                         per installed app its version, description and whether
 #                                         it has settings.json
-#   GET  /system/app-settings?app=<name>  {"ok", "app", "running", "schema", "values"}
+#   GET  /system/app-settings?app=<name>  {"ok", "app", "running", "schema", "values", "data"}
 #   POST /system/app-settings?app=<name>  body {"key": .., "value": ..}
 #                                         -> {"ok": true, "value": ..} or {"ok": false, "error": ..}
 #
@@ -19,6 +19,11 @@
 # (main.py clears it when the app ends). A running app without a hook: its settings can only
 # be changed on its own page. An app that does not run: the values are read from and written
 # to its file here.
+#
+# A "custom" setting is one the phone app draws a screen of its own for (its "screen" names
+# which). Its value is sent as it is kept, and it can only be changed while the app runs: the
+# app's hook checks it. A custom setting may name a JSON file in the app's folder as "data"
+# (lists the screen needs, such as countries); it comes along in "data" under the setting's key.
 import json, os
 import ampule, load_settings
 
@@ -80,11 +85,14 @@ def _settings_of(schema):
     return out
 
 
-def _values_file(name, schema):
-    f = schema.get("file", "")
+def _app_file(name, f):
     if not isinstance(f, str) or not f or f.startswith("/") or ".." in f:
         raise ValueError("settings.json names no usable file")
     return load_settings.app_dir(name) + "/" + f
+
+
+def _values_file(name, schema):
+    return _app_file(name, schema.get("file", ""))
 
 
 def _read_values(name, schema):
@@ -125,7 +133,8 @@ def _check(st, v, current):
         if not isinstance(v, list) or not all(isinstance(x, str) and len(x) <= _MAX_TEXT for x in v):
             raise ValueError("a list of texts")
         return v
-    raise ValueError("changed on the app's own page")    # custom, or a type this system does not know
+    if t == "custom": return v      # the app's hook checks it
+    raise ValueError("changed on the app's own page")    # a type this system does not know
 
 
 def _app_name(request):
@@ -166,11 +175,17 @@ def _get(request):
         src = hook["get"]() if (running and hook) else _read_values(name, schema)
     except Exception as e:
         return _fail("Could not read the settings: " + str(e), 500)
-    values = {}
+    values, data = {}, {}
     for key, st in _settings_of(schema).items():
-        if st.get("type") in ("custom", "password"): continue    # custom: the app's page; never send a password back
+        if st.get("type") == "password": continue    # never send a password back
         values[key] = src.get(key, st.get("default"))
-    return _json({"ok": True, "app": name, "running": running, "schema": schema, "values": values})
+        if st.get("type") == "custom" and st.get("data"):
+            try:
+                with open(_app_file(name, st["data"])) as f:
+                    data[key] = json.loads(f.read())
+            except Exception as e:
+                print("app_settings data:", e)
+    return _json({"ok": True, "app": name, "running": running, "schema": schema, "values": values, "data": data})
 
 
 @ampule.route("/system/app-settings", method="POST")
@@ -191,6 +206,8 @@ def _set(request):
     running = _running() == name
     if running and not hook:
         return _fail("Change this on the app's own page while it runs", 409)
+    if st.get("type") == "custom" and not running:
+        return _fail("Start the app on the board to change this", 409)
     try:
         current = (hook["get"]() if running else _read_values(name, schema)).get(key)
         v = _check(st, v, current)
