@@ -13,6 +13,8 @@
 #                                          "options"}
 #   POST /system/app-settings?app=<name>  body {"key": .., "value": ..}
 #                                         -> {"ok": true, "value": ..} or {"ok": false, "error": ..}
+#   POST /system/run                      body {"app": <name>} starts an app (the running one is
+#                                         closed first), {"stop": true} closes the running app
 #
 # While an app runs it owns its values: it keeps them in memory and saves them itself, so a
 # write to its file would be lost. A running app that has settings.json therefore sets
@@ -179,6 +181,46 @@ def _apps(request):
     except Exception:
         free = None
     return _json({"ok": True, "system": sys_ver, "running": _running(), "free": free, "apps": apps})
+
+
+class _Request:
+    # What an app's own /exit handler is given when the phone app closes the app.
+    params, headers, body = {}, {}, ""
+
+
+def _close_running():
+    # The running app closes as if its own page's x was pressed: its /exit handler (apps keep their
+    # own way of ending: a flag of their own, or load_settings.app_running). No handler: the system's.
+    for matcher, route in ampule.routes:
+        if route["method"] == "GET" and matcher.match("/exit"):
+            try:
+                route["func"](_Request())
+                return
+            except Exception as e:
+                print("app_settings exit:", e)
+    load_settings.app_running = False
+
+
+@ampule.route("/system/run", method="POST")
+def _run(request):
+    try:
+        body = json.loads(request.body or "{}")
+    except Exception:
+        return _fail("Send {\"app\": ..} or {\"stop\": true}")
+    running = _running()
+    if body.get("stop"):
+        load_settings.run_next = None
+        if running: _close_running()
+        return _json({"ok": True, "running": running, "next": ""})
+    name = str(body.get("app", ""))
+    if not load_settings.is_installed(name): return _fail("No such app", 404)
+    if running == name: return _json({"ok": True, "running": running, "next": ""})
+    if running:
+        load_settings.run_next = name       # main.py starts it when the running app has ended
+        _close_running()
+    else:
+        load_settings.app_running = name    # as the start page's Run does
+    return _json({"ok": True, "running": running, "next": name})
 
 
 @ampule.route("/system/app-settings")
