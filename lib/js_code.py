@@ -192,11 +192,24 @@ function _storeFromGitHub(){
         return fetch('/f/store',{method:'POST',body:JSON.stringify({sha:sys.sha,paths:p,apps_sha:apps.sha,apps_paths:apps.paths,apps_branch:apps.branch})});
     }).then(function(r){if(!r.ok)throw new Error('board refused the list');return r;});
 }
+// The list data.t-skylt.se keeps (made every 5 minutes from GitHub): GitHub answers only 60
+// questions an hour per internet connection, shared by every board and phone there. Only for the
+// standard repositories; "Update list" (force) and other repositories ask GitHub itself.
+var _SERVER_LIST='https://data.t-skylt.se/appstore/latest';
+function _storeFromServer(force){
+    var std=(_GH_STORE||'').toLowerCase().indexOf('/repos/matrixbox-dev/matrixbox/git/trees/')>0
+        &&(_GH_APPS_API||'').toLowerCase().indexOf('/repos/matrixbox-dev/matrixbox-apps/git/trees/dist')>0;
+    if(force||!std)return Promise.reject(new Error('not the standard list'));
+    return _gh(_SERVER_LIST).then(function(d){
+        if(!d||!d.system||!d.apps||!d.system.paths||!d.system.paths.length)throw new Error('no list');
+        return fetch('/f/store',{method:'POST',body:JSON.stringify({sha:d.system.sha,paths:d.system.paths,apps_sha:d.apps.sha,apps_paths:d.apps.paths,apps_branch:d.apps.branch})});
+    }).then(function(r){if(!r.ok)throw new Error('board refused the list');return r;});
+}
 function _loadStore(force){
     var box=document.getElementById('store-list');
     if(!box)return;
     box.innerHTML='<div style="display:flex;justify-content:center;align-items:center;gap:10px;padding:24px 0;color:var(--muted);font-size:.85rem"><span style="display:inline-block;width:18px;height:18px;border:2px solid var(--surface3);border-top-color:var(--accent);border-radius:50%;animation:spin .6s linear infinite"></span>Loading apps...</div>';
-    _storeFromGitHub().catch(function(){return fetch('/f/store'+(force?'?reload=1':''));})
+    _storeFromServer(force).catch(_storeFromGitHub).catch(function(){return fetch('/f/store'+(force?'?reload=1':''));})
     .then(function(r){return r.text().then(function(h){if(!r.ok)throw new Error(h);return h;})})
     .then(function(h){if(!document.body.contains(box))return;box.innerHTML=h;_run(box);_sdStart();})
     .catch(function(){if(!document.body.contains(box))return;box.innerHTML='<div style="text-align:center;padding:16px"><p style="color:#ff7777;margin-bottom:12px">Store loading failed. Check your connection and try again.</p><button class="btn btn-sm btn-warning" onclick="_loadStore(true)">Try again</button></div>';});
