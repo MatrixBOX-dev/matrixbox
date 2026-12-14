@@ -9,7 +9,8 @@
 #   GET  /system/apps                     the system's version, the running app, free space, and
 #                                         per installed app its version, description and whether
 #                                         it has settings.json
-#   GET  /system/app-settings?app=<name>  {"ok", "app", "running", "schema", "values", "data", "hidden"}
+#   GET  /system/app-settings?app=<name>  {"ok", "app", "running", "schema", "values", "data", "hidden",
+#                                          "options"}
 #   POST /system/app-settings?app=<name>  body {"key": .., "value": ..}
 #                                         -> {"ok": true, "value": ..} or {"ok": false, "error": ..}
 #
@@ -25,13 +26,16 @@
 # app's hook checks it. A custom setting may name a JSON file in the app's folder as "data"
 # (lists the screen needs, such as countries); it comes along in "data" under the setting's key.
 # A setting with "live": true is changed only while the app runs too (the app does more than
-# store it). The hook's values may hold "_hidden": the keys that do not apply on this board.
+# store it). The hook's values may hold "_hidden": the keys that do not apply on this board, and
+# "_options": {key: [[value, label], ..]} for a choice or multi whose options only the running
+# app knows (such a setting is "live" too).
 import json, os
 import ampule, load_settings
 
 hook = None
 
-_MAX_TEXT = 200
+_MAX_TEXT = 200        # a text's longest, unless the setting says "max" (at most _MAX_LONG)
+_MAX_LONG = 4000
 
 
 def _json(obj, code=200):
@@ -106,9 +110,17 @@ def _read_values(name, schema):
         return {}      # not made yet: the app writes it at its first start
 
 
-def _check(st, v, current):
-    # The value to store for setting st, or raises ValueError with the reason.
+def _hex_colour(v):
+    return isinstance(v, str) and len(v) == 7 and v[0] == "#" and all(c in "0123456789abcdefABCDEF" for c in v[1:])
+
+
+def _check(st, v, current, opts=None):
+    # The value to store for setting st, or raises ValueError with the reason. opts: the
+    # setting's options as the running app gives them (for options only it knows).
     t = st.get("type")
+    opts = st.get("options") or opts
+    allowed = [o[0] if isinstance(o, list) else o for o in opts] if opts else None
+    longest = min(int(st.get("max", _MAX_TEXT)), _MAX_LONG)
     if t == "switch":
         if v not in (True, False, 0, 1): raise ValueError("on or off")
         like = current if current is not None else st.get("default", 0)
@@ -122,18 +134,25 @@ def _check(st, v, current):
         if (lo is not None and v < lo) or (hi is not None and v > hi):
             raise ValueError("between %s and %s" % (lo, hi))
         return v
+    if t == "colour" and not allowed:
+        if not _hex_colour(v): raise ValueError("a colour as #rrggbb")
+        return v.lower()
     if t in ("choice", "colour"):
-        opts = st.get("options")
-        if opts:
-            allowed = [o[0] if isinstance(o, list) else o for o in opts]
-            if v not in allowed: raise ValueError("one of " + ", ".join(str(a) for a in allowed))
+        if allowed is None: raise ValueError("chosen while the app runs")
+        if v not in allowed: raise ValueError("one of " + ", ".join(str(a) for a in allowed))
+        return v
+    if t == "multi":
+        if allowed is None: raise ValueError("chosen while the app runs")
+        if not isinstance(v, list) or any(x not in allowed for x in v) or len(set(v)) != len(v):
+            raise ValueError("a list of: " + ", ".join(str(a) for a in allowed))
         return v
     if t in ("text", "password"):
-        if not isinstance(v, str) or len(v) > _MAX_TEXT: raise ValueError("a text up to %d letters" % _MAX_TEXT)
+        if not isinstance(v, str) or len(v) > longest: raise ValueError("a text up to %d letters" % longest)
         return v
     if t == "list":
-        if not isinstance(v, list) or not all(isinstance(x, str) and len(x) <= _MAX_TEXT for x in v):
+        if not isinstance(v, list) or not all(isinstance(x, str) and len(x) <= longest for x in v):
             raise ValueError("a list of texts")
+        if "max_items" in st and len(v) > int(st["max_items"]): raise ValueError("at most %d items" % int(st["max_items"]))
         return v
     if t == "custom": return v      # the app's hook checks it
     raise ValueError("changed on the app's own page")    # a type this system does not know
@@ -189,8 +208,9 @@ def _get(request):
                 print("app_settings data:", e)
     hidden = src.get("_hidden") if (running and hook) else None
     hidden = [k for k in hidden if isinstance(k, str)] if isinstance(hidden, list) else []
+    options = src.get("_options") if (running and hook) else None
     return _json({"ok": True, "app": name, "running": running, "schema": schema, "values": values,
-                  "data": data, "hidden": hidden})
+                  "data": data, "hidden": hidden, "options": options if isinstance(options, dict) else {}})
 
 
 @ampule.route("/system/app-settings", method="POST")
@@ -214,8 +234,9 @@ def _set(request):
     if (st.get("type") == "custom" or st.get("live")) and not running:
         return _fail("Start the app on the board to change this", 409)
     try:
-        current = (hook["get"]() if running else _read_values(name, schema)).get(key)
-        v = _check(st, v, current)
+        src = hook["get"]() if running else _read_values(name, schema)
+        dyn = src.get("_options") if running else None
+        v = _check(st, v, src.get(key), dyn.get(key) if isinstance(dyn, dict) else None)
     except ValueError as e:
         return _fail(str(key) + " must be " + str(e))
     if running:
