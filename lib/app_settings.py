@@ -19,6 +19,17 @@
 #                                         "apps"} (never the WiFi password or other keys)
 #   POST /system/board-settings           body {"key": .., "value": ..}, as /system/app-settings
 #
+# Pairing (system 1.034): the routes above that read or change settings, and /system/run, answer
+# only a paired phone: one that sends its token as the header X-Pair-Token. A phone is paired with
+# a 6-digit code the board shows on its display (so whoever pairs can see the board):
+#   POST /system/pair/start   body {"name": ..}   shows a code for 2 minutes (closes a running app
+#                                                 for that time and starts it again afterwards)
+#   POST /system/pair/finish  body {"code": .., "name": ..} -> {"ok": true, "token": ..}
+#   GET  /system/pair/check   {"ok": true, "paired": true/false} for the token sent
+#   GET  /system/pair/list    the paired phones (names), POST /system/pair/forget {"id": ..}
+# "Unpair all" on the start screen (step to it with the button, hold to choose) forgets every phone.
+# The board's own web pages are not affected: they stay open on the local network as before.
+#
 # While an app runs it owns its values: it keeps them in memory and saves them itself, so a
 # write to its file would be lost. A running app that has settings.json therefore sets
 #   app_settings.hook = {"get": fn() -> dict, "set": fn(key, value) -> None or error text}
@@ -206,6 +217,7 @@ def _close_running():
 
 @ampule.route("/system/run", method="POST")
 def _run(request):
+    if not paired(request): return _not_paired()
     try:
         body = json.loads(request.body or "{}")
     except Exception:
@@ -228,6 +240,7 @@ def _run(request):
 
 @ampule.route("/system/app-settings")
 def _get(request):
+    if not paired(request): return _not_paired()
     name = _app_name(request)
     if not name: return _fail("No such app", 404)
     try:
@@ -260,6 +273,7 @@ def _get(request):
 
 @ampule.route("/system/app-settings", method="POST")
 def _set(request):
+    if not paired(request): return _not_paired()
     name = _app_name(request)
     if not name: return _fail("No such app", 404)
     try:
@@ -327,6 +341,7 @@ def _board_values():
 
 @ampule.route("/system/board-settings")
 def _board_get(request):
+    if not paired(request): return _not_paired()
     try:
         return _json({"ok": True, "values": _board_values(), "apps": load_settings.installed_apps()})
     except Exception as e:
@@ -335,6 +350,7 @@ def _board_get(request):
 
 @ampule.route("/system/board-settings", method="POST")
 def _board_set(request):
+    if not paired(request): return _not_paired()
     import __main__, sys
     try:
         body = json.loads(request.body or "{}")
@@ -373,3 +389,134 @@ def _board_set(request):
         try: __main__.render_home_screen()
         except Exception as e: print("home screen:", e)
     return _json({"ok": True, "value": v})
+
+
+# ---- Pairing (see the top of this file) ----
+_PHONES = "/phones.json"     # {"phones": [{"id", "name", "token"}]}
+_MAX_PHONES = 10
+_pair = {"code": "", "until": 0, "tries": 0, "resume": "", "shown": False}
+
+
+def _phones():
+    try:
+        with open(_PHONES) as f: return json.load(f).get("phones", [])
+    except Exception:
+        return []
+
+
+def _save_phones(phones):
+    with open(_PHONES, "w") as f: f.write(json.dumps({"phones": phones}))
+    load_settings.installed_apps_list = []     # the start screen's list shows "Unpair all" only with phones
+
+
+def has_phones():
+    return bool(_phones())
+
+
+def forget_all():
+    try: os.remove(_PHONES)
+    except OSError: pass
+    load_settings.installed_apps_list = []
+
+
+def paired(request):
+    t = request.headers.get("x-pair-token", "")
+    return bool(t) and any(p.get("token") == t for p in _phones())
+
+
+def _not_paired():
+    return _json({"ok": False, "pair": True, "error": "Pair this phone with the board first"}, 401)
+
+
+def _hex(n):
+    return "".join("%02x" % b for b in os.urandom(n))
+
+
+def _body(request):
+    try: return json.loads(request.body or "{}")
+    except Exception: return {}
+
+
+def _pair_end():
+    # The code is gone: the start screen again, and the app that ran before starts again.
+    import time, __main__
+    resume = _pair["resume"]
+    _pair.update(code="", until=0, tries=0, resume="", shown=False)
+    try: __main__.render_home_screen()
+    except Exception as e: print("home screen:", e)
+    if resume and not _running(): load_settings.app_running = resume
+
+
+def poll():
+    # Called by main.py's loop on the start screen: shows the code once the start screen is
+    # there, and ends it after 2 minutes.
+    import time
+    if not _pair["code"]: return
+    if time.monotonic() > _pair["until"]:
+        _pair_end()
+        return
+    if not _pair["shown"] and not _running():
+        import load_screen
+        load_screen.clearscreen(lines=True)
+        load_screen.pcenter([("Pairing code", "brightwhite"), (_pair["code"], "orange")])
+        _pair["shown"] = True
+
+
+@ampule.route("/system/pair/start", method="POST")
+def _pair_start(request):
+    import time
+    code = "%06d" % (int.from_bytes(os.urandom(4), "big") % 1000000)
+    running = _running()
+    _pair.update(code=code, until=time.monotonic() + 120, tries=0, shown=False,
+                 resume=_pair["resume"] or running)
+    if running:
+        load_settings.run_next = None
+        _close_running()          # the code shows on the start screen; the app starts again afterwards
+    return _json({"ok": True, "seconds": 120})
+
+
+@ampule.route("/system/pair/finish", method="POST")
+def _pair_finish(request):
+    import time
+    body = _body(request)
+    if not _pair["code"] or time.monotonic() > _pair["until"]:
+        return _fail("The code has run out. Ask for a new one.", 410)
+    if str(body.get("code", "")).strip() != _pair["code"]:
+        _pair["tries"] += 1
+        if _pair["tries"] >= 5:
+            _pair_end()
+            return _fail("Wrong code five times. Ask for a new one.", 403)
+        return _fail("Wrong code", 403)
+    phone = {"id": _hex(4), "name": str(body.get("name") or "Phone")[:40], "token": _hex(16)}
+    phones = (_phones() + [phone])[-_MAX_PHONES:]
+    try:
+        _save_phones(phones)
+    except OSError:
+        return _fail("The board could not save (its drive is read-only)", 500)
+    _pair_end()
+    return _json({"ok": True, "token": phone["token"], "id": phone["id"]})
+
+
+@ampule.route("/system/pair/check")
+def _pair_check(request):
+    return _json({"ok": True, "paired": paired(request)})
+
+
+@ampule.route("/system/pair/list")
+def _pair_list(request):
+    if not paired(request): return _not_paired()
+    me = request.headers.get("x-pair-token", "")
+    return _json({"ok": True, "phones": [{"id": p["id"], "name": p["name"], "me": p["token"] == me} for p in _phones()]})
+
+
+@ampule.route("/system/pair/forget", method="POST")
+def _pair_forget(request):
+    if not paired(request): return _not_paired()
+    gone = str(_body(request).get("id", ""))
+    phones = [p for p in _phones() if p["id"] != gone]
+    try:
+        if phones: _save_phones(phones)
+        else: forget_all()
+    except OSError:
+        return _fail("The board could not save (its drive is read-only)", 500)
+    return _json({"ok": True})

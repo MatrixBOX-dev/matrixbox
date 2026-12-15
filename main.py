@@ -196,6 +196,9 @@ setup_open = False
 # "Restart" is an entry in the same list: holding the button on it restarts the board
 # (after an update, say, without pulling the USB cable).
 RESTART_ENTRY = "Restart"
+# "Unpair all" is in the list only while phones are paired (lib/app_settings.py): holding the
+# button on it forgets every paired phone, for when they are lost.
+UNPAIR_ENTRY = "Unpair all"
 
 def restart_board():
     clearscreen(lines=True)
@@ -210,6 +213,14 @@ def restart_board():
     pprint("Restarting...", line=-1, color="orange", clear=True, _refresh=True)
     time.sleep(0.5)
     microcontroller.reset()                        # (boot.py clears the web page's "restart needed" mark)
+
+def unpair_all():
+    try: sys.modules["app_settings"].forget_all()
+    except Exception as e: print("unpair:", e)
+    clearscreen(lines=True)
+    pcenter([("Phones", "brightwhite"), ("unpaired", "orange")])
+    time.sleep(2)
+    render_home_screen()
 
 def open_setup():
     global setup_open
@@ -233,6 +244,9 @@ def _menu(setup_first=False):
     if m is None: m = []
     if SETUP_ENTRY not in m:
         m = [a for a in installed_apps() if a != "No apps found"] + [SETUP_ENTRY, RESTART_ENTRY]
+        try:
+            if sys.modules["app_settings"].has_phones(): m.append(UNPAIR_ENTRY)
+        except Exception: pass
         load_settings.installed_apps_list = m
         setup_first = setup_first or not wifi.radio.connected
     if setup_first:
@@ -369,7 +383,7 @@ def installed_apps():
 def _menu_position(m):
     # Where the entry shown (m[0]) is in the list as it was made: the apps, then "WiFi setup", then
     # "Restart". The list is turned as the button steps through it, so "WiFi setup" tells how far.
-    try: return (len(m) - 2 - m.index(SETUP_ENTRY)) % len(m)
+    try: return (len(m) - 2 - (UNPAIR_ENTRY in m) - m.index(SETUP_ENTRY)) % len(m)
     except Exception: return 0
 
 def show_first_app():
@@ -407,6 +421,7 @@ def next_program_in_list(run=False):
     if run:
         if m[0] == SETUP_ENTRY: open_setup()
         elif m[0] == RESTART_ENTRY: restart_board()
+        elif m[0] == UNPAIR_ENTRY: unpair_all()
         else: load_settings.app_running = m[0]
         return
     print(m)
@@ -441,7 +456,10 @@ wifi.radio.tx_power = float(settings["wifi_power"])
 
 from web_interface import *
 import wlan
-try: import app_settings       # apps and their settings as data, for the phone app (lib/app_settings.py)
+_pair_poll = None
+try:
+    import app_settings       # apps and their settings as data, for the phone app (lib/app_settings.py)
+    _pair_poll = getattr(app_settings, "poll", None)
 except Exception as e: print("app_settings:", e)
 try: import ble_setup          # Bluetooth setup (draft), see lib/ble_setup.py
 except Exception as e:
@@ -484,6 +502,7 @@ while 1:
             elif not load_settings.app_running: ampule.listen(socket)
             check_for_button_next_program()
             if ble_setup: ble_setup.poll()
+            if _pair_poll: _pair_poll()      # a pairing code on the display (lib/app_settings.py)
 
             if load_settings.led_off: screensaver = time.monotonic()  # screen switched off: no screensaver
             if screensaver_app and time.monotonic() > screensaver + 60:
