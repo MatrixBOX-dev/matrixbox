@@ -883,6 +883,12 @@ def bootloader(request):
     microcontroller.reset()
     return (200, {}, "None")
 
+def _save_or_warn():
+    # Quick Actions save at once; a board whose drive is unlocked over USB is
+    # read-only to its own code, so say so instead of failing silently.
+    if not savesettings(settings):
+        load_settings.notify("Couldn't save settings (read-only filesystem)", "error")
+
 @ampule.route("/system/preset", method='POST')
 def preset(request):
     presets = {"xs": (64, 32), "x": (128, 32), "xl": (192, 32), "2x": (128, 64)}
@@ -894,7 +900,7 @@ def preset(request):
             settings["height"] = h
             settings["tiles"] = 1
             if p == "xl": settings["rotation"] = 180
-            savesettings(settings)
+            _save_or_warn()
             try: apply_display_settings()
             except Exception as e: print("apply_display_settings:", e)
             render_home_screen()
@@ -904,7 +910,7 @@ def preset(request):
 def color_correct(request):
     if request.params and "v" in request.params:
         settings["color_correct"] = request.params["v"] == "true"
-        savesettings(settings)
+        _save_or_warn()
         try: apply_display_settings()
         except Exception as e: print("apply_display_settings:", e)
         render_home_screen()
@@ -918,6 +924,8 @@ def rotate(request):
         new_r = (display.rotation + 90) % 360
     settings["rotation"] = new_r
     display.rotation = new_r
+    # Saved like the size presets, so the rotation survives a restart.
+    _save_or_warn()
     clearscreen(lines=True)
     try: __main__.render_home_screen()
     except:
