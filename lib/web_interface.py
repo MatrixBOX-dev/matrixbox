@@ -526,7 +526,8 @@ def navbar(title=None, app=False, page=False):
     rssi = _rssi()
     perf = _perf()
     ro_badge = '<span class="ro-badge" title="Filesystem is read-only">READ-ONLY</span>' if storage.getmount("/").readonly else ""
-    led_item = f'<button class="nav-menu-item{" led-off" if _led_is_off() else ""}" id="ledbtn" onclick="fetch(\'/system/led\',{{method:\'POST\'}}).then(function(r){{return r.json()}}).then(function(j){{var b=document.getElementById(\'ledbtn\');if(j.off){{b.classList.add(\'led-off\')}}else{{b.classList.remove(\'led-off\')}}}})">{_nav_icon("bulb")} LED</button>'
+    # LED on/off: always in sight on the navbar (red while the LEDs are off).
+    led_btn = f'<button class="nav-x nav-led{" led-off" if _led_is_off() else ""}" id="ledbtn" title="LED on/off" aria-label="LED on/off" onclick="fetch(\'/system/led\',{{method:\'POST\'}}).then(function(r){{return r.json()}}).then(function(j){{var b=document.getElementById(\'ledbtn\');if(j.off){{b.classList.add(\'led-off\')}}else{{b.classList.remove(\'led-off\')}}}})">{_nav_icon("bulb")}</button>'
     try:
         with open("/reboot_required"): _reboot_cls = " reboot-needed"
     except OSError: _reboot_cls = ""
@@ -572,13 +573,14 @@ def navbar(title=None, app=False, page=False):
     # The Apps page also answers while an app runs (its addresses are system routes, see the
     # end of this file). Its buttons close the app first, see _whenHome below.
     download_item = f'<a class="nav-menu-item" href="/download">{_nav_icon("download")} Apps</a>'
-    # Light/dark skin of the web pages, on every page and app. The icon shows the skin a
-    # click switches to. (The route answers with a redirect to the settings page, which
-    # the board should not have to build here: "manual" leaves it unfollowed.)
-    # Both icons are in the button; html.dark decides which one shows. _theme() (below) flips the skin in place.
+    # Light/dark skin of the web pages, on every page and app: an entry in the menu. It names
+    # the skin a click switches to ("Bright" in the dark skin, "Dark" in the bright one).
+    # (The route answers with a redirect to the settings page, which the board should not
+    # have to build here: "manual" leaves it unfollowed.)
+    # Both labels are in the button; html.dark decides which one shows. _theme() (below) flips the skin in place.
     _to = "light" if _dark_enabled() else "dark"
-    theme_btn = (f'<button class="nav-x nav-theme" id="themebtn" title="Switch to the {_to} skin" aria-label="Switch to the {_to} skin" onclick="_theme()">'
-                 f'<span class="ti ti-sun">{_nav_icon("sun")}</span><span class="ti ti-moon">{_nav_icon("moon")}</span></button>')
+    theme_item = (f'<button class="nav-menu-item nav-theme" id="themebtn" title="Switch to the {_to} skin" aria-label="Switch to the {_to} skin" onclick="_theme()">'
+                  f'<span class="ti ti-sun">{_nav_icon("sun")} Bright</span><span class="ti ti-moon">{_nav_icon("moon")} Dark</span></button>')
     # Plain link, not SPA nav() -- that only swaps #content, leaving this navbar stale.
     logo = '<a class="nav-brand" href="/">Matrix<span style="color:#ff8a1f;font-weight:900">BOX</span></a>' + _size_box()
     left = logo      # no page or app name in the bar: the page itself says what it is
@@ -588,13 +590,13 @@ def navbar(title=None, app=False, page=False):
 <div class="nav-info">{ro_badge}<span id="clk"></span><span>{ip}</span></div>
 {sig_menu}
 {_wifi_nav()}
-{theme_btn}
+{led_btn}
 <div class="nav-menu">
 <button class="nav-x{burger_cls}" onclick="var m=this.nextElementSibling;var willOpen=!m.classList.contains('open');document.querySelectorAll('.nav-menu-list.open').forEach(function(e){{e.classList.remove('open')}});if(willOpen)m.classList.add('open');event.stopPropagation();" title="Menu">{_nav_icon("menu")}</button>
 <div class="nav-menu-list">
 {home_item}
 <a class="nav-menu-item" href="/system/settings">{_nav_icon("settings")} Settings</a>
-{led_item}
+{theme_item}
 <a class="nav-menu-item" href="/system/fm">{_nav_icon("folder")} File Manager</a>
 <a class="nav-menu-item" href="/system/cmd">{_nav_icon("terminal")} Terminal</a>
 <a class="nav-menu-item" href="/chat">{_nav_icon("sparkle")} Agent</a>
@@ -700,7 +702,7 @@ def _quick_actions_card():
     # duplicated with different headings ("Screen Size" vs "Quick
     # Actions") and home missing the rotate button entirely.
     rotate_btn = '<button class="btn btn-sm" title="Rotate 90 degrees" onclick="fetch(\'/system/rotate\',{method:\'POST\'}).then(()=>{{var v=document.getElementById(\'v_rotation\');if(v){{var c=parseInt(v.textContent)||0;c=(c+90)%360;v.textContent=c;var s=document.getElementById(\'rotation\');if(s)s.value=c;}}}});"><svg width="20" height="16" viewBox="0 0 20 16"><path d="M14 4.5A5 5 0 1 0 15 9" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M15 1.5v3.5h-3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg><br><span style="font-size:.6rem">90&deg;</span></button>'
-    # Light/dark: the sun/moon button in the navbar. The setup network keeps its saved
+    # Light/dark: the Dark/Bright entry in the navbar menu. The setup network keeps its saved
     # value (settings "keep_setup_network"); its switch is in Device settings.
     return ('<div class="card"><div class="section-title">Quick Actions</div>'
             '<div class="action-row action-row-fill">' + _preset_buttons() + rotate_btn + '</div></div>')

@@ -161,7 +161,7 @@ def settings():
     
 
 app_running = False
-# LED button in the web menu. led_off: the screen was switched off from the menu.
+# LED button in the web navbar. led_off: the screen was switched off from there.
 # led_hook: set by an app that switches its own screen on and off (departures);
 # called with True to toggle and False to only ask, returns True when the screen is off.
 led_off = False

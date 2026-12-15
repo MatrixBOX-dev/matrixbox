@@ -28,14 +28,15 @@ NAV_CSS = """
 .nav-x:hover{color:#ff6060;border-color:rgba(255,96,96,.4);background:rgba(255,96,96,.08)}
 .nav-exit{color:var(--text);font-size:1.3rem;font-weight:400;line-height:1}
 .nav-exit:hover{color:#fff;border-color:#e03c3c;background:#e03c3c}
-.nav-theme:hover{color:#fff;border-color:rgba(255,255,255,.5);background:rgba(255,255,255,.08)}
+.nav-led:hover{color:#fff;border-color:rgba(255,255,255,.5);background:rgba(255,255,255,.08)}
+.nav-led.led-off,.nav-led.led-off:hover{color:#ff4040;border-color:rgba(255,64,64,.6);background:rgba(255,64,64,.1)}
+.nav-theme .ti{display:flex;align-items:center;gap:8px}
 html:not(.dark) .nav-theme .ti-sun,html.dark .nav-theme .ti-moon{display:none}
 .nav-menu{position:relative;flex-shrink:0}
 .nav-menu-list{display:none;position:absolute;top:46px;right:0;background:var(--surface2);border:1px solid var(--border);border-radius:var(--r);box-shadow:var(--shadow);min-width:170px;padding:6px;flex-direction:column;gap:2px;z-index:101}
 .nav-menu-list.open{display:flex}
 .nav-menu-item{color:var(--text);text-decoration:none;font-size:.8rem;padding:8px 10px;border-radius:7px;display:flex;align-items:center;gap:8px;background:none;border:none;width:100%;text-align:left;cursor:pointer;font-family:inherit}
 .nav-menu-item:hover{background:var(--surface3)}
-.nav-menu-item.led-off{color:#ff4040}
 .ro-badge{display:inline-block;color:#ff4b4b;font-size:.62rem;font-weight:800;letter-spacing:.8px;padding:2px 6px;border:1px solid rgba(255,75,75,.5);border-radius:5px;background:rgba(255,75,75,.1);margin-right:6px;vertical-align:middle;flex-shrink:0}
 .nav-menu-item.reboot-needed{animation:reboot-blink 1s ease-in-out infinite}
 .nav-icon{width:18px;height:18px;flex-shrink:0;display:block}
