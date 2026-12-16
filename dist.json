@@ -1,0 +1,33 @@
+{
+ "files": {
+  "boot.py": 1201,
+  "lib/adafruit_connection_manager.py": 7772,
+  "lib/adafruit_requests.py": 16533,
+  "lib/ai_agent.py": 27829,
+  "lib/ai_chat.py": 18403,
+  "lib/ampule.py": 7653,
+  "lib/app_settings.py": 15061,
+  "lib/ble_setup.py": 7557,
+  "lib/check_button.py": 1862,
+  "lib/cmd.py": 6128,
+  "lib/filemanager.py": 28241,
+  "lib/font_large.py": 29275,
+  "lib/font_mini.py": 8708,
+  "lib/font_small.py": 15309,
+  "lib/installer.py": 25442,
+  "lib/js_code.py": 17978,
+  "lib/load_screen.py": 13038,
+  "lib/load_settings.py": 4340,
+  "lib/patches.py": 2153,
+  "lib/system_css.py": 18986,
+  "lib/web_components.py": 3717,
+  "lib/web_interface.py": 63561,
+  "lib/wlan.py": 12900,
+  "main.py": 13033,
+  "repository.txt": 575,
+  "safemode.py": 887,
+  "system_prompt.md": 11881,
+  "v1.038": 11708
+ },
+ "source": "77c3080ad0dbf2108d2d39ea3ec7433e02172460"
+}

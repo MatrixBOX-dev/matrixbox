@@ -1,0 +1,27 @@
+{
+  "/": [
+    "boot.py",
+    "safemode.py",
+    "main.py",
+    "lib/web_interface.py",
+    "lib/system_css.py",
+    "lib/installer.py",
+    "lib/js_code.py",
+    "lib/web_components.py",
+    "lib/wlan.py",
+    "lib/ble_setup.py",
+    "lib/ampule.py",
+    "lib/load_screen.py",
+    "lib/load_settings.py",
+    "lib/check_button.py",
+    "lib/adafruit_requests.py",
+    "lib/adafruit_connection_manager.py",
+    "lib/font_mini.py",
+    "lib/font_small.py",
+    "lib/font_large.py",
+    "lib/ai_agent.py",
+    "lib/cmd.py",
+    "lib/patches.py",
+    "lib/filemanager.py"
+  ]
+}
