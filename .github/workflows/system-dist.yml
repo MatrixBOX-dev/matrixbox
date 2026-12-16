@@ -1,0 +1,71 @@
+# After every change on main: the slim copy of the system that boards download (branch "dist"):
+# every .py without comments and docstrings, each line kept on its line number (see slim.py),
+# about 28% smaller. dist.json says which commit it was made from and each file's size. Boards on
+# system 1.038+ use it only when it was made from the commit they install; otherwise they
+# download from main, as before. If a file fails slim.py's check, dist is not changed and this
+# job fails (GitHub sends a mail).
+#
+# A push to a system-* branch writes "dist-test" instead, to try a change on a board before it
+# is merged (boards never read dist-test by themselves).
+name: Slim copy for the boards (dist)
+
+on:
+  push:
+    branches: [main, "system-*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: dist-${{ github.ref_name == 'main' }}
+  cancel-in-progress: false
+
+jobs:
+  dist:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: src
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Slim and check every file
+        run: |
+          python src/.github/slim.py src out
+          python - <<'PY'
+          import json, os
+          files = {}
+          for root, dirs, names in os.walk("out"):
+              for n in names:
+                  p = os.path.join(root, n)
+                  files[os.path.relpath(p, "out").replace(os.sep, "/")] = os.path.getsize(p)
+          with open("out/dist.json", "w") as f:
+              json.dump({"source": os.environ["GITHUB_SHA"], "files": files}, f, indent=1, sort_keys=True)
+          PY
+
+      - name: Publish
+        run: |
+          TARGET=dist
+          if [ "$GITHUB_REF_NAME" != "main" ]; then TARGET=dist-test; fi
+          cd src
+          git config user.name "github-actions[bot]"
+          git config user.email "41898729+github-actions[bot]@users.noreply.github.com"
+          if git fetch --depth 1 origin "$TARGET"; then
+            git worktree add -B "$TARGET" ../dist FETCH_HEAD
+          else
+            git worktree add --orphan -b "$TARGET" ../dist
+          fi
+          cd ../dist
+          find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+          cp -R ../out/. .
+          git add -A
+          if git diff --cached --quiet; then
+            echo "$TARGET is already up to date"
+            exit 0
+          fi
+          git commit -q -m "Slim copy of $GITHUB_REF_NAME ${GITHUB_SHA:0:7}"
+          git push origin "$TARGET"

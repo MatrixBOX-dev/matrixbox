@@ -146,10 +146,11 @@ def _leave_download():
     os.chdir("/")
 
 
-def _download(app, third_party=False, _retried=False):
+def _download(app, third_party=False, _retried=False, _slim=True):
     """Step 1 of an install: download every file of the app, each must return 200. Nothing is
     written. Returns what _write() needs, or None when the install stops here (the failure is
-    shown on the display and the start page comes back)."""
+    shown on the display and the start page comes back). _slim: the system's files may come
+    from its slim copy (_system_dist); False: all from main."""
     if app == "system": app = "/"
     _ext_prefix = ""
     if third_party:
@@ -174,6 +175,7 @@ def _download(app, third_party=False, _retried=False):
     except: pass
     clearscreen(False)
     downloads = []
+    dist = _system_dist() if app == "/" and _slim else None
     gc.collect()   # a clean heap before the downloads (each file is kept in memory until the write)
     window.fill(0)
     for x, file in enumerate(_files):
@@ -191,8 +193,18 @@ def _download(app, third_party=False, _retried=False):
         print("File: ", file)
         _draw_progress(x, no_of_files, file)
         _url = (_ext_raw + _ext_prefix + file) if _ext_raw else ((apps_base() + app + "/" + file) if app != "/" else (repo_base() + file))
+        if dist and file in dist[1]: _url = dist[0] + file
         resp = requests.get(_url)
         print(resp.status_code)
+        if dist and file in dist[1] and resp.status_code != 200:
+            # The slim copy let us down (should not happen: it is read by commit id): the whole
+            # system again from main.
+            try: resp.close()
+            except: pass
+            downloads = None
+            gc.collect()
+            _leave_download()
+            return _download(app, third_party, _retried, _slim=False)
         if resp.status_code != 200:
             _draw_progress(x + 1, no_of_files, file, True)
             try: resp.close()
@@ -220,6 +232,12 @@ def _download(app, third_party=False, _retried=False):
         # Every file is kept as it came, in pieces, and written as bytes (text files too: the
         # bytes on the drive are the same as when they went through text).
         data = _get_pieces(resp)
+        if dist and file in dist[1] and _size(data) != dist[1][file]:
+            print("slim system: " + file + " has another size than dist.json says")
+            downloads = data = None
+            gc.collect()
+            _leave_download()
+            return _download(app, third_party, _retried, _slim=False)
         if "/" not in file and file[0:1] == "v" and file[1:2].isdigit():
             data = [_latest_notes_only(file, _text(data)).encode("utf-8")]
         downloads.append((file, data))
@@ -652,6 +670,35 @@ def apps_base():
 def fonts_base():
     """Where the shared fonts are downloaded from: the fonts repository's main branch."""
     return "https://raw.githubusercontent.com/" + _FONTS_REPO + "/main/"
+
+
+# The slim copy of the system (since system 1.038): after every change on main, GitHub writes the
+# branch "dist" (.github/workflows/system-dist.yml): every .py without its comments and docstrings,
+# each line on its line number (.github/slim.py), about 28% smaller. dist.json says which commit
+# it was made from and each file's size. A system install uses it only when it was made from
+# exactly the commit it installs; otherwise the files come from main, as before.
+SYSTEM_DIST = "dist"
+
+
+def _system_dist():
+    """(address, {path: size}) of the slim copy of the commit being installed, or None (then the
+    system's files come from main)."""
+    try:
+        if not _valid_sha(_snapshot): return None
+        owner, repo = _repo_api_base()
+        if repo_base() != "https://raw.githubusercontent.com/" + owner + "/" + repo + "/" + _snapshot + "/": return None
+        sha = _latest_sha(owner, repo, SYSTEM_DIST)
+        if not sha: return None
+        base = "https://raw.githubusercontent.com/" + owner + "/" + repo + "/" + sha + "/"
+        r = requests.get(base + "dist.json", timeout=10)
+        try: d = json.loads(r.text) if r.status_code == 200 else None
+        finally: r.close()
+        if not isinstance(d, dict) or d.get("source") != _snapshot: return None
+        files = d.get("files")
+        return (base, files) if isinstance(files, dict) and files else None
+    except Exception as e:
+        print("slim system:", e)
+        return None
 
 
 def _latest_sha(owner, repo, branch="main"):
