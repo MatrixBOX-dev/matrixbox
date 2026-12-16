@@ -1,0 +1,29 @@
+{
+ "circuitpython": "10.1.4",
+ "files": {
+  "lib/adafruit_connection_manager.mpy": 3542,
+  "lib/adafruit_requests.mpy": 7032,
+  "lib/ai_agent.mpy": 16453,
+  "lib/ai_chat.mpy": 16656,
+  "lib/ampule.mpy": 4365,
+  "lib/app_settings.mpy": 9304,
+  "lib/ble_setup.mpy": 4925,
+  "lib/check_button.mpy": 1043,
+  "lib/cmd.mpy": 5103,
+  "lib/filemanager.mpy": 26375,
+  "lib/font_large.mpy": 7340,
+  "lib/font_mini.mpy": 2723,
+  "lib/font_small.mpy": 3865,
+  "lib/installer.mpy": 14314,
+  "lib/js_code.mpy": 17994,
+  "lib/load_screen.mpy": 6949,
+  "lib/load_settings.mpy": 2924,
+  "lib/patches.mpy": 1367,
+  "lib/system_css.mpy": 19084,
+  "lib/web_components.mpy": 3454,
+  "lib/web_interface.mpy": 49313,
+  "lib/wlan.mpy": 9807
+ },
+ "mpy": 6,
+ "source": "f68d7b734a20e2708ae4883ad5ff932452daa1e4"
+}
