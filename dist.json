@@ -14,7 +14,7 @@
   "lib/font_large.mpy": 7340,
   "lib/font_mini.mpy": 2723,
   "lib/font_small.mpy": 3865,
-  "lib/installer.mpy": 14314,
+  "lib/installer.mpy": 14310,
   "lib/js_code.mpy": 17994,
   "lib/load_screen.mpy": 6949,
   "lib/load_settings.mpy": 2924,
@@ -25,5 +25,5 @@
   "lib/wlan.mpy": 9807
  },
  "mpy": 6,
- "source": "f68d7b734a20e2708ae4883ad5ff932452daa1e4"
+ "source": "d6b76dacbe705041c379496d42cb52d8f0690a02"
 }
