@@ -1,0 +1,66 @@
+# After every change on main: the compiled copy of the system that boards download (branch
+# "dist"): lib/*.py as .mpy, about half the size (see compile_lib.py). Boards on system 1.038+
+# use it only when it was made from the commit they install and fits their CircuitPython;
+# otherwise they download the .py files from main, as before. If compiling fails, dist is not
+# changed and this job fails (GitHub sends a mail).
+#
+# A push to a system-* branch writes "dist-test" instead, to try a change on a board before
+# it is merged (boards never read dist-test by themselves).
+name: Compiled copy for the boards (dist)
+
+on:
+  push:
+    branches: [main, "system-*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: dist-${{ github.ref_name == 'main' }}
+  cancel-in-progress: false
+
+env:
+  # The CircuitPython of the boards (and of the flash images). A board with another .mpy
+  # format gets the .py files, so changing this only changes which boards get the small files.
+  CIRCUITPYTHON: "10.1.4"
+
+jobs:
+  dist:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: src
+
+      - name: Get CircuitPython's compiler
+        run: |
+          curl -fsSL -o mpy-cross "https://adafruit-circuit-python.s3.amazonaws.com/bin/mpy-cross/linux-amd64/mpy-cross-linux-amd64-${CIRCUITPYTHON}.static"
+          chmod +x mpy-cross
+          ./mpy-cross --version
+
+      - name: Compile lib
+        run: python3 src/.github/compile_lib.py ./mpy-cross src out "$GITHUB_SHA" "$CIRCUITPYTHON"
+
+      - name: Publish
+        run: |
+          TARGET=dist
+          if [ "$GITHUB_REF_NAME" != "main" ]; then TARGET=dist-test; fi
+          cd src
+          git config user.name "github-actions[bot]"
+          git config user.email "41898729+github-actions[bot]@users.noreply.github.com"
+          if git fetch --depth 1 origin "$TARGET"; then
+            git worktree add -B "$TARGET" ../dist FETCH_HEAD
+          else
+            git worktree add --orphan -b "$TARGET" ../dist
+          fi
+          cd ../dist
+          find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+          cp -R ../out/. .
+          git add -A
+          if git diff --cached --quiet; then
+            echo "$TARGET is already up to date"
+            exit 0
+          fi
+          git commit -q -m "Compiled copy of $GITHUB_REF_NAME ${GITHUB_SHA:0:7}"
+          git push origin "$TARGET"
