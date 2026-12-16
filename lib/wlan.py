@@ -76,6 +76,7 @@ def connect_to_network(timeout=False, silent=False, save=False):
     global STATUS
 
     if silent and wifi.radio.connected:
+        start_mdns()
         return time.monotonic()
 
     STATUS = ""
@@ -119,7 +120,39 @@ def connect_to_network(timeout=False, silent=False, save=False):
             load_settings.notify("WiFi " + str(settings.get("ssid", "")) + ": " + STATUS, "error")
         load_settings.log_error("WiFi " + str(settings.get("ssid", "")) + ": " + STATUS)
 
+    start_mdns()
     return time.monotonic()
+
+
+_mdns = None    # the mDNS server once started (False: this board cannot)
+
+
+def host_name():
+    # The board's name on the WiFi, without ".local": its setup network's name, "matrixbox-3cf".
+    return str(macid).lower()
+
+
+def start_mdns():
+    # Once WiFi is up, the board answers to matrixbox-3cf.local and announces a "_matrixbox._tcp"
+    # service (with its model), so the phone app finds it again when the router gives it another
+    # address. The WiFi chip answers by itself: this costs the apps no time.
+    global _mdns
+    if _mdns is not None or not wifi.radio.connected:
+        return
+    try:
+        import mdns
+        s = mdns.Server(wifi.radio)
+        s.hostname = host_name()
+        s.instance_name = "MatrixBOX-" + str(macid)[-3:]
+        try:
+            s.advertise_service(service_type="_matrixbox", protocol="_tcp", port=80,
+                                txt_records=["model=" + web_interface._model()])
+        except TypeError:   # a CircuitPython without TXT records
+            s.advertise_service(service_type="_matrixbox", protocol="_tcp", port=80)
+        _mdns = s
+    except Exception as e:
+        print("mdns:", e)
+        _mdns = False
 
 
 def start_hotspot():

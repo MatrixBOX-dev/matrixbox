@@ -1205,9 +1205,17 @@ def _system_state(request):
     a = load_settings.app_running
     a = a if isinstance(a, str) else ""
     rerun = "" if a == str(settings.get("screensaver", "")) else a
+    # Also for the phone app: the model (XS, X, 2X, XL), the address and the name on the WiFi
+    # (host + ".local", see wlan.start_mdns).
+    try:
+        import wlan, wifi
+        host, ip = wlan.host_name(), str(wifi.radio.ipv4_address or "")
+    except Exception:
+        host, ip = "", ""
     return (200, {"Content-Type": "application/json"}, json.dumps({
         "app": a, "rerun": rerun, "boot": _BOOT_ID,
-        "restart": bool(getattr(load_settings, "restart_pending", False))}))
+        "restart": bool(getattr(load_settings, "restart_pending", False)),
+        "model": _model(), "ip": ip, "host": host}))
 
 # The Apps page and what it loads are system routes: they answer while an app runs too. (An app
 # clears every other route. Installing, deleting and "Run" still need the start page: the page's

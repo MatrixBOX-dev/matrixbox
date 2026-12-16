@@ -10,7 +10,14 @@
 #   {"cmd":"info"}                           -> {"ok":true,"name":..,"size":..,"connected":..,"ssid":..,"ip":..}
 #   {"cmd":"scan"}                           -> {"ok":true,"networks":[{"ssid":..,"rssi":..,"ch":..,"open":..},..]}
 #   {"cmd":"wifi","ssid":..,"password":..}   -> {"status":"connecting"} then
-#                                               {"ok":true,"ip":..} or {"ok":false,"error":..}
+#                                               {"ok":true,"ip":..,"host":..} or {"ok":false,"error":..}
+#     with "pair":<phone name> as well, the answer also holds "token" and "id": the phone is
+#     paired in the same step (a board that starts an app at once has no Bluetooth afterwards)
+#   {"cmd":"pair","name":..}                 -> {"ok":true,"token":..,"id":..}: the phone is paired
+#                                               (as with the code on the display). Only in the
+#                                               connection that just set the WiFi, or while
+#                                               "WiFi setup" is open on the board: both mean
+#                                               someone is at the board.
 #
 # When it is on: while the board has no WiFi, or always on the home screen with the
 # system setting "ble_setup": 1. Never while an app runs (main.py calls stop()).
@@ -40,6 +47,7 @@ _talked = False      # the connected side has sent something
 _IDLE = 180          # seconds of silence after which the board hangs up, so that a
                      # connection that died without notice does not block the next one
 failed = ""          # why Bluetooth setup is not available, for the log
+_wifi_ok = False     # this connection set the WiFi (it may pair the phone)
 
 
 def _settings():
@@ -176,7 +184,16 @@ def _info():
     con = bool(wifi.radio.connected)
     return {"ok": True, "name": _name(), "size": size, "connected": con,
             "ssid": str(s.get("ssid", "")) if con else "",
-            "ip": str(wifi.radio.ipv4_address) if con else ""}
+            "ip": str(wifi.radio.ipv4_address) if con else "", "host": _host()}
+
+
+def _host():
+    # The board's name on the WiFi (matrixbox-3cf, reached as matrixbox-3cf.local), see wlan.start_mdns.
+    try:
+        import wlan
+        return wlan.host_name()
+    except Exception:
+        return ""
 
 
 def _scan():
@@ -196,6 +213,7 @@ def _scan():
 
 
 def _wifi(cmd):
+    global _wifi_ok
     import __main__, wlan
     s = _settings()
     ssid = str(cmd.get("ssid", "")); password = str(cmd.get("password", ""))
@@ -212,7 +230,12 @@ def _wifi(cmd):
     if wifi.radio.connected:
         # Answer first, then leave the green text up for a moment: the main loop draws the
         # home screen as soon as this returns.
-        _send({"ok": True, "ssid": ssid, "ip": str(wifi.radio.ipv4_address)})
+        _wifi_ok = True
+        answer = {"ok": True, "ssid": ssid, "ip": str(wifi.radio.ipv4_address), "host": _host()}
+        if cmd.get("pair"):
+            p = _pair({"name": cmd.get("pair")})
+            if p.get("ok"): answer.update(token=p["token"], id=p["id"])
+        _send(answer)
         _status("WiFi connected", "green")
         time.sleep(2)
         return None
@@ -229,6 +252,18 @@ def _wifi(cmd):
     return {"ok": False, "error": str(error), "restored": bool(wifi.radio.connected)}
 
 
+def _pair(cmd):
+    import __main__
+    if not (_wifi_ok or getattr(__main__, "setup_open", False)):
+        return {"ok": False, "error": "Set the WiFi first, or pair with the code on the display"}
+    import app_settings
+    try:
+        p = app_settings.add_phone(cmd.get("name"))
+    except OSError:
+        return {"ok": False, "error": "The board could not save (its drive is read-only)"}
+    return {"ok": True, "token": p["token"], "id": p["id"]}
+
+
 def _handle(raw):
     try:
         cmd = json.loads(raw)
@@ -236,13 +271,14 @@ def _handle(raw):
         if c == "info": return _info()
         if c == "scan": return _scan()
         if c == "wifi": return _wifi(cmd)
+        if c == "pair": return _pair(cmd)
         return {"ok": False, "error": "Unknown command"}
     except Exception as e:
         return {"ok": False, "error": str(e)}
 
 
 def poll():
-    global _line, _checked, _heard, _talked
+    global _line, _checked, _heard, _talked, _wifi_ok
     if _bleio is None or failed: return
     a = _bleio.adapter
     try:
@@ -250,7 +286,7 @@ def poll():
             now = time.monotonic()
             if now < _checked + 1 and not _shown: return          # idle: one cheap look a second
             _checked = now
-            _line = b""; _heard = 0; _talked = False
+            _line = b""; _heard = 0; _talked = False; _wifi_ok = False
             _screen(False)
             if _s is not None: _s["rx"].reset_input_buffer()
             want = wanted()
