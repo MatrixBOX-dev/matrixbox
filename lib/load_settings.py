@@ -68,6 +68,60 @@ def _is_dir(path):
     except OSError: return False
 
 
+def _version_number(version):
+    try:
+        return float(version)
+    except ValueError:
+        return -1.0
+
+
+def _version_files(path):
+    try:
+        entries = os.listdir(path)
+    except OSError:
+        return []
+
+    return [name[1:] for name in entries if name[0:1] == "v" and name[1:2].isdigit()]
+
+
+def newest_version(path):
+    """The newest version ("1.038") among the version files of a folder, or "".
+
+    Compared as numbers: a folder can hold an old one next to the new one, in any
+    listing order.
+    """
+    best = ""
+    for version in _version_files(path):
+        if not best or _version_number(version) > _version_number(best):
+            best = version
+
+    return best
+
+
+def remove_old_system_versions():
+    """Removes every system version file but the newest. Returns the names removed.
+
+    An older system's installer could leave its own behind (and very old ones kept it
+    in /lib), and that one was then taken as the running system.
+    """
+    import os  # the guarded os of patches.py (this file is imported before it)
+
+    keep = newest_version("/")
+    removed = []
+    for folder, prefix in (("/", "/v"), ("/lib", "/lib/v")):
+        for version in _version_files(folder):
+            if folder == "/" and version == keep:
+                continue
+
+            try:
+                os.remove(prefix + version)
+                removed.append(prefix + version)
+            except OSError as error:
+                print("old version file " + prefix + version + ": " + str(error))
+
+    return removed
+
+
 def apps_to_move():
     """The folders in the top folder that move_apps_into_folder() takes into /apps: an app
     (it has __init__.py), or a folder with the name of an app that is in /apps (files copied
