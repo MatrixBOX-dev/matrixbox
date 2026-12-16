@@ -503,6 +503,7 @@ while 1:
             check_for_button_next_program()
             if ble_setup: ble_setup.poll()
             if _pair_poll: _pair_poll()      # a pairing code on the display (lib/app_settings.py)
+            wlan.home_tick()                 # a longer name on the WiFi: shown in turn with the address
 
             if load_settings.led_off: screensaver = time.monotonic()  # screen switched off: no screensaver
             if screensaver_app and time.monotonic() > screensaver + 60:

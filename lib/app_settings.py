@@ -181,20 +181,37 @@ def _app_name(request):
 
 @ampule.route("/system/apps")
 def _apps(request):
+    # Each app with the bytes its folder takes; free and total: the board's drive, in bytes.
+    from web_interface import _dir_size
     apps = []
     for name in load_settings.installed_apps():
         path = load_settings.app_dir(name)
         ver, data = _version_file(path)
         apps.append({"name": name, "version": ver,
                      "description": str(data.get("description", "")) if isinstance(data, dict) else "",
-                     "settings": _exists(path + "/settings.json")})
+                     "settings": _exists(path + "/settings.json"), "size": _dir_size(path)})
     sys_ver, _ = _version_file("/")
     try:
         s = os.statvfs("/")
-        free = s[0] * s[3]
+        free, total = s[0] * s[3], s[0] * s[2]
     except Exception:
-        free = None
-    return _json({"ok": True, "system": sys_ver, "running": _running(), "free": free, "apps": apps})
+        free = total = None
+    return _json({"ok": True, "system": sys_ver, "running": _running(), "free": free, "total": total, "apps": apps})
+
+
+@ampule.route("/system/screen")
+def _screen(request):
+    # What the display shows, for the phone's preview: the panel's pixels as they are, 2 bytes
+    # each (RGB565, low byte first), row by row; the size and the display's rotation in the
+    # headers (the phone turns the picture back). Copying takes ~6 ms; sending 16 KB (2X) is
+    # what costs the running app a moment, so the phone asks only now and then.
+    if not paired(request): return _not_paired()
+    import load_screen
+    m = load_screen.matrix
+    try: rot = int(load_screen.display.rotation)
+    except Exception: rot = 0
+    return (200, {"Content-Type": "application/octet-stream", "Cache-Control": "no-store",
+                  "X-Width": m.width, "X-Height": m.height, "X-Rotation": rot}, bytes(m))
 
 
 class _Request:
@@ -475,6 +492,14 @@ def _pair_start(request):
     return _json({"ok": True, "seconds": 120})
 
 
+def add_phone(name):
+    # A newly paired phone (by its code, or over Bluetooth right after setup: lib/ble_setup.py).
+    # Raises OSError when the drive is read-only.
+    phone = {"id": _hex(4), "name": str(name or "Phone")[:40], "token": _hex(16)}
+    _save_phones((_phones() + [phone])[-_MAX_PHONES:])
+    return phone
+
+
 @ampule.route("/system/pair/finish", method="POST")
 def _pair_finish(request):
     import time
@@ -487,10 +512,8 @@ def _pair_finish(request):
             _pair_end()
             return _fail("Wrong code five times. Ask for a new one.", 403)
         return _fail("Wrong code", 403)
-    phone = {"id": _hex(4), "name": str(body.get("name") or "Phone")[:40], "token": _hex(16)}
-    phones = (_phones() + [phone])[-_MAX_PHONES:]
     try:
-        _save_phones(phones)
+        phone = add_phone(body.get("name"))
     except OSError:
         return _fail("The board could not save (its drive is read-only)", 500)
     _pair_end()

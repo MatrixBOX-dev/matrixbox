@@ -76,6 +76,7 @@ def connect_to_network(timeout=False, silent=False, save=False):
     global STATUS
 
     if silent and wifi.radio.connected:
+        start_mdns()
         return time.monotonic()
 
     STATUS = ""
@@ -119,7 +120,97 @@ def connect_to_network(timeout=False, silent=False, save=False):
             load_settings.notify("WiFi " + str(settings.get("ssid", "")) + ": " + STATUS, "error")
         load_settings.log_error("WiFi " + str(settings.get("ssid", "")) + ": " + STATUS)
 
+    start_mdns()
     return time.monotonic()
+
+
+_mdns = None    # the mDNS server once started (False: this board cannot)
+_name = ""      # the name in use on the WiFi (longer than the usual one when that was taken)
+
+
+def host_name():
+    # The board's name on the WiFi, without ".local": its setup network's name, "matrixbox-3cf",
+    # or a longer one when another board on the network already had that (see start_mdns).
+    return _name or str(macid).lower()
+
+
+def name_changed():
+    # True when the usual name was taken and the board uses a longer one: the start screen then
+    # shows it (home_tick), since it is not the name of the board's setup network.
+    return bool(_name) and _name != str(macid).lower()
+
+
+def board_id():
+    # The chip's own WiFi address as 12 hex digits: unlike the short name, no two boards share it.
+    # The phone app keeps it to be sure a board found under its name is the same board.
+    try:
+        return "".join("%02x" % b for b in wifi.radio.mac_address)
+    except Exception:
+        return ""
+
+
+def start_mdns():
+    # Once WiFi is up, the board answers to matrixbox-3cf.local and announces a "_matrixbox._tcp"
+    # service (with its model), so the phone app finds it again when the router gives it another
+    # address. The WiFi chip answers by itself: this costs the apps no time.
+    global _mdns, _name
+    if _mdns is not None or not wifi.radio.connected:
+        return
+    try:
+        import mdns
+        s = mdns.Server(wifi.radio)
+        # The short name ends in 3 characters, so two boards can share it. If another board on
+        # this network answers to it already, add characters of this board's own id (once, at
+        # the first WiFi connection after a start; looking takes about a second).
+        name = str(macid).lower()
+        try:
+            me = str(wifi.radio.ipv4_address)
+            taken = [str(r.hostname).lower() for r in s.find(service_type="_matrixbox", protocol="_tcp", timeout=1)
+                     if str(r.ipv4_address) != me]
+            bid = board_id()
+            n = 1
+            while name in taken and n <= 4 and bid:
+                name = str(macid).lower() + bid[-n:]
+                n += 1
+        except Exception as e:
+            print("mdns find:", e)
+        _name = name
+        s.hostname = name
+        s.instance_name = "MatrixBOX-" + name[len("matrixbox-"):]
+        try:
+            s.advertise_service(service_type="_matrixbox", protocol="_tcp", port=80,
+                                txt_records=["model=" + web_interface._model(), "id=" + board_id()])
+        except TypeError:   # a CircuitPython without TXT records
+            s.advertise_service(service_type="_matrixbox", protocol="_tcp", port=80)
+        _mdns = s
+    except Exception as e:
+        print("mdns:", e)
+        _mdns = False
+
+
+_alt = [0, False]    # when the start screen's address row last changed, and whether it shows the name
+
+
+def home_tick():
+    # Called by main.py's start-screen loop. On a board with a longer name (name_changed), the
+    # address row switches between "IP: ..." and the name every 3 seconds. Nothing otherwise.
+    if not name_changed() or not wifi.radio.connected:
+        return
+    now = time.monotonic()
+    if now < _alt[0] + 3:
+        return
+    try:
+        import __main__
+        if load_settings.app_running or getattr(__main__, "setup_open", False):
+            return
+        a = __import__("sys").modules.get("app_settings")
+        if a and a._pair.get("code"):     # the pairing code is on the display
+            return
+    except Exception:
+        return
+    _alt[0] = now
+    _alt[1] = not _alt[1]
+    pprint(host_name() if _alt[1] else "IP: " + str(wifi.radio.ipv4_address), line=2)
 
 
 def start_hotspot():
