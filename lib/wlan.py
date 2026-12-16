@@ -1,0 +1,501 @@
+import time
+
+import ampule
+import web_components
+import web_interface
+import load_screen
+import load_settings
+
+from __main__ import (
+macid,
+pprint,
+render_home_screen,
+savesettings,
+settings,
+wifi,
+)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+STATUS = ""
+
+def keep_setup_network():
+ return bool(int(settings.get("keep_setup_network", 1)))
+
+
+def ap_clients():
+
+ try:
+  return bool(wifi.radio.ap_active and len(wifi.radio.stations_ap) > 0)
+ except Exception:
+  return False
+
+
+def connect_to_network(timeout=False, silent=False, save=False):
+
+
+ global STATUS
+
+ if silent and wifi.radio.connected:
+  start_mdns()
+  return time.monotonic()
+
+ STATUS = ""
+
+
+ if not str(settings.get("ssid", "") or "").strip():
+  STATUS = "No WiFi network chosen"
+  return time.monotonic()
+
+ print("Connecting...")
+
+ try:
+  channel = settings.get("channel", 0)
+  if channel:
+   wifi.radio.connect(
+str(settings["ssid"]),
+str(settings["password"]),
+channel=int(channel),
+timeout=timeout,
+)
+  else:
+   wifi.radio.connect(
+str(settings["ssid"]), str(settings["password"]), timeout=timeout
+)
+  if save and wifi.radio.connected:
+   if not savesettings(settings):
+    STATUS = "Connected, but couldn't save settings (read-only filesystem)"
+    load_settings.notify(STATUS, "error")
+
+ except Exception as e:
+  if "unknown failure" in str(e).lower():
+   e = "Router distance!"
+  if "no network with" in str(e).lower():
+   e = "Network not found"
+  if "authentication failure" in str(e).lower():
+   e = "Wrong password"
+
+  print(e)
+  STATUS = str(e)
+  if not silent:
+   load_settings.notify("WiFi " + str(settings.get("ssid", "")) + ": " + STATUS, "error")
+  load_settings.log_error("WiFi " + str(settings.get("ssid", "")) + ": " + STATUS)
+
+ start_mdns()
+ return time.monotonic()
+
+
+_mdns = None
+_name = ""
+
+
+def host_name():
+
+
+ return _name or str(macid).lower()
+
+
+def name_changed():
+
+
+ return bool(_name) and _name != str(macid).lower()
+
+
+def board_id():
+
+
+ try:
+  return "".join("%02x" % b for b in wifi.radio.mac_address)
+ except Exception:
+  return ""
+
+
+def start_mdns():
+
+
+
+ global _mdns, _name
+ if _mdns is not None or not wifi.radio.connected:
+  return
+ try:
+  import mdns
+  s = mdns.Server(wifi.radio)
+
+
+
+  name = str(macid).lower()
+  try:
+   me = str(wifi.radio.ipv4_address)
+   taken = [str(r.hostname).lower() for r in s.find(service_type="_matrixbox", protocol="_tcp", timeout=1)
+if str(r.ipv4_address) != me]
+   bid = board_id()
+   n = 1
+   while name in taken and n <= 4 and bid:
+    name = str(macid).lower() + bid[-n:]
+    n += 1
+  except Exception as e:
+   print("mdns find:", e)
+  _name = name
+  s.hostname = name
+  s.instance_name = "MatrixBOX-" + name[len("matrixbox-"):]
+  try:
+   s.advertise_service(service_type="_matrixbox", protocol="_tcp", port=80,
+txt_records=["model=" + web_interface._model(), "id=" + board_id()])
+  except TypeError:
+   s.advertise_service(service_type="_matrixbox", protocol="_tcp", port=80)
+  _mdns = s
+ except Exception as e:
+  print("mdns:", e)
+  _mdns = False
+
+
+_alt = [0, False]
+
+
+def home_tick():
+
+
+ if not name_changed() or not wifi.radio.connected:
+  return
+ now = time.monotonic()
+ if now < _alt[0] + 3:
+  return
+ try:
+  import __main__
+  if load_settings.app_running or getattr(__main__, "setup_open", False):
+   return
+  a = __import__("sys").modules.get("app_settings")
+  if a and a._pair.get("code"):
+   return
+ except Exception:
+  return
+ _alt[0] = now
+ _alt[1] = not _alt[1]
+ pprint(host_name() if _alt[1] else "IP: " + str(wifi.radio.ipv4_address), line=2)
+
+
+def start_hotspot():
+ try:
+  wifi.radio.start_ap(ssid=macid)
+  render_home_screen()
+ except Exception as e:
+  pprint(str(e))
+
+
+def is_connected():
+ return wifi.radio.connected
+
+
+def _bluetooth_on():
+
+ try:
+  import sys
+  b = sys.modules.get("ble_setup")
+  return bool(b and b._bleio is not None and not b.failed and b.wanted())
+ except Exception as e:
+  print("bluetooth on:", e)
+  return False
+
+
+def _row(label, value, line):
+
+
+
+ pprint(label, line=line, _refresh=False)
+ pprint(" " * load_screen.strlen(label) + value, line=line, color="brightwhite", clear=False, _clearscreen=False)
+
+
+def _label(label, value):
+
+ wide = load_screen.strlen(label + " " + value) <= load_screen.display.width
+ return label + " " if wide else label
+
+
+def show_setup_on_led():
+
+
+
+
+ if _bluetooth_on():
+  ip = str(wifi.radio.ipv4_address_ap)
+  pprint("Setup", line=0, color="orange", _refresh=False)
+  _row(_label("WiFi:", str(macid)), str(macid), 1)
+  _row(_label("IP:", ip), ip, 2)
+  pprint("Or Bluetooth:", line=3)
+  return
+
+
+ pprint("1. Connect to WiFi", line=0)
+ pprint(f"       {macid}", line=1, color="orange")
+ pprint("2. Browse to", line=2)
+ pprint(f"       IP: {wifi.radio.ipv4_address_ap!s}", line=3, color="orange")
+
+
+def show_status_on_led():
+
+
+
+ try:
+  import sys
+  if sys.modules["ble_setup"]._shown: return
+ except Exception: pass
+ pprint("matrixbox.app/bt" if _bluetooth_on() else "", line=4, color="brightwhite")
+
+
+def _current_options(current_ssid=""):
+
+ if current_ssid:
+  return (
+f"<option value='{current_ssid}' selected>{current_ssid}</option>"
+"<option value='__manual__'>Enter manually&hellip;</option>"
+)
+ return "<option value='__manual__' selected>Enter manually&hellip;</option>"
+
+
+def _scan_options(current_ssid=""):
+
+
+ networks = ""
+ matched_current = False
+ for network in wifi.radio.start_scanning_networks(start_channel=1, stop_channel=14):
+  selected = ""
+  if network.ssid == current_ssid:
+   selected = "selected"
+   matched_current = True
+  networks += f"<option value='{network.ssid}' data-ch='{network.channel}' {selected}>{network.ssid} (ch {network.channel})</option>"
+ wifi.radio.stop_scanning_networks()
+
+ if current_ssid and not matched_current:
+  networks = (
+f"<option value='{current_ssid}' selected>{current_ssid} (not found)</option>"
++ networks
+)
+
+ networks += "<option value='__manual__'>Enter manually&hellip;</option>"
+ return networks
+
+
+def credentials_fields(current_ssid=""):
+
+
+
+
+ options = (
+_scan_options(current_ssid)
+if not wifi.radio.connected
+else _current_options(current_ssid)
+)
+ return f"""<label for="ssid">Network</label>
+<div class="pw-wrap">
+<select id="ssid" name="ssid">{options}</select>
+<button type="button" class="pw-toggle" id="ssid_rescan" title="Rescan for networks" aria-label="Rescan for networks">&#x21bb;</button>
+</div>
+<input type="text" id="ssid_manual" placeholder="Network name" value="" style="display:none;margin-top:6px">
+<script>
+(function() {{
+    var _ssid = document.getElementById("ssid");
+    var _manual = document.getElementById("ssid_manual");
+    var _rescanBtn = document.getElementById("ssid_rescan");
+    function _sendSSID(v, ch) {{
+        v = v.replace(/#/g, "%23");
+        fetch("/system/wifi/ssid?v=" + v + "&channel=" + (ch || ""), {{ method: "POST" }});
+    }}
+    function _applySelection(focusManual) {{
+        var opt = _ssid.options[_ssid.selectedIndex];
+        if (opt.value === "__manual__") {{
+            _manual.style.display = "block";
+            // only steal focus on "change" -- "click" also fires on reopen and would block re-selecting
+            if (focusManual) _manual.focus();
+            return;
+        }}
+        _manual.style.display = "none";
+        _sendSSID(opt.value, opt.getAttribute("data-ch") || "");
+    }}
+    _ssid.addEventListener("change", function() {{ _applySelection(true); }});
+    _ssid.addEventListener("click", function() {{ _applySelection(false); }});
+    _manual.addEventListener("blur", function() {{
+        if (_manual.value) _sendSSID(_manual.value, "");
+    }});
+    _rescanBtn.addEventListener("click", function() {{
+        var current = _ssid.options[_ssid.selectedIndex].value;
+        if (current === "__manual__") current = _manual.value;
+        _rescanBtn.disabled = true;
+        _rescanBtn.classList.add("spinning");
+        fetch("/system/wifi/scan?current=" + encodeURIComponent(current))
+            .then(function(r) {{ return r.text(); }})
+            .then(function(html) {{
+                _ssid.innerHTML = html;
+                _applySelection(false);
+            }})
+            .finally(function() {{
+                _rescanBtn.disabled = false;
+                _rescanBtn.classList.remove("spinning");
+            }});
+    }});
+    if (_ssid.options[_ssid.selectedIndex].value !== "__manual__") _applySelection(false);
+}})();
+</script>
+<label for="password">Password</label>
+{web_components.password_field("password", "password", "Enter password")}
+<script>
+document.getElementById("password").addEventListener("blur", function(e) {{
+    var p = e.target.value.replace(/#/g, "%23");
+    fetch("/system/wifi/password?v=" + encodeURIComponent(p), {{ method: "POST" }});
+}});
+</script>"""
+
+
+def status_banner():
+
+ wifi_error = str(STATUS)
+ return f'<p class="error-msg">{wifi_error}</p>' if wifi_error else ""
+
+
+def config_card():
+
+ try:
+  power = int(float(settings.get("wifi_power", 9)))
+ except:
+  power = 9
+ try:
+  channel = int(settings.get("channel", 0))
+ except:
+  channel = 0
+ channel_label = "Auto" if channel == 0 else str(channel)
+ error_html = status_banner()
+ return f"""<div class="card"><div class="section-title">WiFi</div>
+{credentials_fields(settings.get("ssid", ""))}
+<label for="wifi_power">WiFi Power</label>
+<div class="range-wrap">
+<input type="range" id="wifi_power" min="7" max="20" step="1" value="{power}" oninput="document.getElementById('v_wifi_power').textContent=this.value" onchange="fetch('/system/wifi/power?v='+this.value,{{method:'POST'}})">
+<span class="range-val" id="v_wifi_power">{power}</span>
+</div>
+<label for="channel">Channel</label>
+<div class="range-wrap">
+<input type="range" id="channel" min="0" max="13" step="1" value="{channel}" title="0 = auto-detect" oninput="var v=parseInt(this.value);document.getElementById('v_channel').textContent=v===0?'Auto':v;" onchange="fetch('/system/wifi/ssid?channel='+this.value,{{method:'POST'}})">
+<span class="range-val" id="v_channel">{channel_label}</span>
+</div>
+<div style="font-size:.75rem;color:var(--muted);margin-top:3px">2.4GHz only &mdash; valid channels are 1&ndash;13 (1&ndash;11 in North America). Leave on Auto unless you're connecting to a hidden network or want a faster reconnect by skipping the scan.</div>
+<button class="btn btn-full" style="margin-top:10px" onclick="fetch('/system/wifi/connect').then(function(){{location.reload()}})">{web_components.icon("wifi")}Connect</button>
+{error_html}
+</div>"""
+
+
+def setup_content():
+ wifi_error = str(STATUS)
+ error_html = f'<p class="error-msg">{wifi_error}</p>' if wifi_error else ""
+ return f"""<div class="logo">
+    <h1>WiFi Setup</h1>
+    <p>Connect to a wireless network</p>
+</div>
+<div class="card">
+    <p><strong>Before you press Connect:</strong> the device will leave its own network ({macid}) and join yours. Your phone will disconnect from it. Reconnect your phone to your home Wi-Fi, then open the address shown on the device's screen.</p>
+    {credentials_fields(settings.get("ssid", ""))}
+    <button class="btn btn-full" onclick="fetch('/system/wifi/connect').then(function(){{location.reload()}})">{web_components.icon("wifi")}Connect</button>
+    {error_html}
+</div>"""
+
+
+def setup_page(title="WiFi Setup"):
+
+
+ return (
+200,
+{},
+web_interface.header(title, app=True)
++ setup_content()
++ web_interface.footer(),
+)
+
+
+@ampule.route("/system/wifi/scan", method="GET")
+def _scan(request):
+ current = ampule.url_decoder(request.params.get("current", ""))
+ options = _scan_options(current)
+ return (200, {}, options)
+
+
+@ampule.route("/system/wifi/ssid", method="POST")
+def _set_ssid(request):
+ if request.params and "v" in request.params:
+  settings["ssid"] = ampule.url_decoder(request.params["v"])
+ if request.params and "channel" in request.params:
+  try:
+   settings["channel"] = int(request.params["channel"])
+  except:
+   pass
+ return (200, {}, "")
+
+
+@ampule.route("/system/wifi/power", method="POST")
+def _set_power(request):
+ if request.params and "v" in request.params:
+  settings["wifi_power"] = float(request.params["v"])
+  wifi.radio.tx_power = settings["wifi_power"]
+ return (200, {}, "")
+
+
+@ampule.route("/system/wifi/password", method="POST")
+def _set_password(request):
+ if request.params and "v" in request.params:
+  settings["password"] = ampule.url_decoder(request.params["v"])
+ return (200, {}, "")
+
+
+@ampule.route("/system/wifi/ap_toggle", method="GET")
+def _ap_toggle(request):
+ settings["keep_setup_network"] = 0 if keep_setup_network() else 1
+ savesettings(settings)
+ if wifi.radio.connected:
+  if keep_setup_network() and not wifi.radio.ap_active:
+   start_hotspot()
+  elif not keep_setup_network() and wifi.radio.ap_active:
+   try: wifi.radio.stop_ap()
+   except Exception as e: print("stop_ap:", e)
+ return (302, {"Location": "/system/settings"}, "")
+
+
+@ampule.route("/system/wifi/connect", method="GET")
+def _connect(_):
+ connect_to_network(save=True)
+ render_home_screen()
+ return (200, {}, """<meta http-equiv="refresh" content="0; url=../" />""")
