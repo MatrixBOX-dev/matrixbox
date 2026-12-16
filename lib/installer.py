@@ -295,11 +295,7 @@ def _ver_num(v):
 
 def _system_version():
 
- try:
-  for f in os.listdir("/"):
-   if f[0] == "v" and f[1:2].isdigit(): return f[1:]
- except OSError: pass
- return ""
+ return load_settings.newest_version("/")
 
 
 _FONT_NAME_CHARS = "abcdefghijklmnopqrstuvwxyz0123456789_"
@@ -339,11 +335,13 @@ def _requirements(downloads):
 
 def app_fonts(app_path):
 
+ version = load_settings.newest_version(app_path)
+ if not version:
+  return []
+
  try:
-  for f in os.listdir(app_path):
-   if f[0] == "v" and f[1:2].isdigit():
-    with open(app_path + "/" + f) as fh:
-     return _requirements([(f, fh.read())])[1]
+  with open(app_path + "/v" + version) as version_file:
+   return _requirements([("v" + version, version_file.read())])[1]
  except Exception as e:
   print("app fonts:", e)
  return []

@@ -45,22 +45,16 @@ def _get_installed_apps():
  return load_settings.installed_apps()
 
 def _app_ver(path):
- try:
-  best = ""
-  for f in os.listdir(path):
-   if f[0] == "v" and f[1:2].isdigit():
-    ver = f[1:]
-    if not best or ver > best: best = ver
-  return best
- except: pass
- return ""
+ return load_settings.newest_version(path)
 
 def _app_ver_data(path):
+ version = load_settings.newest_version(path)
+ if not version:
+  return {}
+
  try:
-  for f in os.listdir(path):
-   if f[0] == "v" and f[1:2].isdigit():
-    with open((path if path.endswith("/") else path + "/") + f) as fh:
-     return json.loads(fh.read())
+  with open(path.rstrip("/") + "/v" + version) as fh:
+   return json.loads(fh.read())
  except: pass
  return {}
 
@@ -395,7 +389,7 @@ def list_available_apps(apps):
 <button class="btn btn-sm btn-warning" onclick="_loadStore(true)">Try again</button>
 </div>"""
  remote_vers = getattr(load_settings, 'remote_versions', {})
- sys_l = _app_ver("lib") or _app_ver("/")
+ sys_l = _app_ver("/") or _app_ver("lib")
  sys_r = remote_vers.get("/", "")
  sys_ver = 'v' + sys_l if sys_l else 'system'
  _sys_update = bool(sys_r and sys_l and sys_r != sys_l)
