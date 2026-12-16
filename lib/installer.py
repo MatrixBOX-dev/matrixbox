@@ -46,32 +46,17 @@ def _text(pieces):
     return b"".join(pieces).decode("utf-8")
 
 
-def _other_form(fname):
-    # A system file in lib comes as .py or, compiled, as .mpy (system 1.038+, see _system_dist).
-    # The other form of the same file is removed before the write: CircuitPython imports a .py
-    # before an .mpy, so an old .py left next to a new .mpy would still be used.
-    f = str(fname)
-    if not f.startswith("lib/"): return None
-    if f.endswith(".mpy"): return f[:-4] + ".py"
-    if f.endswith(".py"): return f[:-3] + ".mpy"
-    return None
-
-
-def _space_needed(downloads, system=False):
+def _space_needed(downloads):
     # Bytes of free storage an install needs for these (name, pieces) files, counted from the
     # current folder. A file is written over the one it replaces, so only what it grows by counts
-    # (in whole storage blocks). system: the other form of a lib file (.py/.mpy) goes first, so
-    # its room comes free too.
+    # (in whole storage blocks).
     bs = os.statvfs("/")[0] or 512
-    blocks = lambda n: (n + bs - 1) // bs
     need = 0
     for fname, data in downloads:
-        old = 0
-        for f in (str(fname), _other_form(fname) if system else None):
-            if not f: continue
-            try: old += blocks(os.stat(f)[6])
-            except OSError: pass
-        need += max(0, blocks(_size(data)) - old) * bs
+        try: old = os.stat(str(fname))[6]
+        except OSError: old = 0
+        new = _size(data)
+        need += max(0, (new + bs - 1) // bs - (old + bs - 1) // bs) * bs
     return need + 4 * bs      # the new version marker and the folder entries
 
 
@@ -161,11 +146,11 @@ def _leave_download():
     os.chdir("/")
 
 
-def _download(app, third_party=False, _retried=False, _compiled=True):
+def _download(app, third_party=False, _retried=False, _slim=True):
     """Step 1 of an install: download every file of the app, each must return 200. Nothing is
     written. Returns what _write() needs, or None when the install stops here (the failure is
-    shown on the display and the start page comes back). _compiled: the system's lib files may
-    come compiled (_system_dist); False: all as .py from main."""
+    shown on the display and the start page comes back). _slim: the system's files may come
+    from its slim copy (_system_dist); False: all from main."""
     if app == "system": app = "/"
     _ext_prefix = ""
     if third_party:
@@ -190,7 +175,7 @@ def _download(app, third_party=False, _retried=False, _compiled=True):
     except: pass
     clearscreen(False)
     downloads = []
-    dist = _system_dist() if app == "/" and _compiled else None
+    dist = _system_dist() if app == "/" and _slim else None
     gc.collect()   # a clean heap before the downloads (each file is kept in memory until the write)
     window.fill(0)
     for x, file in enumerate(_files):
@@ -208,33 +193,18 @@ def _download(app, third_party=False, _retried=False, _compiled=True):
         print("File: ", file)
         _draw_progress(x, no_of_files, file)
         _url = (_ext_raw + _ext_prefix + file) if _ext_raw else ((apps_base() + app + "/" + file) if app != "/" else (repo_base() + file))
-        name = file
-        if dist and file[:4] == "lib/" and file[-3:] == ".py" and file[:-3] + ".mpy" in dist[1]:
-            name = file[:-3] + ".mpy"
-            _url = dist[0] + name
+        if dist and file in dist[1]: _url = dist[0] + file
         resp = requests.get(_url)
         print(resp.status_code)
-        if name != file:
-            # A compiled file: it must come whole, in this board's format, with the size dist.json
-            # gave. If not (should not happen: _system_dist checked the copy), the whole system
-            # again as .py files from main.
-            data = None
-            try:
-                if resp.status_code == 200: data = _get_pieces(resp)
-            except Exception as e: print("compiled file:", e)
+        if dist and file in dist[1] and resp.status_code != 200:
+            # The slim copy let us down (should not happen: it is read by commit id): the whole
+            # system again from main.
             try: resp.close()
             except: pass
-            if not data or _size(data) != dist[1][name] or not _mpy_fits(data[0]):
-                print("compiled system: falling back to .py")
-                downloads = data = None
-                gc.collect()
-                _leave_download()
-                return _download(app, third_party, _retried, _compiled=False)
-            downloads.append((name, data))
-            data = None
+            downloads = None
             gc.collect()
-            _draw_progress(x + 1, no_of_files, file)
-            continue
+            _leave_download()
+            return _download(app, third_party, _retried, _slim=False)
         if resp.status_code != 200:
             _draw_progress(x + 1, no_of_files, file, True)
             try: resp.close()
@@ -262,6 +232,12 @@ def _download(app, third_party=False, _retried=False, _compiled=True):
         # Every file is kept as it came, in pieces, and written as bytes (text files too: the
         # bytes on the drive are the same as when they went through text).
         data = _get_pieces(resp)
+        if dist and file in dist[1] and _size(data) != dist[1][file]:
+            print("slim system: " + file + " has another size than dist.json says")
+            downloads = data = None
+            gc.collect()
+            _leave_download()
+            return _download(app, third_party, _retried, _slim=False)
         if "/" not in file and file[0:1] == "v" and file[1:2].isdigit():
             data = [_latest_notes_only(file, _text(data)).encode("utf-8")]
         downloads.append((file, data))
@@ -494,7 +470,7 @@ def _write(st):
         display.refresh()
         # Not enough storage: stop before the first write. A write that runs out of room leaves
         # a cut-off file behind, and the app (or the system) would not start with it.
-        try: _need, _free = _space_needed(downloads, app == "/"), _free_space()
+        try: _need, _free = _space_needed(downloads), _free_space()
         except Exception as e:
             print("space check:", e); _need, _free = 0, 1
         if _need > _free:
@@ -515,10 +491,6 @@ def _write(st):
         gc.collect()   # room for the writes
         for fname, data in downloads:
             if str(fname).startswith(load_settings.FONTS_DIR + "/") and _same_file(str(fname), data): continue
-            other = _other_form(fname) if app == "/" else None
-            if other:
-                try: os.remove(other)
-                except OSError: pass
             try:
                 with open(str(fname), "wb") as f:
                     for piece in data: f.write(piece)
@@ -700,21 +672,19 @@ def fonts_base():
     return "https://raw.githubusercontent.com/" + _FONTS_REPO + "/main/"
 
 
-# The compiled copy of the system (since system 1.038): after every change on main, GitHub
-# compiles lib/*.py to .mpy (CircuitPython's own compiler, .github/workflows/system-dist.yml)
-# into the branch "dist", with dist.json saying which commit it was made from, the .mpy format
-# and each file's size. Compiled files take about half the room. A system install uses them
-# only when they were made from exactly the commit it installs and are in this board's format;
-# otherwise every file comes as .py from main, as before.
+# The slim copy of the system (since system 1.038): after every change on main, GitHub writes the
+# branch "dist" (.github/workflows/system-dist.yml): every .py without its comments and docstrings,
+# each line on its line number (.github/slim.py), about 28% smaller. dist.json says which commit
+# it was made from and each file's size. A system install uses it only when it was made from
+# exactly the commit it installs; otherwise the files come from main, as before.
 SYSTEM_DIST = "dist"
 
 
 def _system_dist():
-    """(address, {"lib/<name>.mpy": size}) of the compiled copy of the commit being installed,
-    or None (then all the system's files come from main)."""
+    """(address, {path: size}) of the slim copy of the commit being installed, or None (then the
+    system's files come from main)."""
     try:
-        mine = getattr(sys.implementation, "_mpy", 0) & 0xff       # the .mpy format version
-        if not mine or not _valid_sha(_snapshot): return None
+        if not _valid_sha(_snapshot): return None
         owner, repo = _repo_api_base()
         if repo_base() != "https://raw.githubusercontent.com/" + owner + "/" + repo + "/" + _snapshot + "/": return None
         sha = _latest_sha(owner, repo, SYSTEM_DIST)
@@ -724,20 +694,11 @@ def _system_dist():
         try: d = json.loads(r.text) if r.status_code == 200 else None
         finally: r.close()
         if not isinstance(d, dict) or d.get("source") != _snapshot: return None
-        if int(d.get("mpy") or 0) & 0xff != mine: return None
         files = d.get("files")
         return (base, files) if isinstance(files, dict) and files else None
     except Exception as e:
-        print("compiled system:", e)
+        print("slim system:", e)
         return None
-
-
-def _mpy_fits(head):
-    # The first bytes of a compiled file: "C", the format version (the low byte of this board's
-    # sys.implementation._mpy) and no machine code (arch 0). That is what CircuitPython checks
-    # when it imports the file; the sub-version in _mpy only matters for machine code.
-    mine = getattr(sys.implementation, "_mpy", 0)
-    return len(head) >= 3 and head[0:1] == b"C" and head[1] == mine & 0xff and head[2] >> 2 == 0
 
 
 def _latest_sha(owner, repo, branch="main"):
