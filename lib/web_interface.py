@@ -556,15 +556,15 @@ def navbar(title=None, app=False, page=False):
     if app and not page:
         _hn = title if title and title not in ("MatrixBox", "Settings") else _app_name
         if _hn: app_heading = '<div class="logo app-title"><h1>' + _hn + '</h1></div>'
-    # The signal bars are a button: it opens a small panel with loop time and memory and, when
-    # the bar is too narrow to show them in the middle (a phone), the clock and the address.
-    _toggle = "var m=this.nextElementSibling;var willOpen=!m.classList.contains('open');document.querySelectorAll('.nav-menu-list.open').forEach(function(e){e.classList.remove('open')});if(willOpen)m.classList.add('open');event.stopPropagation();"
-    sig_menu = ('<div class="nav-menu sig-menu">' + _sig_bars(rssi).replace('<span class="sig"', '<button type="button" class="sig" onclick="' + _toggle + '"', 1).replace("</span>", "</button>")
-                + '<div class="nav-menu-list sig-list" onclick="event.stopPropagation()"><div class="nav-menu-info">'
-                + '<span class="narrow-only" id="clk2"></span><span class="narrow-only" id="ip2">' + ip + '</span>'
-                + '<span>LOOP <span id="perf-loop2">' + str(perf['loop_ms']) + 'ms</span></span>'
-                + '<span>MEM <span id="perf-mem2">' + str(perf['mem_pct']) + '%</span> (' + str(perf['mem_free']) + ' free)</span>'
-                + '</div></div></div>')
+    sig_menu = '<div class="sig-menu">' + _sig_bars(rssi) + '</div>'
+    # The centre of the bar is a button: clock and address, or (one tap) loop time and memory.
+    # Loop and memory are read from /system/perf only while that view shows (see _navToggle).
+    navinfo = ('<button type="button" class="nav-info" id="navinfo" title="Tap: loop time and memory" onclick="_navToggle()">'
+               '<span class="ln ni-time">' + ro_badge + '<span id="clk"></span></span>'
+               '<span class="ln ni-time">' + ip + '</span>'
+               '<span class="ln ni-perf">LOOP <span id="perf-loop">' + str(perf['loop_ms']) + 'ms</span></span>'
+               '<span class="ln ni-perf">MEM <span id="perf-mem">' + str(perf['mem_pct']) + '%</span></span>'
+               '</button>')
     has_page_title = title and title != "MatrixBox"
     # Always rendered; hidden client-side when already on "/" (script below) --
     # that's the true home page when idle, or an app's own root page when one
@@ -587,7 +587,7 @@ def navbar(title=None, app=False, page=False):
     return f"""<nav class="navbar">
 {left}
 <div class="nav-spacer"></div>
-<div class="nav-info">{ro_badge}<span id="clk"></span><span>{ip}</span></div>
+{navinfo}
 {sig_menu}
 {_wifi_nav()}
 {led_btn}
@@ -606,11 +606,12 @@ def navbar(title=None, app=False, page=False):
 </div>
 {exit_btn}
 </nav>
-<script>function _ck(){{var d=new Date(),h=d.getHours(),m=d.getMinutes(),t=(h<10?'0':'')+h+':'+(m<10?'0':'')+m;var c=document.getElementById('clk');if(c)c.textContent=t;var c2=document.getElementById('clk2');if(c2)c2.textContent=t;}}_ck();setInterval(_ck,15000);
+<script>function _ck(){{var d=new Date(),h=d.getHours(),m=d.getMinutes(),t=(h<10?'0':'')+h+':'+(m<10?'0':'')+m;var c=document.getElementById('clk');if(c)c.textContent=t;}}_ck();setInterval(_ck,15000);
 function _rs(){{fetch('/system/rssi').then(function(r){{return r.text()}}).then(function(v){{var s=document.getElementById('sig');if(!s)return;var r=parseInt(v),n=r>-45?5:r>-55?4:r>-65?3:r>-75?2:r>-85?1:0;s.title=r+' dBm';var b=s.querySelectorAll('i');for(var i=0;i<b.length;i++){{if(i<n)b[i].classList.add('on');else b[i].classList.remove('on');}}}}).catch(function(){{}});}}_rs();setInterval(_rs,30000);
 function _toast(t,k){{var b=document.getElementById('toasts');if(!b){{b=document.createElement('div');b.id='toasts';document.body.appendChild(b)}}var d=document.createElement('div');d.className='toast'+(k==='error'?' toast-error':'');d.textContent=t;d.onclick=function(){{d.remove()}};b.appendChild(d);setTimeout(function(){{d.remove()}},k==='error'?12000:5000)}}
 function _notes(a){{if(!a||!a.length)return;var s=[];try{{s=JSON.parse(sessionStorage.getItem('mbx_notes')||'[]')}}catch(e){{}}a.forEach(function(n){{if(s.indexOf(n[0])<0){{s.push(n[0]);_toast(n[1],n[2])}}}});try{{sessionStorage.setItem('mbx_notes',JSON.stringify(s.slice(-30)))}}catch(e){{}}}}
-function _pf(){{fetch('/system/perf').then(function(r){{return r.json()}}).then(function(j){{_notes(j.notes);var l=document.getElementById('perf-loop'),m=document.getElementById('perf-mem'),l2=document.getElementById('perf-loop2'),m2=document.getElementById('perf-mem2');if(l)l.textContent=j.loop_ms+'ms';if(m)m.textContent=j.mem_pct+'% ('+j.mem_free+' free)';if(l2)l2.textContent=j.loop_ms+'ms';if(m2)m2.textContent=j.mem_pct+'%';}}).catch(function(){{}});}}_pf();setInterval(_pf,3000);
+var _pfT=0;function _pf(){{fetch('/system/perf').then(function(r){{return r.json()}}).then(function(j){{_notes(j.notes);var l=document.getElementById('perf-loop'),m=document.getElementById('perf-mem');if(l)l.textContent=j.loop_ms+'ms';if(m)m.textContent=j.mem_pct+'%';}}).catch(function(){{}});}}
+function _navToggle(){{var b=document.getElementById('navinfo'),on=!b.classList.contains('perf');b.classList.toggle('perf',on);clearInterval(_pfT);_pfT=0;if(on){{_pf();_pfT=setInterval(_pf,3000);}}}}
 document.addEventListener('click',function(){{document.querySelectorAll('.nav-menu-list.open').forEach(function(e){{e.classList.remove('open')}})}});
 var _BOOT='{_BOOT_ID}';
 function _state(){{var c=window.AbortController?new AbortController():null,t=setTimeout(function(){{if(c)c.abort()}},2500);return fetch('/system/state',c?{{cache:'no-store',signal:c.signal}}:{{cache:'no-store'}}).then(function(r){{clearTimeout(t);if(!r.ok||r.redirected)throw 0;return r.json()}},function(e){{clearTimeout(t);throw e}})}}

@@ -15,13 +15,13 @@ NAV_CSS = """
 .nav-link{color:var(--muted);text-decoration:none;font-size:.76rem;padding:5px 9px;border-radius:7px;transition:color .15s,background .15s;font-weight:500}
 .nav-link:hover{color:var(--text);background:var(--surface2)}
 .nav-spacer{flex:1}
-.nav-info{color:var(--muted);font-size:.68rem;letter-spacing:.2px;text-align:center;line-height:1.4;position:absolute;left:50%;transform:translateX(-50%);white-space:nowrap}
-.nav-info span{display:block}
-.sig{display:flex;flex-direction:column-reverse;align-items:center;justify-content:center;gap:3px;width:17px;height:32px;flex-shrink:0;background:none;border:0;padding:0;cursor:pointer}
+.nav-info{color:var(--muted);font-size:.68rem;letter-spacing:.2px;text-align:center;line-height:1.4;position:absolute;left:50%;transform:translateX(-50%);white-space:nowrap;background:none;border:0;margin:0;padding:0 6px;font-family:inherit;cursor:pointer}
+.nav-info .ln{display:block}
+.nav-info .ni-perf{display:none}
+.nav-info.perf .ni-perf{display:block}
+.nav-info.perf .ni-time{display:none}
+.sig{display:flex;flex-direction:column-reverse;align-items:center;justify-content:center;gap:3px;width:17px;height:32px;flex-shrink:0;background:none;border:0;padding:0}
 .sig-menu{margin:0 8px}
-.sig-list{min-width:150px}
-.sig-list .nav-menu-info{border-bottom:0;margin-bottom:0;padding:6px 10px;white-space:nowrap}
-.sig-list .narrow-only{display:none}
 .sig i{display:block;width:5px;height:5px;background:rgba(255,255,255,.25);border-radius:1px}
 .sig i.on{background:#00c853}
 .nav-x{color:var(--muted);font-size:1rem;font-weight:700;text-decoration:none;width:32px;height:32px;display:flex;align-items:center;justify-content:center;border-radius:8px;border:1px solid var(--border);background:none;cursor:pointer;transition:color .15s,border-color .15s,background .15s;margin-left:4px;flex-shrink:0}
@@ -52,10 +52,6 @@ html:not(.dark) .nav-theme .ti-sun,html.dark .nav-theme .ti-moon{display:none}
 .wifi-nav>summary{width:32px;height:32px;display:flex;align-items:center;justify-content:center;border:1px solid var(--border);border-radius:8px;color:var(--muted);list-style:none;cursor:pointer;transition:color .15s,border-color .15s,background .15s}
 .wifi-nav>summary:hover{color:#fff;border-color:rgba(255,255,255,.5);background:rgba(255,255,255,.08)}
 .wifi-nav>summary::-webkit-details-marker{display:none}
-@media (max-width:600px){
-.nav-info{display:none}
-.sig-list .nav-menu-info>.narrow-only{display:block}
-}
 @media (max-width:480px){
 .wifi-nav{position:static}
 .navbar .wifi-nav-panel{right:8px;top:calc(100% + 4px)}
