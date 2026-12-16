@@ -1217,7 +1217,7 @@ def _system_state(request):
         "app": a, "rerun": rerun, "boot": _BOOT_ID,
         "restart": bool(getattr(load_settings, "restart_pending", False)),
         "model": _model(), "ip": ip, "host": host, "id": bid,
-        "led_off": bool(getattr(load_settings, "led_off", False))}))
+        "led_off": _led_is_off()}))   # asks the running app when it switches its own LEDs
 
 # The Apps page and what it loads are system routes: they answer while an app runs too. (An app
 # clears every other route. Installing, deleting and "Run" still need the start page: the page's
