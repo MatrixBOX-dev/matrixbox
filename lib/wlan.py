@@ -132,6 +132,15 @@ def host_name():
     return str(macid).lower()
 
 
+def board_id():
+    # The chip's own WiFi address as 12 hex digits: unlike the short name, no two boards share it.
+    # The phone app keeps it to be sure a board found under its name is the same board.
+    try:
+        return "".join("%02x" % b for b in wifi.radio.mac_address)
+    except Exception:
+        return ""
+
+
 def start_mdns():
     # Once WiFi is up, the board answers to matrixbox-3cf.local and announces a "_matrixbox._tcp"
     # service (with its model), so the phone app finds it again when the router gives it another
@@ -146,7 +155,7 @@ def start_mdns():
         s.instance_name = "MatrixBOX-" + str(macid)[-3:]
         try:
             s.advertise_service(service_type="_matrixbox", protocol="_tcp", port=80,
-                                txt_records=["model=" + web_interface._model()])
+                                txt_records=["model=" + web_interface._model(), "id=" + board_id()])
         except TypeError:   # a CircuitPython without TXT records
             s.advertise_service(service_type="_matrixbox", protocol="_tcp", port=80)
         _mdns = s
