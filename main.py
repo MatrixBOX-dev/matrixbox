@@ -20,6 +20,14 @@ try:
 except Exception as e:
     print("move apps:", e)
 
+# A system update from an older system could leave the old version file next to the new one
+try:
+    _old_versions = load_settings.remove_old_system_versions()
+    if _old_versions:
+        print("Removed old version files:", _old_versions)
+except Exception as error:
+    print("old version files:", error)
+
 # Logo: rows 1-2 of the panel (y 1..12). "Matrix" is bright white, "BOX" orange
 # (red while the filesystem is read-only). Words are placed by their ink, so the
 # blank rows in the glyph cells don't push the logo out of its band.
