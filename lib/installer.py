@@ -713,7 +713,7 @@ def _system_dist():
     """(address, {"lib/<name>.mpy": size}) of the compiled copy of the commit being installed,
     or None (then all the system's files come from main)."""
     try:
-        mine = getattr(sys.implementation, "_mpy", 0) & 0x3ff
+        mine = getattr(sys.implementation, "_mpy", 0) & 0xff       # the .mpy format version
         if not mine or not _valid_sha(_snapshot): return None
         owner, repo = _repo_api_base()
         if repo_base() != "https://raw.githubusercontent.com/" + owner + "/" + repo + "/" + _snapshot + "/": return None
@@ -724,7 +724,7 @@ def _system_dist():
         try: d = json.loads(r.text) if r.status_code == 200 else None
         finally: r.close()
         if not isinstance(d, dict) or d.get("source") != _snapshot: return None
-        if int(d.get("mpy") or 0) & 0x3ff != mine: return None
+        if int(d.get("mpy") or 0) & 0xff != mine: return None
         files = d.get("files")
         return (base, files) if isinstance(files, dict) and files else None
     except Exception as e:
@@ -733,10 +733,11 @@ def _system_dist():
 
 
 def _mpy_fits(head):
-    # The first bytes of a compiled file: "C", the format and its sub-version, as this board's
-    # sys.implementation._mpy (what CircuitPython itself checks when it imports the file).
+    # The first bytes of a compiled file: "C", the format version (the low byte of this board's
+    # sys.implementation._mpy) and no machine code (arch 0). That is what CircuitPython checks
+    # when it imports the file; the sub-version in _mpy only matters for machine code.
     mine = getattr(sys.implementation, "_mpy", 0)
-    return len(head) == 3 and head[0:1] == b"C" and head[1] == mine & 0xff and (head[2] & 3) == (mine >> 8) & 3
+    return len(head) >= 3 and head[0:1] == b"C" and head[1] == mine & 0xff and head[2] >> 2 == 0
 
 
 def _latest_sha(owner, repo, branch="main"):

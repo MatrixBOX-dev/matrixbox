@@ -8,7 +8,7 @@ compiled: CircuitPython starts them as .py.
 Writes into OUT:
   lib/<name>.mpy   the compiled files
   dist.json        {"source": the main commit these were made from, "mpy": the .mpy format
-                    number (as sys.implementation._mpy on a board), "circuitpython": the
+                    version (the low byte of sys.implementation._mpy on a board), "circuitpython": the
                     compiler's version, "files": {"lib/<name>.mpy": size, ...}}
 The board's installer (lib/installer.py, system 1.038+) uses dist only when "source" is the
 commit it installs and "mpy" is its own format: otherwise it downloads the .py files.
@@ -23,11 +23,11 @@ import sys
 
 
 def mpy_number(head):
-    # The .mpy header: b"C", the format version, then (arch << 2) | sub-version. As a board's
-    # sys.implementation._mpy: version | sub-version << 8 | arch << 10.
-    if len(head) < 3 or head[0:1] != b"C":
-        raise SystemExit("not a CircuitPython .mpy header: %r" % head[:3])
-    return head[1] | (head[2] & 3) << 8 | (head[2] >> 2) << 10
+    # The .mpy header: b"C", the format version, then (arch << 2) | sub-version. Only bytecode
+    # (arch 0) is wanted: it runs on every board with the same format version.
+    if len(head) < 3 or head[0:1] != b"C" or head[2] >> 2:
+        raise SystemExit("not a CircuitPython bytecode .mpy header: %r" % head[:3])
+    return head[1]
 
 
 def main():
