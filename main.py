@@ -512,6 +512,7 @@ while 1:
    if ble_setup: ble_setup.poll()
    if _pair_poll: _pair_poll()
    wlan.home_tick()
+   wlan.close_setup_network(setup_open)
 
    if load_settings.led_off: screensaver = time.monotonic()
    if screensaver_app and time.monotonic() > screensaver + 60:

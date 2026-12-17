@@ -332,8 +332,10 @@ def _set(request):
 
 
 
-_BOARD_KEYS = ("rotation", "autostart", "screensaver", "ble_setup", "keep_setup_network", "enable_button")
-_SWITCHES = ("ble_setup", "keep_setup_network", "enable_button")
+
+
+_BOARD_KEYS = ("rotation", "autostart", "screensaver", "ble_setup", "keep_setup_network", "enable_button", "color_correct")
+_SWITCHES = ("ble_setup", "keep_setup_network", "enable_button", "color_correct")
 
 
 def _board_values():
@@ -342,6 +344,7 @@ def _board_values():
  v = {}
  for k in _BOARD_KEYS:
   x = st.get(k, 1 if k in ("keep_setup_network", "enable_button") else (0 if k != "autostart" and k != "screensaver" else ""))
+  if x is None: x = 0
   if k in _SWITCHES: x = 0 if str(x).lower() in ("false", "0", "", "none") else 1
   elif k == "rotation":
    try: x = int(x)
@@ -382,12 +385,16 @@ def _board_set(request):
  else:
   if v not in (0, 1, True, False): return _fail("On or off")
   v = 1 if v else 0
- st[key] = v
+ st[key] = bool(v) if key == "color_correct" else v
  if not __main__.savesettings(st): return _fail("The board could not save (its drive is read-only)", 500)
  home = not _running()
  if key == "rotation":
   import load_screen
   load_screen.display.rotation = v
+ elif key == "color_correct" and home:
+  import load_screen
+  try: load_screen.apply_display_settings()
+  except Exception as e: print("color_correct:", e)
  elif key == "screensaver":
   __main__.screensaver_app = v
  elif key == "keep_setup_network":
