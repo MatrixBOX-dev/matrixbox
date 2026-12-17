@@ -33,7 +33,7 @@ NOTES_MAX = 800
 CONTEXT_LIMIT = 26000     # chars of messages in one request, system prompt included
 TOOL_RESULT_CHARS = 2000  # tool output the model sees per call (the page shows more)
 OLD_RESULT_CHARS = 300    # tool output kept from earlier steps of the same turn
-MAX_ITERATIONS = 12       # model calls per reply
+MAX_ITERATIONS = 20       # model calls before a reply pauses for Continue
 MAX_CALLS = 4             # tool calls per model reply
 MAX_FILE_BYTES = 4000
 PRINT_CHARS = 2000        # run_code output the model may see
@@ -634,9 +634,9 @@ def _result_summary(r):
 
 # ---------------------------------------------------------------- turns
 
-def _reply(reply="", results=None, more=False, error=None, restart=False):
+def _reply(reply="", results=None, more=False, error=None, restart=False, paused=False):
     return {"reply": reply, "results": results or [], "more": more, "error": error,
-            "restart_required": restart}
+            "restart_required": restart, "paused": paused}
 
 
 def _finish(reply="", error=None, restart=False, results=None, cancelled=False):
@@ -742,7 +742,9 @@ def _step(key, model):
         return _finish(reply="Restart requested. Review the results, then use Restart device.",
                        restart=True, results=results)
     if t["steps"] >= MAX_ITERATIONS:
-        return _finish(error="Tool-call limit reached. Task is incomplete.", results=results)
+        # Keep the turn open: the owner continues it, or stops it, or sends a new message.
+        return _reply("Paused after %d steps. Press Continue to go on, or send a new message to stop."
+                      % MAX_ITERATIONS, results, paused=True)
     return _reply(reply, results, more=True)
 
 
@@ -755,6 +757,14 @@ def step(key, model):
     except Exception as e:
         gc.collect()
         return _finish(error="%s: %s" % (type(e).__name__, e))
+
+
+def resume(key, model):
+    """Continue a paused turn: another run of up to MAX_ITERATIONS model calls."""
+    if _turn is None:
+        raise ValueError("No paused reply to continue")
+    _turn["steps"] = 0
+    return step(key, model)
 
 
 def cancel():
