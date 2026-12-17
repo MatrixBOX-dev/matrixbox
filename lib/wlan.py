@@ -62,6 +62,23 @@ def keep_setup_network():
  return bool(int(settings.get("keep_setup_network", 1)))
 
 
+_ap_check = 0
+
+def close_setup_network(setup_open=False):
+
+
+ global _ap_check
+ if time.monotonic() < _ap_check: return
+ _ap_check = time.monotonic() + 5
+ try:
+  if wifi.radio.ap_active and wifi.radio.connected and not setup_open and not keep_setup_network() \
+and not ap_clients():
+   wifi.radio.stop_ap()
+   print("Setup network closed")
+ except Exception as e:
+  print("close setup network:", e)
+
+
 def ap_clients():
 
  try:
@@ -102,6 +119,12 @@ timeout=timeout,
 str(settings["ssid"]), str(settings["password"]), timeout=timeout
 )
   if save and wifi.radio.connected:
+
+
+   settings["keep_setup_network"] = 0
+   try:
+    if wifi.radio.ap_active and not ap_clients(): wifi.radio.stop_ap()
+   except Exception as e: print("stop_ap:", e)
    if not savesettings(settings):
     STATUS = "Connected, but couldn't save settings (read-only filesystem)"
     load_settings.notify(STATUS, "error")

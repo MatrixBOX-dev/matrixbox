@@ -6,7 +6,7 @@
   "lib/ai_agent.py": 21355,
   "lib/ai_chat.py": 15199,
   "lib/ampule.py": 7653,
-  "lib/app_settings.py": 14957,
+  "lib/app_settings.py": 15536,
   "lib/ble_setup.py": 7557,
   "lib/check_button.py": 1862,
   "lib/cmd.py": 6128,
@@ -21,13 +21,13 @@
   "lib/patches.py": 2153,
   "lib/system_css.py": 18986,
   "lib/web_components.py": 3717,
-  "lib/web_interface.py": 63408,
-  "lib/wlan.py": 12900,
-  "main.py": 13235,
+  "lib/web_interface.py": 63664,
+  "lib/wlan.py": 13466,
+  "main.py": 13275,
   "repository.txt": 575,
   "safemode.py": 887,
   "system_prompt.md": 11881,
-  "v1.039": 12066
+  "v1.040": 12618
  },
- "source": "85a40f6ae9e8cff6fbb9069963464c3b0fd5676f"
+ "source": "2438ac831405ae3e21cc67be632d59be98ef024b"
 }

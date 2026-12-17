@@ -228,6 +228,16 @@ def _close_running():
  load_settings.app_running = False
 
 
+def restart_running():
+
+
+ running = _running()
+ if running:
+  load_settings.run_next = running
+  _close_running()
+ return running
+
+
 @ampule.route("/system/run", method="POST")
 def _run(request):
  if not paired(request): return _not_paired()
@@ -332,8 +342,10 @@ def _set(request):
 
 
 
-_BOARD_KEYS = ("rotation", "autostart", "screensaver", "ble_setup", "keep_setup_network", "enable_button")
-_SWITCHES = ("ble_setup", "keep_setup_network", "enable_button")
+
+
+_BOARD_KEYS = ("rotation", "autostart", "screensaver", "ble_setup", "keep_setup_network", "enable_button", "color_correct")
+_SWITCHES = ("ble_setup", "keep_setup_network", "enable_button", "color_correct")
 
 
 def _board_values():
@@ -342,6 +354,7 @@ def _board_values():
  v = {}
  for k in _BOARD_KEYS:
   x = st.get(k, 1 if k in ("keep_setup_network", "enable_button") else (0 if k != "autostart" and k != "screensaver" else ""))
+  if x is None: x = 0
   if k in _SWITCHES: x = 0 if str(x).lower() in ("false", "0", "", "none") else 1
   elif k == "rotation":
    try: x = int(x)
@@ -372,6 +385,7 @@ def _board_set(request):
   return _fail("Send {\"key\": .., \"value\": ..}")
  if key not in _BOARD_KEYS: return _fail("Unknown setting")
  st = __main__.settings
+ before = st.get(key)
  if key == "rotation":
   try: v = int(v)
   except Exception: v = -1
@@ -382,12 +396,22 @@ def _board_set(request):
  else:
   if v not in (0, 1, True, False): return _fail("On or off")
   v = 1 if v else 0
- st[key] = v
+ st[key] = bool(v) if key == "color_correct" else v
  if not __main__.savesettings(st): return _fail("The board could not save (its drive is read-only)", 500)
  home = not _running()
  if key == "rotation":
   import load_screen
   load_screen.display.rotation = v
+
+  try: turned = (int(before or 0) // 90) % 2 != (v // 90) % 2
+  except Exception: turned = True
+  if not home and turned: restart_running()
+ elif key == "color_correct":
+  if home:
+   import load_screen
+   try: load_screen.apply_display_settings()
+   except Exception as e: print("color_correct:", e)
+  else: restart_running()
  elif key == "screensaver":
   __main__.screensaver_app = v
  elif key == "keep_setup_network":
