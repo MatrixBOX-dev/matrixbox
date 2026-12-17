@@ -3,7 +3,7 @@
   "boot.py": 1201,
   "lib/adafruit_connection_manager.py": 7772,
   "lib/adafruit_requests.py": 16533,
-  "lib/ai_agent.py": 19911,
+  "lib/ai_agent.py": 21132,
   "lib/ai_chat.py": 14872,
   "lib/ampule.py": 7653,
   "lib/app_settings.py": 14957,
@@ -29,5 +29,5 @@
   "system_prompt.md": 11881,
   "v1.039": 12066
  },
- "source": "b8de4d184f6be6538cc250de7489d8b030ebe830"
+ "source": "f2d911dc7b71bc11c59b0322433936689c27bd92"
 }
