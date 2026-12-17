@@ -21,6 +21,14 @@ except Exception as e:
  print("move apps:", e)
 
 
+try:
+ _old_versions = load_settings.remove_old_system_versions()
+ if _old_versions:
+  print("Removed old version files:", _old_versions)
+except Exception as error:
+ print("old version files:", error)
+
+
 
 
 

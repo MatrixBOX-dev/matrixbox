@@ -69,13 +69,9 @@ def _running():
 
 def _version_file(path):
 
- best = ""
- try:
-  for f in os.listdir(path):
-   if f[0] == "v" and f[1:2].isdigit() and f[1:] > best: best = f[1:]
- except OSError:
+ best = load_settings.newest_version(path)
+ if not best:
   return "", {}
- if not best: return "", {}
  try:
   with open(path.rstrip("/") + "/v" + best) as fh:
    return best, json.loads(fh.read())
