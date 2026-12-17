@@ -37,6 +37,7 @@ MAX_ITERATIONS = 12       # model calls per reply
 MAX_CALLS = 4             # tool calls per model reply
 MAX_FILE_BYTES = 4000
 PRINT_CHARS = 2000        # run_code output the model may see
+RETRIES = 2               # corrected model calls per step when a reply is rejected
 
 # Files the AI may never touch: the chat itself and secrets. Per-app settings files
 # ("...settings...") hold WiFi passwords and keys too, see _guard().
@@ -44,7 +45,8 @@ SECRET_PATHS = ("/settings.txt", "/ai_log.json", "/ai_notes.txt")
 
 # name: (description, {argument: type}, required arguments)
 TOOLS = {
-    "read_file": ("Read UTF-8 text. Byte offsets and limits; a chunk finishes its last character.",
+    "read_file": ("Read UTF-8 text in byte chunks: offset >= 0, limit 1 to 4000 (default 4000). "
+                  "A chunk finishes its last character.",
                   {"path": "string", "offset": "integer", "limit": "integer"}, ("path",)),
     "write_file": ("Write a file. Supply content or base64 b64, not both.",
                    {"path": "string", "content": "string", "b64": "string"}, ("path",)),
@@ -343,7 +345,8 @@ def _validate_calls(calls):
             raise ValueError("patch_file old must not be empty")
         if name == "read_file" and (args.get("offset", 0) < 0
                                     or not 1 <= args.get("limit", MAX_FILE_BYTES) <= MAX_FILE_BYTES):
-            raise ValueError("read_file requires offset >= 0 and limit from 1 to 4000")
+            raise ValueError("read_file requires offset >= 0 and limit from 1 to 4000, got offset %r and limit %r"
+                             % (args.get("offset", 0), args.get("limit", MAX_FILE_BYTES)))
 
 
 def _parse(data):
@@ -675,15 +678,53 @@ def begin(msg):
              "results": [], "text": [], "steps": 0}
 
 
+def _fit_context(msgs):
+    """The messages to send, cut to CONTEXT_LIMIT, or None if they cannot fit. The oldest
+    finished steps of this turn go first, whole (an assistant message with its tool results),
+    so the calls and results left still pair up. The turn's request stays, with a note."""
+    if _context_chars(msgs) <= CONTEXT_LIMIT:
+        return msgs
+    start = 0
+    for i, m in enumerate(msgs):
+        if m["role"] == "user" and isinstance(m["content"], str):
+            start = i  # the request of this turn is the last plain-text user message
+    steps = [i for i in range(start + 1, len(msgs)) if msgs[i]["role"] == "assistant"]
+    note = {"role": "user", "content": msgs[start]["content"]
+            + "\n[Earlier steps of this turn were dropped to fit the context limit. "
+            "Continue from the latest results.]"}
+    for cut in steps[1:]:  # the latest step always stays whole
+        kept = msgs[:start] + [note] + msgs[cut:]
+        if _context_chars(kept) <= CONTEXT_LIMIT:
+            return kept
+    return None
+
+
+def _retryable(err):
+    """A reply the model can correct: a rejected tool call or a bad reply. Refusals are not retried."""
+    return err.startswith("Invalid API response: ") and "refused" not in err
+
+
+def _fix_request(err):
+    """Tells the model why its last reply was not used, so it can send a corrected one."""
+    return {"role": "user", "content": "Your last reply was not used: " + err
+            + ". Send one corrected reply in the same format with valid tool arguments. "
+            "Do not repeat the rejected call unchanged."}
+
+
 def _step(key, model):
     t = _turn
-    sent = _context_view(t["messages"])
-    if _context_chars(sent) > CONTEXT_LIMIT:
+    sent = _fit_context(_context_view(t["messages"]))
+    if sent is None:
         return _finish(error="Context limit reached. Ask for a smaller step.")
     gc.collect()
-    response, err = _call_api(sent, key, model)
-    if err:
-        return _finish(error="API error: " + err)
+    fix = None
+    for attempt in range(RETRIES + 1):
+        response, err = _call_api(sent if fix is None else sent + [fix], key, model)
+        if err is None:
+            break
+        if attempt == RETRIES or not _retryable(err):
+            return _finish(error="API error: " + err)
+        fix = _fix_request(err)
     reply, calls = response["reply"], response["tools"]
     if reply:
         t["text"].append(reply)
