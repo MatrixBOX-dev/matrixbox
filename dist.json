@@ -1,5 +1,6 @@
 {
  "files": {
+  ".claude/CLAUDE.md": 1827,
   "boot.py": 1201,
   "lib/adafruit_connection_manager.py": 7772,
   "lib/adafruit_requests.py": 16533,
@@ -29,5 +30,5 @@
   "system_prompt.md": 11881,
   "v1.041": 12835
  },
- "source": "bcf76d8dbe3ee4470bbb407148c0d8730966061c"
+ "source": "bc13b9ca4c97a4696275fe42dfae60f2bbdd7a40"
 }
