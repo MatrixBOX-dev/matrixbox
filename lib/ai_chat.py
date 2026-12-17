@@ -98,6 +98,12 @@ def _step(request):
  return ai_agent.step(*_api_settings())
 
 
+@_route("/chat/continue")
+def _continue(request):
+ import ai_agent
+ return ai_agent.resume(*_api_settings())
+
+
 @_route("/chat/cancel")
 def _cancel(request):
  import ai_agent
@@ -195,12 +201,13 @@ _BODY = """<div class="term">
 <textarea id="chat-input" rows="1" spellcheck="false" autocomplete="off" placeholder="Message Claude" title="Enter sends, Shift+Enter starts a new line"></textarea>
 <button class="btn btn-sm" id="chat-send">@@send@@Send</button>
 <button class="btn btn-sm btn-ghost" id="chat-stop" style="display:none">Stop</button>
+<button class="btn btn-sm" id="chat-continue" style="display:none">Continue</button>
 <button class="btn btn-sm btn-ghost" id="chat-restart" style="display:none">Restart device</button>
 </div>
 </div>
 <script>
-var out=document.getElementById('chat-output'),input=document.getElementById('chat-input'),sendBtn=document.getElementById('chat-send'),stopBtn=document.getElementById('chat-stop'),restartBtn=document.getElementById('chat-restart');
-var busy=false,stopping=false,MAX_STEPS=14;
+var out=document.getElementById('chat-output'),input=document.getElementById('chat-input'),sendBtn=document.getElementById('chat-send'),stopBtn=document.getElementById('chat-stop'),restartBtn=document.getElementById('chat-restart'),contBtn=document.getElementById('chat-continue');
+var busy=false,stopping=false;
 var DOING={read_file:'Reading',write_file:'Writing',patch_file:'Editing'},OTHER={list_dir:'Listing folder',delete:'Deleting',mkdir:'Creating folder',disk_usage:'Checking disk space',run_code:'Running code',restart:'Restarting device'};
 var keyIn=document.getElementById('key-in'),modelSel=document.getElementById('model-sel'),keySave=document.getElementById('key-save'),SAVED=@MODEL@;
 function line(c,t){var d=document.createElement('div');d.className=c;d.textContent=t;out.appendChild(d);out.scrollTop=out.scrollHeight}
@@ -209,8 +216,10 @@ function toolStatus(r){var w=DOING[r.tool]?DOING[r.tool]+(r.path&&/\\.py$/.test(
 function cleanText(t){var i=t.lastIndexOf('\\n[');return i>=0&&t.charAt(t.length-1)===']'?t.substring(0,i):t}
 function show(d){if(d.reply)line('ai',d.reply);(d.results||[]).forEach(function(r){line('tool',toolStatus(r))});if(d.error)line('err',d.error);if(d.restart_required)restartBtn.style.display=''}
 function setBusy(on){busy=on;sendBtn.disabled=on;sendBtn.style.display=on?'none':'';stopBtn.style.display=on?'':'none'}
-function loop(d,n){if(!d.more||stopping)return;if(n>=MAX_STEPS){line('err','Stopped after '+MAX_STEPS+' steps.');return post('/chat/cancel')}return post('/chat/step').then(function(nd){show(nd);return loop(nd,n+1)})}
-function run(m){busy=true;stopping=false;setBusy(true);line('you','> '+m);post('/chat/send',m).then(function(d){show(d);return loop(d,0)}).catch(function(e){line('err','Error: '+e.message)}).finally(function(){busy=false;setBusy(false);input.focus()})}
+function loop(d){if(stopping)return;if(d.paused){contBtn.style.display='';return}if(!d.more)return;return post('/chat/step').then(function(nd){show(nd);return loop(nd)})}
+function drive(p){busy=true;stopping=false;setBusy(true);contBtn.style.display='none';p.then(function(d){show(d);return loop(d)}).catch(function(e){line('err','Error: '+e.message)}).finally(function(){busy=false;setBusy(false);input.focus()})}
+function run(m){line('you','> '+m);drive(post('/chat/send',m))}
+function cont(){drive(post('/chat/continue'))}
 function send(){var m=input.value.trim();if(!m||busy)return;if(m.length>4000){line('err','Message exceeds 4000 characters.');return}input.value='';autoGrow();run(m)}
 function stop(){stopping=true;post('/chat/cancel').then(function(){line('note','Stopped.')}).catch(function(e){line('err','Stop failed: '+e.message)})}
 function autoGrow(){input.style.height='auto';input.style.height=Math.min(input.scrollHeight,window.innerHeight*0.3)+'px'}
@@ -220,7 +229,7 @@ keyIn.addEventListener('change',function(){var k=keyIn.value.trim();if(k)loadMod
 keySave.addEventListener('click',function(){var k=keyIn.value.trim(),m=modelSel.value;keySave.disabled=true;post('/chat/settings',JSON.stringify({key:k,model:m})).then(function(d){SAVED=d.model;keyIn.value='';line('note','Saved. Model: '+d.model)}).catch(function(e){line('err','Save: '+e.message)}).finally(function(){keySave.disabled=false})});
 document.getElementById('chat-setup-toggle').addEventListener('click',function(ev){var b=document.getElementById('chat-setup-body'),s=b.hidden;b.hidden=!s;document.getElementById('chat-setup-text').hidden=!s;ev.currentTarget.setAttribute('aria-expanded',String(s))});
 fillModels(SAVED?[SAVED]:[],SAVED);
-sendBtn.addEventListener('click',send);stopBtn.addEventListener('click',stop);
+sendBtn.addEventListener('click',send);stopBtn.addEventListener('click',stop);contBtn.addEventListener('click',cont);
 restartBtn.addEventListener('click',function(){if(confirm('Restart device?'))fetch('/reset',{method:'POST'})});
 input.addEventListener('input',autoGrow);
 input.addEventListener('keydown',function(ev){if(ev.key==='Enter'&&!ev.shiftKey){ev.preventDefault();send()}});
