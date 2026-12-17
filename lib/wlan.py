@@ -192,7 +192,8 @@ def start_mdns():
                      if str(r.ipv4_address) != me]
             bid = board_id()
             n = 1
-            while name in taken and n <= 4 and bid:
+            # At most 3 more: "matrixbox-a0f" + 3 is the longest name that fits the XS's start screen.
+            while name in taken and n <= 3 and bid:
                 name = str(macid).lower() + bid[-n:]
                 n += 1
         except Exception as e:
