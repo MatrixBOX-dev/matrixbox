@@ -919,10 +919,15 @@ def rotate(request):
         new_r = int(request.params["v"])
     else:
         new_r = (display.rotation + 90) % 360
+    turned = (display.rotation // 90) % 2 != (new_r // 90) % 2
     settings["rotation"] = new_r
     display.rotation = new_r
     # Saved like the size presets, so the rotation survives a restart.
     _save_or_warn()
+    # A running app lays out for the display it had when it started: between wide and tall it starts again.
+    if turned and isinstance(load_settings.app_running, str) and load_settings.app_running:
+        try: sys.modules["app_settings"].restart_running()
+        except Exception as e: print("rotate restart:", e)
     clearscreen(lines=True)
     try: __main__.render_home_screen()
     except:
