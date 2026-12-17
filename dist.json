@@ -22,12 +22,12 @@
   "lib/system_css.py": 18986,
   "lib/web_components.py": 3717,
   "lib/web_interface.py": 63664,
-  "lib/wlan.py": 13466,
+  "lib/wlan.py": 13467,
   "main.py": 13275,
   "repository.txt": 575,
   "safemode.py": 887,
   "system_prompt.md": 11881,
-  "v1.040": 12618
+  "v1.041": 12835
  },
- "source": "2438ac831405ae3e21cc67be632d59be98ef024b"
+ "source": "bcf76d8dbe3ee4470bbb407148c0d8730966061c"
 }

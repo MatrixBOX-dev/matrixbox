@@ -192,7 +192,8 @@ def start_mdns():
 if str(r.ipv4_address) != me]
    bid = board_id()
    n = 1
-   while name in taken and n <= 4 and bid:
+
+   while name in taken and n <= 3 and bid:
     name = str(macid).lower() + bid[-n:]
     n += 1
   except Exception as e:
