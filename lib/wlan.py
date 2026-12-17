@@ -62,6 +62,23 @@ def keep_setup_network():
     return bool(int(settings.get("keep_setup_network", 1)))
 
 
+_ap_check = 0
+
+def close_setup_network(setup_open=False):
+    # Called from the start-screen loop: stops the setup network when it is not wanted (setting off,
+    # WiFi connected, "WiFi setup" not open) and no phone is joined to it. At most every 5 seconds.
+    global _ap_check
+    if time.monotonic() < _ap_check: return
+    _ap_check = time.monotonic() + 5
+    try:
+        if wifi.radio.ap_active and wifi.radio.connected and not setup_open and not keep_setup_network() \
+                and not ap_clients():
+            wifi.radio.stop_ap()
+            print("Setup network closed")
+    except Exception as e:
+        print("close setup network:", e)
+
+
 def ap_clients():
     # True while a phone or other device is joined to the device's own network.
     try:
@@ -102,6 +119,12 @@ def connect_to_network(timeout=False, silent=False, save=False):
                 str(settings["ssid"]), str(settings["password"]), timeout=timeout
             )
         if save and wifi.radio.connected:
+            # A board set up on a new network closes its setup network (main.py does, once no phone
+            # is joined to it); "Keep setup network on" in the settings turns it on again.
+            settings["keep_setup_network"] = 0
+            try:
+                if wifi.radio.ap_active and not ap_clients(): wifi.radio.stop_ap()   # Bluetooth setup
+            except Exception as e: print("stop_ap:", e)
             if not savesettings(settings):
                 STATUS = "Connected, but couldn't save settings (read-only filesystem)"
                 load_settings.notify(STATUS, "error")
