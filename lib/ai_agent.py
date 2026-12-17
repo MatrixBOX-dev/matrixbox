@@ -33,10 +33,11 @@ NOTES_MAX = 800
 CONTEXT_LIMIT = 26000
 TOOL_RESULT_CHARS = 2000
 OLD_RESULT_CHARS = 300
-MAX_ITERATIONS = 12
+MAX_ITERATIONS = 20
 MAX_CALLS = 4
 MAX_FILE_BYTES = 4000
 PRINT_CHARS = 2000
+RETRIES = 2
 
 
 
@@ -44,7 +45,8 @@ SECRET_PATHS = ("/settings.txt", "/ai_log.json", "/ai_notes.txt")
 
 
 TOOLS = {
-"read_file": ("Read UTF-8 text. Byte offsets and limits; a chunk finishes its last character.",
+"read_file": ("Read UTF-8 text in byte chunks: offset >= 0, limit 1 to 4000 (default 4000). "
+"A chunk finishes its last character.",
 {"path": "string", "offset": "integer", "limit": "integer"}, ("path",)),
 "write_file": ("Write a file. Supply content or base64 b64, not both.",
 {"path": "string", "content": "string", "b64": "string"}, ("path",)),
@@ -343,7 +345,8 @@ kind == "integer" and type(value) is not int):
    raise ValueError("patch_file old must not be empty")
   if name == "read_file" and (args.get("offset", 0) < 0
 or not 1 <= args.get("limit", MAX_FILE_BYTES) <= MAX_FILE_BYTES):
-   raise ValueError("read_file requires offset >= 0 and limit from 1 to 4000")
+   raise ValueError("read_file requires offset >= 0 and limit from 1 to 4000, got offset %r and limit %r"
+% (args.get("offset", 0), args.get("limit", MAX_FILE_BYTES)))
 
 
 def _parse(data):
@@ -631,9 +634,9 @@ for e in r.get("entries", [])[:30]]
 
 
 
-def _reply(reply="", results=None, more=False, error=None, restart=False):
+def _reply(reply="", results=None, more=False, error=None, restart=False, paused=False):
  return {"reply": reply, "results": results or [], "more": more, "error": error,
-"restart_required": restart}
+"restart_required": restart, "paused": paused}
 
 
 def _finish(reply="", error=None, restart=False, results=None, cancelled=False):
@@ -675,15 +678,53 @@ def begin(msg):
 "results": [], "text": [], "steps": 0}
 
 
+def _fit_context(msgs):
+
+
+
+ if _context_chars(msgs) <= CONTEXT_LIMIT:
+  return msgs
+ start = 0
+ for i, m in enumerate(msgs):
+  if m["role"] == "user" and isinstance(m["content"], str):
+   start = i
+ steps = [i for i in range(start + 1, len(msgs)) if msgs[i]["role"] == "assistant"]
+ note = {"role": "user", "content": msgs[start]["content"]
++ "\n[Earlier steps of this turn were dropped to fit the context limit. "
+"Continue from the latest results.]"}
+ for cut in steps[1:]:
+  kept = msgs[:start] + [note] + msgs[cut:]
+  if _context_chars(kept) <= CONTEXT_LIMIT:
+   return kept
+ return None
+
+
+def _retryable(err):
+
+ return err.startswith("Invalid API response: ") and "refused" not in err
+
+
+def _fix_request(err):
+
+ return {"role": "user", "content": "Your last reply was not used: " + err
++ ". Send one corrected reply in the same format with valid tool arguments. "
+"Do not repeat the rejected call unchanged."}
+
+
 def _step(key, model):
  t = _turn
- sent = _context_view(t["messages"])
- if _context_chars(sent) > CONTEXT_LIMIT:
+ sent = _fit_context(_context_view(t["messages"]))
+ if sent is None:
   return _finish(error="Context limit reached. Ask for a smaller step.")
  gc.collect()
- response, err = _call_api(sent, key, model)
- if err:
-  return _finish(error="API error: " + err)
+ fix = None
+ for attempt in range(RETRIES + 1):
+  response, err = _call_api(sent if fix is None else sent + [fix], key, model)
+  if err is None:
+   break
+  if attempt == RETRIES or not _retryable(err):
+   return _finish(error="API error: " + err)
+  fix = _fix_request(err)
  reply, calls = response["reply"], response["tools"]
  if reply:
   t["text"].append(reply)
@@ -701,7 +742,9 @@ def _step(key, model):
   return _finish(reply="Restart requested. Review the results, then use Restart device.",
 restart=True, results=results)
  if t["steps"] >= MAX_ITERATIONS:
-  return _finish(error="Tool-call limit reached. Task is incomplete.", results=results)
+
+  return _reply("Paused after %d steps. Press Continue to go on, or send a new message to stop."
+% MAX_ITERATIONS, results, paused=True)
  return _reply(reply, results, more=True)
 
 
@@ -714,6 +757,14 @@ def step(key, model):
  except Exception as e:
   gc.collect()
   return _finish(error="%s: %s" % (type(e).__name__, e))
+
+
+def resume(key, model):
+
+ if _turn is None:
+  raise ValueError("No paused reply to continue")
+ _turn["steps"] = 0
+ return step(key, model)
 
 
 def cancel():
