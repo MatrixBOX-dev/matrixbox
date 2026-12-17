@@ -228,6 +228,16 @@ def _close_running():
  load_settings.app_running = False
 
 
+def restart_running():
+
+
+ running = _running()
+ if running:
+  load_settings.run_next = running
+  _close_running()
+ return running
+
+
 @ampule.route("/system/run", method="POST")
 def _run(request):
  if not paired(request): return _not_paired()
@@ -375,6 +385,7 @@ def _board_set(request):
   return _fail("Send {\"key\": .., \"value\": ..}")
  if key not in _BOARD_KEYS: return _fail("Unknown setting")
  st = __main__.settings
+ before = st.get(key)
  if key == "rotation":
   try: v = int(v)
   except Exception: v = -1
@@ -391,10 +402,16 @@ def _board_set(request):
  if key == "rotation":
   import load_screen
   load_screen.display.rotation = v
- elif key == "color_correct" and home:
-  import load_screen
-  try: load_screen.apply_display_settings()
-  except Exception as e: print("color_correct:", e)
+
+  try: turned = (int(before or 0) // 90) % 2 != (v // 90) % 2
+  except Exception: turned = True
+  if not home and turned: restart_running()
+ elif key == "color_correct":
+  if home:
+   import load_screen
+   try: load_screen.apply_display_settings()
+   except Exception as e: print("color_correct:", e)
+  else: restart_running()
  elif key == "screensaver":
   __main__.screensaver_app = v
  elif key == "keep_setup_network":
