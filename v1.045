@@ -37,5 +37,6 @@
 "v1.041": ["On the XS, the board's name on the WiFi always fits the start screen: when other boards on the network share its short name, it adds at most 3 characters (before, up to 4, and the last one was cut off)"],
 "v1.042": ["When an app cannot start, the error log (errors.txt) also says in which file and on which line, so the error can be found later"],
 "v1.043": ["Apps page: apps that are not installed, and updates waiting, show about how much room they take (as the MatrixBOX phone app does), and say so when an app does not fit in the free space"],
-"v1.044" : ["The MatrixBOX phone app can send files to a running app and get them back, such as pictures for the Images app"]
+"v1.044" : ["The MatrixBOX phone app can send files to a running app and get them back, such as pictures for the Images app"],
+"v1.045" : ["Updating the system from the MatrixBOX phone app: the board restarts by itself when the new files are written, so the update cannot stop halfway", "The phone app can see when a system update waits for a restart"]
 }
