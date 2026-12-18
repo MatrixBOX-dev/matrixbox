@@ -746,7 +746,13 @@ def webinterface_post(request):
   try:
    if request.params["phase"] == "download":
     return (200, {}, "ready" if stage_install(request.params["install"], request.params.get("third_party") == "1") else "failed")
-   return (200, {}, commit_install(request.params["install"]))
+   _done = commit_install(request.params["install"])
+
+
+
+   if _done == "written" and request.params.get("restart") == "1" and request.params["install"] in ("system", "/"):
+    load_settings.restart_pending = True
+   return (200, {}, _done)
   except Exception as e:
 
 
@@ -1216,6 +1222,7 @@ def _system_state(request):
  return (200, {"Content-Type": "application/json"}, json.dumps({
 "app": a, "rerun": rerun, "boot": _BOOT_ID,
 "restart": bool(getattr(load_settings, "restart_pending", False)),
+"reboot_required": _reboot_required(),
 "model": _model(), "ip": ip, "host": host, "id": bid,
 "led_off": _led_is_off()}))
 
@@ -1280,6 +1287,13 @@ def _favicon(request):
 @ampule.route("/settingsx")
 def showsettings(request):
  return (200, {}, str(settings))
+
+def _reboot_required():
+ try:
+  os.stat("/reboot_required")
+  return True
+ except OSError:
+  return False
 
 @ampule.route('/reset', method='POST')
 def reset(request):

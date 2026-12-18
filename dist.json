@@ -22,13 +22,13 @@
   "lib/patches.py": 2153,
   "lib/system_css.py": 18986,
   "lib/web_components.py": 3717,
-  "lib/web_interface.py": 63716,
+  "lib/web_interface.py": 64039,
   "lib/wlan.py": 13467,
   "main.py": 13352,
   "repository.txt": 575,
   "safemode.py": 887,
   "system_prompt.md": 11881,
-  "v1.044": 13305
+  "v1.045": 13532
  },
- "source": "b52bca0ac35d80156973aa322ffe23e8ea4fdbfc"
+ "source": "88b9f1e0a9fdfc0bde8b9237b9c54262fcc02bb6"
 }
