@@ -16,19 +16,19 @@
   "lib/font_mini.py": 8708,
   "lib/font_small.py": 15309,
   "lib/installer.py": 25406,
-  "lib/js_code.py": 17978,
+  "lib/js_code.py": 19833,
   "lib/load_screen.py": 13038,
   "lib/load_settings.py": 5659,
   "lib/patches.py": 2153,
   "lib/system_css.py": 18986,
   "lib/web_components.py": 3717,
-  "lib/web_interface.py": 63664,
+  "lib/web_interface.py": 63716,
   "lib/wlan.py": 13467,
   "main.py": 13352,
   "repository.txt": 575,
   "safemode.py": 887,
   "system_prompt.md": 11881,
-  "v1.042": 12978
+  "v1.043": 13178
  },
- "source": "d4b97fee52d03817fd719faabe75c00d71512b28"
+ "source": "b5c55e40eb24b9793fff4d63082a82b7827cd90e"
 }
