@@ -243,11 +243,27 @@ def pending_notices():
 ERROR_LOG = "/errors.txt"
 _last_logged = ""
 
+def error_place(e, frames=3):
+    """Where error e happened, innermost last: "code.py:12 > functions.py:340", or "".
+    The app's own folder is left out of the paths, so the log line stays short."""
+    try:
+        import traceback
+        places = []
+        for line in "".join(traceback.format_exception(e)).split("\n"):
+            line = line.strip()
+            if not line.startswith("File \""): continue
+            path = line[6:line.find("\"", 6)]
+            num = line[line.find("line ") + 5:].split(",")[0].strip()
+            places.append(path.split("/")[-1] + ":" + num)
+        return " > ".join(places[-frames:])
+    except Exception:
+        return ""
+
 def log_error(text):
     """Keeps the latest errors on the drive (newest last, about 3 KB). The same text
     twice in a row is written once. Does nothing while the drive is read-only."""
     global _last_logged
-    text = str(text).replace("\n", " ")[:160]
+    text = str(text).replace("\n", " ")[:240]
     if text == _last_logged: return
     _last_logged = text
     try:
