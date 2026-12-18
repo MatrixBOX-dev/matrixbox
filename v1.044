@@ -36,5 +36,6 @@
 "v1.040" : ["After WiFi setup on a new network (over Bluetooth or on the setup page) the board closes its setup network: at once, or as soon as no phone is joined to it any more. \"Keep setup network on\" in the settings turns it on again", "For the phone app: Swap G/B (the colour order of the panel) can be changed from the app", "Turning the board between wide and tall (0\u00b0/180\u00b0 and 90\u00b0/270\u00b0) starts the running app again, so it fills the display (before, an app turned back from 90\u00b0 stayed as narrow as the tall layout)"],
 "v1.041": ["On the XS, the board's name on the WiFi always fits the start screen: when other boards on the network share its short name, it adds at most 3 characters (before, up to 4, and the last one was cut off)"],
 "v1.042": ["When an app cannot start, the error log (errors.txt) also says in which file and on which line, so the error can be found later"],
-"v1.043": ["Apps page: apps that are not installed, and updates waiting, show about how much room they take (as the MatrixBOX phone app does), and say so when an app does not fit in the free space"]
+"v1.043": ["Apps page: apps that are not installed, and updates waiting, show about how much room they take (as the MatrixBOX phone app does), and say so when an app does not fit in the free space"],
+"v1.044" : ["The MatrixBOX phone app can send files to a running app and get them back, such as pictures for the Images app"]
 }
