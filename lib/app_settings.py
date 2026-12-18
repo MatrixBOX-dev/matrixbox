@@ -45,6 +45,22 @@
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 import json, os
 import ampule, load_settings
 
@@ -338,6 +354,111 @@ def _set(request):
  except Exception as e:
   return _fail("Could not save (is the drive unlocked over USB?): " + str(e), 500)
  return _json({"ok": True, "value": v})
+
+
+
+def _app_hook(request, what):
+
+ name = _app_name(request)
+ if not name: return None, _fail("No such app", 404)
+ if _running() != name or not hook:
+  return None, _fail("Start the app on the board first", 409)
+ fn = hook.get(what)
+ if not fn: return None, _fail("This app takes no " + ("files" if what == "upload" else what + "s"), 404)
+ return name, fn
+
+
+def _params(request):
+ return {k: ampule.url_decoder(v) for k, v in request.params.items() if k != "app"}
+
+
+def _reply(r):
+ if r is None: return _json({"ok": True})
+ if isinstance(r, str): return _fail(r)
+ out = {"ok": True}
+ out.update(r)
+ return _json(out)
+
+
+def _size(path):
+ try:
+  return os.stat(path)[6]
+ except OSError:
+  return 0
+
+
+@ampule.route("/system/app-upload", method="POST")
+def _upload(request):
+ if not paired(request): return _not_paired()
+ name, fn = _app_hook(request, "upload")
+ if not name: return fn
+ import binascii
+ path = load_settings.app_dir(name) + "/.upload.part"
+ try:
+  offset = int(request.headers.get("x-offset", "0"))
+  size = int(request.headers.get("x-size", "0"))
+  data = binascii.a2b_base64(request.body) if request.body else b""
+ except Exception:
+  return _json({"ok": False, "error": "Piece cut off: send it again", "size": _size(path)}, 409)
+ have = _size(path) if offset else 0
+ if offset != have or len(data) != size:
+
+
+  return _json({"ok": False, "error": "Piece cut off: send it again", "size": have}, 409)
+ if data or not offset:
+  try:
+   with open(path, "ab" if offset else "wb") as f:
+    f.write(data)
+  except Exception as e:
+   return _fail("Could not save (is the board full?): " + str(e), 500)
+ if not request.params.get("done"):
+  return _json({"ok": True, "size": offset + len(data)})
+ params = _params(request)
+ params.pop("done", None)
+ try:
+  r = fn(params, path)
+ except Exception as e:
+  r = str(e)
+ try:
+  os.remove(path)
+ except OSError:
+  pass
+ return _reply(r)
+
+
+@ampule.route("/system/app-action", method="POST")
+def _action(request):
+ if not paired(request): return _not_paired()
+ name, fn = _app_hook(request, "action")
+ if not name: return fn
+ try:
+  body = json.loads(request.body or "{}")
+ except Exception:
+  return _fail("Send a JSON object")
+ try:
+  r = fn(ampule.url_decoder(request.params.get("action", "")), body if isinstance(body, dict) else {})
+ except Exception as e:
+  r = str(e)
+ return _reply(r)
+
+
+@ampule.route("/system/app-file")
+def _file(request):
+ if not paired(request): return _not_paired()
+ name, fn = _app_hook(request, "file")
+ if not name: return fn
+ try:
+  path = fn(_params(request))
+  if not path: return _fail("No such file", 404)
+  with open(path, "rb") as f:
+   data = f.read()
+ except OSError:
+  return _fail("No such file", 404)
+ except Exception as e:
+  return _fail(str(e), 500)
+ ctype = {"gif": "image/gif", "png": "image/png", "jpg": "image/jpeg", "json": "application/json",
+"txt": "text/plain"}.get(path.rsplit(".", 1)[-1].lower(), "application/octet-stream")
+ return (200, {"Content-Type": ctype, "Cache-Control": "no-store"}, data)
 
 
 

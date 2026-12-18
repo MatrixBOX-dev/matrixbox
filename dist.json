@@ -7,7 +7,7 @@
   "lib/ai_agent.py": 21355,
   "lib/ai_chat.py": 15199,
   "lib/ampule.py": 7653,
-  "lib/app_settings.py": 15536,
+  "lib/app_settings.py": 18558,
   "lib/ble_setup.py": 7557,
   "lib/check_button.py": 1862,
   "lib/cmd.py": 6128,
@@ -28,7 +28,7 @@
   "repository.txt": 575,
   "safemode.py": 887,
   "system_prompt.md": 11881,
-  "v1.043": 13178
+  "v1.044": 13305
  },
- "source": "ee4c99da27e791cd1fe794c6503c3ef4c7b904bf"
+ "source": "a970f3e5e1a715e59673165aa564533bddb71bf2"
 }
