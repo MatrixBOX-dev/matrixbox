@@ -243,11 +243,27 @@ def pending_notices():
 ERROR_LOG = "/errors.txt"
 _last_logged = ""
 
+def error_place(e, frames=3):
+
+
+ try:
+  import traceback
+  places = []
+  for line in "".join(traceback.format_exception(e)).split("\n"):
+   line = line.strip()
+   if not line.startswith("File \""): continue
+   path = line[6:line.find("\"", 6)]
+   num = line[line.find("line ") + 5:].split(",")[0].strip()
+   places.append(path.split("/")[-1] + ":" + num)
+  return " > ".join(places[-frames:])
+ except Exception:
+  return ""
+
 def log_error(text):
 
 
  global _last_logged
- text = str(text).replace("\n", " ")[:160]
+ text = str(text).replace("\n", " ")[:240]
  if text == _last_logged: return
  _last_logged = text
  try:

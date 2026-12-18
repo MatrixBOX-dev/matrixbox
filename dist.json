@@ -1,5 +1,6 @@
 {
  "files": {
+  ".claude/CLAUDE.md": 1827,
   "boot.py": 1201,
   "lib/adafruit_connection_manager.py": 7772,
   "lib/adafruit_requests.py": 16533,
@@ -17,17 +18,17 @@
   "lib/installer.py": 25406,
   "lib/js_code.py": 17978,
   "lib/load_screen.py": 13038,
-  "lib/load_settings.py": 5234,
+  "lib/load_settings.py": 5659,
   "lib/patches.py": 2153,
   "lib/system_css.py": 18986,
   "lib/web_components.py": 3717,
   "lib/web_interface.py": 63664,
   "lib/wlan.py": 13467,
-  "main.py": 13275,
+  "main.py": 13352,
   "repository.txt": 575,
   "safemode.py": 887,
   "system_prompt.md": 11881,
-  "v1.041": 12835
+  "v1.042": 12978
  },
- "source": "02331234fc05a6cb3ac48e2e3e94ce0be563952e"
+ "source": "d4b97fee52d03817fd719faabe75c00d71512b28"
 }
