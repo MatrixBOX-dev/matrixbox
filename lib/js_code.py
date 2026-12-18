@@ -37,7 +37,7 @@ function _rowRefresh(row,app){
     fetch('/f/app_row?app='+encodeURIComponent(app)).then(function(r){if(!r.ok)throw new Error('row');return r.text()}).then(function(h){
         var t=document.createElement('div');t.innerHTML=h;var n=t.firstElementChild;
         if(!n||!row.parentNode)throw new Error('row');
-        row.parentNode.replaceChild(n,row);_run(n);
+        row.parentNode.replaceChild(n,row);_run(n);_szShow();
     }).catch(function(){nav('/f/download')});
 }
 function _busyWait(url,btn){
@@ -120,6 +120,7 @@ function _sdApply(a,v){
     if(more)dt.appendChild(more);
 }
 function _sdStart(){
+    _szShow();
     var m=document.getElementById('sd-pending');
     if(!m)return;
     var apps=JSON.parse(m.getAttribute('data-apps'));
@@ -196,14 +197,45 @@ function _storeFromGitHub(){
 // questions an hour per internet connection, shared by every board and phone there. Only for the
 // standard repositories; "Update list" (force) and other repositories ask GitHub itself.
 var _SERVER_LIST='https://data.t-skylt.se/appstore/latest';
-function _storeFromServer(force){
-    var std=(_GH_STORE||'').toLowerCase().indexOf('/repos/matrixbox-dev/matrixbox/git/trees/')>0
+function _stdStore(){
+    return (_GH_STORE||'').toLowerCase().indexOf('/repos/matrixbox-dev/matrixbox/git/trees/')>0
         &&(_GH_APPS_API||'').toLowerCase().indexOf('/repos/matrixbox-dev/matrixbox-apps/git/trees/dist')>0;
-    if(force||!std)return Promise.reject(new Error('not the standard list'));
+}
+function _storeFromServer(force){
+    if(force||!_stdStore())return Promise.reject(new Error('not the standard list'));
     return _gh(_SERVER_LIST).then(function(d){
         if(!d||!d.system||!d.apps||!d.system.paths||!d.system.paths.length)throw new Error('no list');
         return fetch('/f/store',{method:'POST',body:JSON.stringify({sha:d.system.sha,paths:d.system.paths,apps_sha:d.apps.sha,apps_paths:d.apps.paths,apps_branch:d.apps.branch})});
     }).then(function(r){if(!r.ok)throw new Error('board refused the list');return r;});
+}
+// About how much room each app takes, from the list data.t-skylt.se keeps (the sizes of the slim
+// copies the boards get), shown in its row before it is installed or updated. Only the browser
+// asks; nothing when the list cannot be read. An install needs the app's size plus a little
+// (files take whole 512-byte blocks), as the phone app counts it.
+var _SZ=null;
+function _szFmt(n){var k=n/1024;return k<1000?Math.max(1,Math.round(k))+' KB':(k/1024).toFixed(1)+' MB';}
+function _szShow(){
+    if(_SZ===null){_SZ=false;if(!_stdStore())return;_gh(_SERVER_LIST).then(function(d){
+        var m={},i,c=(d&&d.catalog)||[];
+        for(i=0;i<c.length;i++)if(c[i].size)m[c[i].name]=c[i].size;
+        if(d&&d.system&&d.system.size)m.system=d.system.size;
+        _SZ=m;_szShow();
+    },function(){});return;}
+    if(!_SZ)return;
+    var bar=document.getElementById('storage-free'),free=bar?+bar.getAttribute('data-free'):NaN;
+    Object.keys(_SZ).forEach(function(a){
+        var dt=document.getElementById('dt-'+a),row=dt&&dt.parentNode,nm=row&&row.querySelector('.download-name'),box,old,s,n,t;
+        if(!nm)return;
+        old=row.querySelector('.sz-est');if(old)old.parentNode.removeChild(old);
+        n=nm.classList.contains('not-installed');
+        // installed apps already show their size: only an update waiting gets its new size
+        if(!n&&!row.querySelector('.btn-update'))return;
+        t=(n?'About ':'Update: about ')+_szFmt(_SZ[a]);
+        s=document.createElement('div');s.className='sz-est';s.style.cssText='font-size:.7rem;color:var(--muted);margin-top:1px';
+        if(n&&!isNaN(free)&&_SZ[a]*1.05+2048>free){t+=' – more than the '+_szFmt(free)+' free';s.style.color='#ff7777';}
+        s.textContent=t;
+        box=nm.parentNode.parentNode;box.appendChild(s);
+    });
 }
 function _loadStore(force){
     var box=document.getElementById('store-list');
