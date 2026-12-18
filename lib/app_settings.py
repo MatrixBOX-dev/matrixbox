@@ -19,6 +19,22 @@
 #                                         "apps"} (never the WiFi password or other keys)
 #   POST /system/board-settings           body {"key": .., "value": ..}, as /system/app-settings
 #
+# Files from and to a running app (system 1.044), for apps that take files, such as Images:
+#   POST /system/app-upload?app=<name>&<the app's own params>
+#        headers X-Offset (bytes sent before this piece, 0 for the first) and X-Size (this piece's
+#        bytes); body = the piece, base64. A piece that does not start where the file ends, or
+#        arrives cut off, is refused ({"ok": false, "size": <bytes the board has>}): send again from
+#        there. The last call adds done=1 (its body may be empty): the app is handed the file.
+#        -> {"ok": true, "size": ..} per piece; after done=1 what the app answers
+#   POST /system/app-action?app=<name>&action=<what>  body {..}: the app does it (such as delete)
+#   GET  /system/app-file?app=<name>&<the app's own params>  a file the app gives (such as a picture)
+# The app must run (409 otherwise: start it with /system/run first) and its hook may have
+#   "upload": fn(params, path) -> None, error text or dict   (path: the received file; the app moves
+#                                                             it, what is left is removed)
+#   "action": fn(action, body) -> None, error text or dict
+#   "file":   fn(params) -> path of the file to send, or None
+# params: the request's parameters (decoded) without "app"; a dict answered is sent with "ok": true.
+#
 # Pairing (system 1.034): the routes above that read or change settings, and /system/run, answer
 # only a paired phone: one that sends its token as the header X-Pair-Token. A phone is paired with
 # a 6-digit code the board shows on its display (so whoever pairs can see the board):
@@ -338,6 +354,111 @@ def _set(request):
     except Exception as e:
         return _fail("Could not save (is the drive unlocked over USB?): " + str(e), 500)
     return _json({"ok": True, "value": v})
+
+
+# ---- Files from and to a running app (system 1.044) ----
+def _app_hook(request, what):
+    # (name, the hook's function) or (None, an answer to send)
+    name = _app_name(request)
+    if not name: return None, _fail("No such app", 404)
+    if _running() != name or not hook:
+        return None, _fail("Start the app on the board first", 409)
+    fn = hook.get(what)
+    if not fn: return None, _fail("This app takes no " + ("files" if what == "upload" else what + "s"), 404)
+    return name, fn
+
+
+def _params(request):
+    return {k: ampule.url_decoder(v) for k, v in request.params.items() if k != "app"}
+
+
+def _reply(r):
+    if r is None: return _json({"ok": True})
+    if isinstance(r, str): return _fail(r)
+    out = {"ok": True}
+    out.update(r)
+    return _json(out)
+
+
+def _size(path):
+    try:
+        return os.stat(path)[6]
+    except OSError:
+        return 0
+
+
+@ampule.route("/system/app-upload", method="POST")
+def _upload(request):
+    if not paired(request): return _not_paired()
+    name, fn = _app_hook(request, "upload")
+    if not name: return fn
+    import binascii
+    path = load_settings.app_dir(name) + "/.upload.part"
+    try:
+        offset = int(request.headers.get("x-offset", "0"))
+        size = int(request.headers.get("x-size", "0"))
+        data = binascii.a2b_base64(request.body) if request.body else b""
+    except Exception:
+        return _json({"ok": False, "error": "Piece cut off: send it again", "size": _size(path)}, 409)
+    have = _size(path) if offset else 0
+    if offset != have or len(data) != size:
+        # A piece that does not fit where the file ends, or that came cut off (weak WiFi): the phone
+        # sends again from the size the board has.
+        return _json({"ok": False, "error": "Piece cut off: send it again", "size": have}, 409)
+    if data or not offset:
+        try:
+            with open(path, "ab" if offset else "wb") as f:
+                f.write(data)
+        except Exception as e:
+            return _fail("Could not save (is the board full?): " + str(e), 500)
+    if not request.params.get("done"):
+        return _json({"ok": True, "size": offset + len(data)})
+    params = _params(request)
+    params.pop("done", None)
+    try:
+        r = fn(params, path)
+    except Exception as e:
+        r = str(e)
+    try:
+        os.remove(path)     # the app moved what it keeps
+    except OSError:
+        pass
+    return _reply(r)
+
+
+@ampule.route("/system/app-action", method="POST")
+def _action(request):
+    if not paired(request): return _not_paired()
+    name, fn = _app_hook(request, "action")
+    if not name: return fn
+    try:
+        body = json.loads(request.body or "{}")
+    except Exception:
+        return _fail("Send a JSON object")
+    try:
+        r = fn(ampule.url_decoder(request.params.get("action", "")), body if isinstance(body, dict) else {})
+    except Exception as e:
+        r = str(e)
+    return _reply(r)
+
+
+@ampule.route("/system/app-file")
+def _file(request):
+    if not paired(request): return _not_paired()
+    name, fn = _app_hook(request, "file")
+    if not name: return fn
+    try:
+        path = fn(_params(request))
+        if not path: return _fail("No such file", 404)
+        with open(path, "rb") as f:
+            data = f.read()
+    except OSError:
+        return _fail("No such file", 404)
+    except Exception as e:
+        return _fail(str(e), 500)
+    ctype = {"gif": "image/gif", "png": "image/png", "jpg": "image/jpeg", "json": "application/json",
+             "txt": "text/plain"}.get(path.rsplit(".", 1)[-1].lower(), "application/octet-stream")
+    return (200, {"Content-Type": ctype, "Cache-Control": "no-store"}, data)
 
 
 # ---- System settings, for the phone app's own System settings screen ----
