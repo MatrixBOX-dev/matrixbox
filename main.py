@@ -303,7 +303,9 @@ def initialize_app():
   pcenter([(f"{load_settings.app_running}...", "brightwhite"), ("Start failed", "white")])
   _why = f"{load_settings.app_running} could not start: {type(e).__name__}: {e}"
   load_settings.notify(_why, "error")
-  load_settings.log_error(_why)
+
+  _at = load_settings.error_place(e)
+  load_settings.log_error(_why + (" (at " + _at + ")" if _at else ""))
   time.sleep(2)
   settings["autostart"] = 0
  except BaseException:
