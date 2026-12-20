@@ -17,7 +17,7 @@
   "lib/font_small.py": 15309,
   "lib/installer.py": 25406,
   "lib/js_code.py": 19833,
-  "lib/load_screen.py": 13478,
+  "lib/load_screen.py": 13469,
   "lib/load_settings.py": 5659,
   "lib/patches.py": 2153,
   "lib/system_css.py": 18986,
@@ -29,7 +29,7 @@
   "repository.txt": 575,
   "safemode.py": 887,
   "system_prompt.md": 11881,
-  "v1.048": 14555
+  "v1.049": 14784
  },
- "source": "d1a36851dd07c29041bf17df66e865a12d2fb8d8"
+ "source": "34accf3503e9da00a0cac6ef415f1bf9f9903f86"
 }

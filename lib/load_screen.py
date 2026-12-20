@@ -14,8 +14,10 @@ _bit_depth = 4
 
 
 
+
+
 def _depth(want):
- if int(settings["width"]) * int(settings["height"]) >= 128 * 64: return max(want, 5)
+ if int(settings["width"]) * int(settings["height"]) >= 128 * 64: return 4
  return want
 
 
