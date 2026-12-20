@@ -103,9 +103,13 @@ def _post(request):
 
 def _catalogue():
     # The file list: the phone's (taken in _post), else the board reads it (data.t-skylt.se first).
+    # The installer takes each app's files from load_settings.latest_available_apps (as the Apps page
+    # sets it), so it is set here too.
     import installer
-    if _list_used and installer._cache_fresh(): return True
-    return bool(installer.get_updates())
+    apps = installer._cached_apps if _list_used and installer._cache_fresh() else installer.get_updates()
+    if not apps: return False
+    load_settings.latest_available_apps = apps
+    return True
 
 
 def _finish():
