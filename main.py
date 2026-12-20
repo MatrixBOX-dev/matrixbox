@@ -449,6 +449,7 @@ def check_for_button_next_program():
     # A system update was installed (lib/web_interface.py, install_app): the page has its
     # answer by now, so restart to run the new files.
     if getattr(load_settings, "restart_pending", False): restart_board()
+    if _updater: _updater.tick()      # updates the phone app handed over (lib/updater.py)
     b = check_if_button_pressed()
     if setup_open:
         # "WiFi setup" is open: a hold leaves it, a short press does nothing
@@ -471,6 +472,12 @@ try:
     import app_settings       # apps and their settings as data, for the phone app (lib/app_settings.py)
     _pair_poll = getattr(app_settings, "poll", None)
 except Exception as e: print("app_settings:", e)
+_updater = None
+try:
+    import updater as _updater  # updates the board carries out by itself, for the phone app
+    # Updates left halfway (the system's restart, a power cut) go on before any app starts.
+    if _updater.busy(): autostart = False
+except Exception as e: print("updater:", e)
 try: import ble_setup          # Bluetooth setup (draft), see lib/ble_setup.py
 except Exception as e:
     print("ble_setup:", e)
@@ -516,7 +523,7 @@ while 1:
             wlan.home_tick()                 # a longer name on the WiFi: shown in turn with the address
             wlan.close_setup_network(setup_open)   # after setup on a new network (wlan.connect_to_network)
 
-            if load_settings.led_off: screensaver = time.monotonic()  # screen switched off: no screensaver
+            if load_settings.led_off or (_updater and _updater.busy()): screensaver = time.monotonic()  # screen off or updating: no screensaver
             if screensaver_app and time.monotonic() > screensaver + 60:
                 try: load_settings.app_running = screensaver_app
                 except Exception as e: pprint(e)
