@@ -16,8 +16,8 @@ it to a computer as a disk drive.
 
 ### Wireless setup
 
-1. Connect to WiFi shown on screen (e.g. `matrixbox-0a1`)
-2. Browse to: 192.168.4.1
+1. Scan the QR code on the screen, or connect to the WiFi shown next to it (e.g. `matrixbox-0a1`)
+2. The setup page opens by itself on most phones. If not, browse to: 192.168.4.1
 
 ### Offline setup
 

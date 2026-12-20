@@ -487,6 +487,7 @@ while 1:
     
     while wifi.radio.ap_active and not wifi.radio.connected: 
         ampule.listen(socket)
+        wlan.setup_tick(setup_open)
         if ble_setup: ble_setup.poll()
         if autostart:
             print(ampule.listen(socket))
@@ -514,6 +515,7 @@ while 1:
             if ble_setup: ble_setup.poll()
             if _pair_poll: _pair_poll()      # a pairing code on the display (lib/app_settings.py)
             wlan.home_tick()                 # a longer name on the WiFi: shown in turn with the address
+            wlan.setup_tick(setup_open)
             wlan.close_setup_network(setup_open)   # after setup on a new network (wlan.connect_to_network)
 
             if load_settings.led_off: screensaver = time.monotonic()  # screen switched off: no screensaver
