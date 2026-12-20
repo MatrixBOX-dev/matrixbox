@@ -11,11 +11,13 @@ _cc = str(settings.get("color_correct","")).lower() not in ("","false","0")
 _sw = lambda p: [p[0],p[2],p[1],p[3],p[5],p[4]] if _cc else p
 _bit_depth = 4  # current color bit depth; pass bit_depth=N to init_display() to change it
 
-# A 128x64 panel (2X) always runs at bit depth 5 or more. Its depth 5 buffer (about 40 KB of the
-# chip's internal RAM) can be had at start, but often not after a depth 4 display has run: the
-# rebuild then failed and the board restarted. Never switching the 2X avoids that rebuild.
+# A 128x64 panel (2X) always runs at bit depth 4, whatever an app asks for. Switching depth
+# rebuilds the panel buffer, and after a depth 4 display has run the 2X often cannot get the
+# 40 KB a depth 5 buffer needs: the rebuild failed and the board restarted. Never switching
+# avoids that rebuild; 4 rather than 5 because the panel then draws its rows about twice as
+# often (fewer rolling bands on camera).
 def _depth(want):
-    if int(settings["width"]) * int(settings["height"]) >= 128 * 64: return max(want, 5)
+    if int(settings["width"]) * int(settings["height"]) >= 128 * 64: return 4
     return want
 
 
