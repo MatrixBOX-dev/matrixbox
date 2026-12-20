@@ -21,7 +21,7 @@
   "lib/load_settings.py": 5659,
   "lib/patches.py": 2153,
   "lib/system_css.py": 18986,
-  "lib/updater.py": 4034,
+  "lib/updater.py": 4128,
   "lib/web_components.py": 3717,
   "lib/web_interface.py": 64255,
   "lib/wlan.py": 13467,
@@ -31,5 +31,5 @@
   "system_prompt.md": 11881,
   "v1.048": 14203
  },
- "source": "cfaf6fa4a5d7c7c417f0ea64a1ce235da78364a8"
+ "source": "bd61d8253da52bb6e99551ed89e40ac67593c2fb"
 }

@@ -103,9 +103,13 @@ lst.get("apps_sha"), lst.get("apps_branch") or "main")
 
 def _catalogue():
 
+
+
  import installer
- if _list_used and installer._cache_fresh(): return True
- return bool(installer.get_updates())
+ apps = installer._cached_apps if _list_used and installer._cache_fresh() else installer.get_updates()
+ if not apps: return False
+ load_settings.latest_available_apps = apps
+ return True
 
 
 def _finish():
