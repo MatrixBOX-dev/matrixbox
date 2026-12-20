@@ -1,6 +1,7 @@
 import time
 
 import ampule
+import bitmaptools
 import web_components
 import web_interface
 import load_screen
@@ -8,6 +9,7 @@ import load_settings
 
 from __main__ import (
     macid,
+    pool,
     pprint,
     render_home_screen,
     savesettings,
@@ -270,11 +272,186 @@ def _row(label, value, line):
 
 def _label(label, value):
     # The label with a space after it, or without when the row is too long for the display.
-    wide = load_screen.strlen(label + " " + value) <= load_screen.display.width
+    width = load_screen.display.width
+    if _code_fits_beside_text():
+        width = max(_SETUP_TEXT_WIDTH, width - _code_side())
+    wide = load_screen.strlen(label + " " + value) <= width
     return label + " " if wide else label
 
 
-def show_setup_on_led():
+# The QR code that joins the setup network. It is always the same kind: version 2 (25x25), error
+# correction L, mask 0. That holds 32 characters and joining "matrixbox-3cf" takes 31, so a
+# general QR library is not needed. https://www.thonky.com/qr-code-tutorial/
+_CODE_SIZE = 25
+# The parts that are the same in every such code, one number per row, the leftmost module highest
+_CODE_FRAME = (
+    0x1fc007f, 0x1040041, 0x175005d, 0x174005d, 0x174005d, 0x1040041, 0x1fd557f, 0x10000, 0x1df00c4,
+    0, 0x40000, 0, 0x40000, 0, 0x40000, 0, 0x401f0, 0x10110, 0x1fd0150, 0x1050110, 0x17501f0,
+    0x1740000, 0x1750000, 0x1050000, 0x1fd0000,
+)
+_CODE_DIVISOR = (216, 194, 159, 111, 199, 94, 95, 113, 157, 193)     # for 10 error correction bytes
+
+
+def _multiply(left, right):
+    # In the finite field the error correction of QR codes uses
+    product = 0
+    for bit in range(7, -1, -1):
+        product = (product << 1) ^ ((product >> 7) * 0x11D)
+        if (right >> bit) & 1:
+            product ^= left
+
+    return product
+
+
+def _codewords(text):
+    # Byte mode (4 bits), the length (8 bits), the text, an end mark (4 bits), padding to 34 bytes
+    bits = (0b0100 << 8) | len(text)
+    for value in text:
+        bits = (bits << 8) | value
+
+    data = (bits << 4).to_bytes(len(text) + 2, "big") + (b"\xec\x11" * 16)[:32 - len(text)]
+    check = [0] * 10
+    for value in data:
+        factor = value ^ check.pop(0)
+        check.append(0)
+        for index in range(10):
+            check[index] ^= _multiply(_CODE_DIVISOR[index], factor)
+
+    return data + bytes(check)
+
+
+def _make_code(text):
+    # The rows of the QR code as numbers, like _CODE_FRAME. The bits go up and down in pairs of
+    # columns from the bottom right, around the fixed parts.
+    rows = list(_CODE_FRAME)
+    codewords = _codewords(text)
+    position = 0
+    for right in (24, 22, 20, 18, 16, 14, 12, 10, 8, 5, 3, 1):
+        for step in range(_CODE_SIZE):
+            row = step if right in (22, 18, 14, 10, 5, 1) else 24 - step
+            for column in (right, right - 1):
+                if (row == 6 or (column < 9 and (row < 9 or row > 16)) or (column > 16 and row < 9)
+                        or (16 <= column <= 20 and 16 <= row <= 20)):
+                    continue
+
+                bit = (row + column + 1) & 1
+                if position < len(codewords) * 8:
+                    bit ^= (codewords[position >> 3] >> (7 - (position & 7))) & 1
+
+                rows[row] |= bit << (24 - column)
+                position += 1
+
+    return rows
+
+
+# A phone that joins the setup network looks up an address of its maker to check for internet
+# access. Answering with the board's own address makes it open the setup page by itself.
+_dns_socket = None      # (False: could not be opened, setup works without it)
+_dns_buffer = bytearray(512)
+
+
+def _dns_answer(query, address):
+    # Other record types get an empty answer, so the phone does not wait for one. None when it is
+    # not a question. https://www.rfc-editor.org/rfc/rfc1035#section-4
+    if len(query) < 12 or query[2] & 0xF8 or query[4:6] != b"\x00\x01":
+        return None
+
+    end = 12
+    while end < len(query) and query[end]:
+        end += query[end] + 1
+
+    end += 5
+    if end > len(query):
+        return None
+
+    has_address = query[end - 4:end - 2] == b"\x00\x01"
+    answer = query[:2] + b"\x81\x80\x00\x01" + bytes([0, has_address]) + bytes(4) + query[12:end]
+    if has_address:
+        # The name (a pointer to the question), type A, internet, kept for 60 seconds, 4 bytes
+        answer += b"\xc0\x0c\x00\x01\x00\x01\x00\x00\x00\x3c\x00\x04"
+        answer += bytes([int(part) for part in address.split(".")])
+
+    return answer
+
+
+def _poll_dns():
+    global _dns_socket
+    if _dns_socket is None and wifi.radio.ipv4_address_ap:
+        try:
+            _dns_socket = pool.socket(pool.AF_INET, pool.SOCK_DGRAM)
+            _dns_socket.setblocking(False)
+            # Only on the setup network's address: the home network must not get these answers
+            _dns_socket.bind((str(wifi.radio.ipv4_address_ap), 53))
+        except Exception as e:
+            print("setup network DNS:", e)
+            _close_dns()
+            _dns_socket = False
+
+    if not _dns_socket:
+        return
+
+    try:
+        length, sender = _dns_socket.recvfrom_into(_dns_buffer)
+        answer = _dns_answer(bytes(_dns_buffer[:length]), str(wifi.radio.ipv4_address_ap))
+        if answer:
+            _dns_socket.sendto(answer, sender)
+    except OSError:      # nothing asked
+        pass
+
+
+def _close_dns():
+    global _dns_socket
+    if _dns_socket:
+        _dns_socket.close()
+
+    _dns_socket = None
+
+
+@ampule.route("/hotspot-detect.html", method="GET")
+@ampule.route("/generate_204", method="GET")
+def _internet_check(request):
+    # The checks of iPhones and Android phones. Not a redirect: an iPhone's check follows it, and
+    # the start page is slow to make (it scans for networks).
+    return (200, {}, f'<meta http-equiv="refresh" content="0; url=http://{wifi.radio.ipv4_address_ap}/">')
+
+
+_SETUP_TEXT_WIDTH = 64     # the instructions are made to fit the XS
+_SETUP_PAGE_SECONDS = 5    # how long the XS shows the QR code, and then the text
+_code_rows = None
+_code_page = False         # the XS shows the QR code (and not the text) now
+_page_since = -60          # when that last changed
+
+
+def _code_side():
+    # The QR code with its light margin is a square of 32 pixels, or 64 on the 2X
+    return 32 * max(1, min(load_screen.display.width, load_screen.display.height) // 32)
+
+
+def _code_fits_beside_text():
+    # To the right of the text, or below it on a display that stands on its side
+    width, height = load_screen.display.width, load_screen.display.height
+    side = _code_side()
+    return width - side >= _SETUP_TEXT_WIDTH or (width >= _SETUP_TEXT_WIDTH and height - side >= 32)
+
+
+def _draw_join_code():
+    global _code_rows
+    if not _code_rows: _code_rows = _make_code(f"WIFI:T:nopass;S:{macid};;".encode())
+    window, side = load_screen.window, _code_side()
+    scale = side // 32
+    left, top = load_screen.display.width - side, load_screen.display.height - side
+    # On the 2X one column stays dark: the longest text row ends right at the code
+    bitmaptools.fill_region(window, left + scale - 1, top, left + side, top + side, 2)
+    margin = (side - _CODE_SIZE * scale) // 2
+    for row, modules in enumerate(_code_rows):
+        y = top + margin + row * scale
+        for column in range(_CODE_SIZE):
+            if (modules >> (24 - column)) & 1:
+                x = left + margin + column * scale
+                bitmaptools.fill_region(window, x, y, x + scale, y + scale, 0)
+
+
+def _show_setup_text():
     # Setup instructions. With Bluetooth setup on, five rows show both ways: the board's own
     # WiFi network with the address to open there, and the short address of the Bluetooth
     # setup page (matrixbox.app/bt leads to it). What the customer has to type is bright.
@@ -284,25 +461,71 @@ def show_setup_on_led():
         pprint("Setup", line=0, color="orange", _refresh=False)
         _row(_label("WiFi:", str(macid)), str(macid), 1)
         _row(_label("IP:", ip), ip, 2)
-        pprint("Or Bluetooth:", line=3)
+        pprint("Or Bluetooth:", line=3, _refresh=False)
         return
     # Show wifi name and device IP for setup instructions.
     # One space per pixel so name and IP align.
-    pprint("1. Connect to WiFi", line=0)
-    pprint(f"       {macid}", line=1, color="orange")
-    pprint("2. Browse to", line=2)
-    pprint(f"       IP: {wifi.radio.ipv4_address_ap!s}", line=3, color="orange")
+    pprint("1. Connect to WiFi", line=0, _refresh=False)
+    pprint(f"       {macid}", line=1, color="orange", _refresh=False)
+    pprint("2. Browse to", line=2, _refresh=False)
+    pprint(f"       IP: {wifi.radio.ipv4_address_ap!s}", line=3, color="orange", _refresh=False)
+
+
+def show_setup_on_led():
+    # The instructions with a QR code that joins the board's network. Where both do not fit (XS)
+    # they take turns, the code first; setup_tick() or calling this again turns the page.
+    global _code_page, _page_since
+    if _code_fits_beside_text():
+        _show_setup_text()
+        _draw_join_code()
+        load_screen.refresh()
+        return
+    now = time.monotonic()
+    elapsed = now - _page_since
+    if elapsed >= _SETUP_PAGE_SECONDS:
+        # Long ago means setup was just opened: start with the code
+        _code_page = elapsed > 3 * _SETUP_PAGE_SECONDS or not _code_page
+        _page_since = now
+    load_screen.window.fill(0)
+    if _code_page:
+        for line, text, color in ((0, "WiFi", "orange"), (1, "setup", "orange"), (3, "Scan", "white"), (4, "to join", "white")):
+            pprint(text, line=line, color=color, _refresh=False)
+        _draw_join_code()
+    else:
+        _show_setup_text()
+    load_screen.refresh()
 
 
 def show_status_on_led():
     # The bottom row. The last connection error (STATUS) is not printed here any more: it
     # pops up on the web page (see connect_to_network). With Bluetooth setup on, the row
     # holds the address of the setup page, unless Bluetooth setup is showing a status there.
+    if _bluetooth_status_shown(): return
+    if _code_page: return
+    text = "matrixbox.app/bt" if _bluetooth_on() else ""
+    # Spaces (one pixel each) clear the rest of the row up to the QR code, which stays
+    pprint(text + " " * (_SETUP_TEXT_WIDTH - load_screen.strlen(text)), line=4, color="brightwhite", _clearscreen=False)
+
+
+def _bluetooth_status_shown():
     try:
         import sys
-        if sys.modules["ble_setup"]._shown: return
-    except Exception: pass
-    pprint("matrixbox.app/bt" if _bluetooth_on() else "", line=4, color="brightwhite")
+        return sys.modules["ble_setup"]._shown
+    except Exception:
+        return False
+
+
+def setup_tick(setup_open):
+    # Called by main.py's loops: makes phones that join the setup network open the setup page,
+    # and turns the page of the instructions on the XS.
+    if not wifi.radio.ap_active or (wifi.radio.connected and not setup_open):
+        _close_dns()
+        return
+    _poll_dns()
+    if not setup_open or time.monotonic() - _page_since < _SETUP_PAGE_SECONDS: return
+    if _code_fits_beside_text() or _bluetooth_status_shown(): return
+    show_setup_on_led()
+    show_status_on_led()
 
 
 def _current_options(current_ssid=""):
