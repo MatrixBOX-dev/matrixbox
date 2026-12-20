@@ -494,6 +494,7 @@ while 1:
 
  while wifi.radio.ap_active and not wifi.radio.connected:
   ampule.listen(socket)
+  wlan.setup_tick(setup_open)
   if ble_setup: ble_setup.poll()
   if autostart:
    print(ampule.listen(socket))
@@ -521,6 +522,7 @@ while 1:
    if ble_setup: ble_setup.poll()
    if _pair_poll: _pair_poll()
    wlan.home_tick()
+   wlan.setup_tick(setup_open)
    wlan.close_setup_network(setup_open)
 
    if load_settings.led_off or (_updater and _updater.busy()): screensaver = time.monotonic()

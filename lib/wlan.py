@@ -1,6 +1,7 @@
 import time
 
 import ampule
+import bitmaptools
 import web_components
 import web_interface
 import load_screen
@@ -8,6 +9,7 @@ import load_settings
 
 from __main__ import (
 macid,
+pool,
 pprint,
 render_home_screen,
 savesettings,
@@ -270,11 +272,186 @@ def _row(label, value, line):
 
 def _label(label, value):
 
- wide = load_screen.strlen(label + " " + value) <= load_screen.display.width
+ width = load_screen.display.width
+ if _code_fits_beside_text():
+  width = max(_SETUP_TEXT_WIDTH, width - _code_side())
+ wide = load_screen.strlen(label + " " + value) <= width
  return label + " " if wide else label
 
 
-def show_setup_on_led():
+
+
+
+_CODE_SIZE = 25
+
+_CODE_FRAME = (
+0x1fc007f, 0x1040041, 0x175005d, 0x174005d, 0x174005d, 0x1040041, 0x1fd557f, 0x10000, 0x1df00c4,
+0, 0x40000, 0, 0x40000, 0, 0x40000, 0, 0x401f0, 0x10110, 0x1fd0150, 0x1050110, 0x17501f0,
+0x1740000, 0x1750000, 0x1050000, 0x1fd0000,
+)
+_CODE_DIVISOR = (216, 194, 159, 111, 199, 94, 95, 113, 157, 193)
+
+
+def _multiply(left, right):
+
+ product = 0
+ for bit in range(7, -1, -1):
+  product = (product << 1) ^ ((product >> 7) * 0x11D)
+  if (right >> bit) & 1:
+   product ^= left
+
+ return product
+
+
+def _codewords(text):
+
+ bits = (0b0100 << 8) | len(text)
+ for value in text:
+  bits = (bits << 8) | value
+
+ data = (bits << 4).to_bytes(len(text) + 2, "big") + (b"\xec\x11" * 16)[:32 - len(text)]
+ check = [0] * 10
+ for value in data:
+  factor = value ^ check.pop(0)
+  check.append(0)
+  for index in range(10):
+   check[index] ^= _multiply(_CODE_DIVISOR[index], factor)
+
+ return data + bytes(check)
+
+
+def _make_code(text):
+
+
+ rows = list(_CODE_FRAME)
+ codewords = _codewords(text)
+ position = 0
+ for right in (24, 22, 20, 18, 16, 14, 12, 10, 8, 5, 3, 1):
+  for step in range(_CODE_SIZE):
+   row = step if right in (22, 18, 14, 10, 5, 1) else 24 - step
+   for column in (right, right - 1):
+    if (row == 6 or (column < 9 and (row < 9 or row > 16)) or (column > 16 and row < 9)
+or (16 <= column <= 20 and 16 <= row <= 20)):
+     continue
+
+    bit = (row + column + 1) & 1
+    if position < len(codewords) * 8:
+     bit ^= (codewords[position >> 3] >> (7 - (position & 7))) & 1
+
+    rows[row] |= bit << (24 - column)
+    position += 1
+
+ return rows
+
+
+
+
+_dns_socket = None
+_dns_buffer = bytearray(512)
+
+
+def _dns_answer(query, address):
+
+
+ if len(query) < 12 or query[2] & 0xF8 or query[4:6] != b"\x00\x01":
+  return None
+
+ end = 12
+ while end < len(query) and query[end]:
+  end += query[end] + 1
+
+ end += 5
+ if end > len(query):
+  return None
+
+ has_address = query[end - 4:end - 2] == b"\x00\x01"
+ answer = query[:2] + b"\x81\x80\x00\x01" + bytes([0, has_address]) + bytes(4) + query[12:end]
+ if has_address:
+
+  answer += b"\xc0\x0c\x00\x01\x00\x01\x00\x00\x00\x3c\x00\x04"
+  answer += bytes([int(part) for part in address.split(".")])
+
+ return answer
+
+
+def _poll_dns():
+ global _dns_socket
+ if _dns_socket is None and wifi.radio.ipv4_address_ap:
+  try:
+   _dns_socket = pool.socket(pool.AF_INET, pool.SOCK_DGRAM)
+   _dns_socket.setblocking(False)
+
+   _dns_socket.bind((str(wifi.radio.ipv4_address_ap), 53))
+  except Exception as e:
+   print("setup network DNS:", e)
+   _close_dns()
+   _dns_socket = False
+
+ if not _dns_socket:
+  return
+
+ try:
+  length, sender = _dns_socket.recvfrom_into(_dns_buffer)
+  answer = _dns_answer(bytes(_dns_buffer[:length]), str(wifi.radio.ipv4_address_ap))
+  if answer:
+   _dns_socket.sendto(answer, sender)
+ except OSError:
+  pass
+
+
+def _close_dns():
+ global _dns_socket
+ if _dns_socket:
+  _dns_socket.close()
+
+ _dns_socket = None
+
+
+@ampule.route("/hotspot-detect.html", method="GET")
+@ampule.route("/generate_204", method="GET")
+def _internet_check(request):
+
+
+ return (200, {}, f'<meta http-equiv="refresh" content="0; url=http://{wifi.radio.ipv4_address_ap}/">')
+
+
+_SETUP_TEXT_WIDTH = 64
+_SETUP_PAGE_SECONDS = 5
+_code_rows = None
+_code_page = False
+_page_since = -60
+
+
+def _code_side():
+
+ return 32 * max(1, min(load_screen.display.width, load_screen.display.height) // 32)
+
+
+def _code_fits_beside_text():
+
+ width, height = load_screen.display.width, load_screen.display.height
+ side = _code_side()
+ return width - side >= _SETUP_TEXT_WIDTH or (width >= _SETUP_TEXT_WIDTH and height - side >= 32)
+
+
+def _draw_join_code():
+ global _code_rows
+ if not _code_rows: _code_rows = _make_code(f"WIFI:T:nopass;S:{macid};;".encode())
+ window, side = load_screen.window, _code_side()
+ scale = side // 32
+ left, top = load_screen.display.width - side, load_screen.display.height - side
+
+ bitmaptools.fill_region(window, left + scale - 1, top, left + side, top + side, 2)
+ margin = (side - _CODE_SIZE * scale) // 2
+ for row, modules in enumerate(_code_rows):
+  y = top + margin + row * scale
+  for column in range(_CODE_SIZE):
+   if (modules >> (24 - column)) & 1:
+    x = left + margin + column * scale
+    bitmaptools.fill_region(window, x, y, x + scale, y + scale, 0)
+
+
+def _show_setup_text():
 
 
 
@@ -284,25 +461,71 @@ def show_setup_on_led():
   pprint("Setup", line=0, color="orange", _refresh=False)
   _row(_label("WiFi:", str(macid)), str(macid), 1)
   _row(_label("IP:", ip), ip, 2)
-  pprint("Or Bluetooth:", line=3)
+  pprint("Or Bluetooth:", line=3, _refresh=False)
   return
 
 
- pprint("1. Connect to WiFi", line=0)
- pprint(f"       {macid}", line=1, color="orange")
- pprint("2. Browse to", line=2)
- pprint(f"       IP: {wifi.radio.ipv4_address_ap!s}", line=3, color="orange")
+ pprint("1. Connect to WiFi", line=0, _refresh=False)
+ pprint(f"       {macid}", line=1, color="orange", _refresh=False)
+ pprint("2. Browse to", line=2, _refresh=False)
+ pprint(f"       IP: {wifi.radio.ipv4_address_ap!s}", line=3, color="orange", _refresh=False)
+
+
+def show_setup_on_led():
+
+
+ global _code_page, _page_since
+ if _code_fits_beside_text():
+  _show_setup_text()
+  _draw_join_code()
+  load_screen.refresh()
+  return
+ now = time.monotonic()
+ elapsed = now - _page_since
+ if elapsed >= _SETUP_PAGE_SECONDS:
+
+  _code_page = elapsed > 3 * _SETUP_PAGE_SECONDS or not _code_page
+  _page_since = now
+ load_screen.window.fill(0)
+ if _code_page:
+  for line, text, color in ((0, "WiFi", "orange"), (1, "setup", "orange"), (3, "Scan", "white"), (4, "to join", "white")):
+   pprint(text, line=line, color=color, _refresh=False)
+  _draw_join_code()
+ else:
+  _show_setup_text()
+ load_screen.refresh()
 
 
 def show_status_on_led():
 
 
 
+ if _bluetooth_status_shown(): return
+ if _code_page: return
+ text = "matrixbox.app/bt" if _bluetooth_on() else ""
+
+ pprint(text + " " * (_SETUP_TEXT_WIDTH - load_screen.strlen(text)), line=4, color="brightwhite", _clearscreen=False)
+
+
+def _bluetooth_status_shown():
  try:
   import sys
-  if sys.modules["ble_setup"]._shown: return
- except Exception: pass
- pprint("matrixbox.app/bt" if _bluetooth_on() else "", line=4, color="brightwhite")
+  return sys.modules["ble_setup"]._shown
+ except Exception:
+  return False
+
+
+def setup_tick(setup_open):
+
+
+ if not wifi.radio.ap_active or (wifi.radio.connected and not setup_open):
+  _close_dns()
+  return
+ _poll_dns()
+ if not setup_open or time.monotonic() - _page_since < _SETUP_PAGE_SECONDS: return
+ if _code_fits_beside_text() or _bluetooth_status_shown(): return
+ show_setup_on_led()
+ show_status_on_led()
 
 
 def _current_options(current_ssid=""):
