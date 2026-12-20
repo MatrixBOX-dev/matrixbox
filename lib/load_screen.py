@@ -14,6 +14,13 @@ _bit_depth = 4
 
 
 
+def _depth(want):
+ if int(settings["width"]) * int(settings["height"]) >= 128 * 64: return max(want, 5)
+ return want
+
+
+
+
 
 
 
@@ -94,7 +101,7 @@ def _sync_dependent_modules():
   for name, value in live.items():
    if name in d: d[name] = value
 
-def init_display(bit_depth=None):
+def init_display(bit_depth=None, _fallback=False):
 
 
 
@@ -109,6 +116,7 @@ def init_display(bit_depth=None):
 
  global matrix, display, window, palette, rf_group, tile_groupgroup, line_window, _overlays, _cc, _last_geometry, _bit_depth
  if bit_depth is not None: _bit_depth = bit_depth
+ if not _fallback: _bit_depth = _depth(_bit_depth)
  _cc = str(settings.get("color_correct","")).lower() not in ("","false","0")
  if _last_geometry is not None and _geometry() == _last_geometry:
   return
@@ -169,7 +177,16 @@ def init_display(bit_depth=None):
 
 
 
-  print("init_display failed, falling back to full reset:", e)
+  print("init_display failed:", e)
+
+
+  if _bit_depth > 4:
+   try: load_settings.log_error("Display at bit depth {} failed ({}), running at 4".format(_bit_depth, e))
+   except Exception: pass
+   _bit_depth = 4
+   _last_geometry = None
+   return init_display(4, _fallback=True)
+  print("falling back to full reset")
   microcontroller.reset()
 
 init_display()
