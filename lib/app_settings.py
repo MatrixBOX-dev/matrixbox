@@ -465,7 +465,12 @@ def _file(request):
 
 
 
-_BOARD_KEYS = ("rotation", "autostart", "screensaver", "ble_setup", "keep_setup_network", "enable_button", "color_correct")
+_BOARD_KEYS = ("rotation", "autostart", "screensaver", "ble_setup", "keep_setup_network", "enable_button", "color_correct",
+"panel", "wifi_power", "ai_key", "ai_model")
+
+
+
+_PRESETS = {"xs": (64, 32), "x": (128, 32), "xl": (192, 32), "2x": (128, 64)}
 _SWITCHES = ("ble_setup", "keep_setup_network", "enable_button", "color_correct")
 
 
@@ -473,7 +478,7 @@ def _board_values():
  import __main__
  st = __main__.settings
  v = {}
- for k in _BOARD_KEYS:
+ for k in _BOARD_KEYS[:7]:
   x = st.get(k, 1 if k in ("keep_setup_network", "enable_button") else (0 if k != "autostart" and k != "screensaver" else ""))
   if x is None: x = 0
   if k in _SWITCHES: x = 0 if str(x).lower() in ("false", "0", "", "none") else 1
@@ -483,6 +488,16 @@ def _board_values():
   else: x = x if isinstance(x, str) else ""
   v[k] = x
  v["ssid"] = st.get("ssid", "")
+ v["panel"] = "custom"
+ for name, wh in _PRESETS.items():
+  try:
+   if (int(st.get("width", 0)), int(st.get("height", 0))) == wh and int(st.get("tiles", 1)) == 1: v["panel"] = name
+  except Exception: pass
+ try: v["wifi_power"] = int(float(st.get("wifi_power", 19)))
+ except Exception: v["wifi_power"] = 19
+ v["ai_key"] = ""
+ v["ai_key_set"] = bool(st.get("ai_key"))
+ v["ai_model"] = str(st.get("ai_model", "") or "")
  return v
 
 
@@ -514,13 +529,48 @@ def _board_set(request):
  elif key in ("autostart", "screensaver"):
   v = "" if not v else str(v)
   if v and not load_settings.is_installed(v): return _fail("No such app")
+ elif key == "panel":
+  if v not in _PRESETS: return _fail("Choose xs, x, xl or 2x")
+ elif key == "wifi_power":
+  try: v = int(v)
+  except Exception: v = 0
+  if not 7 <= v <= 20: return _fail("WiFi power is 7 to 20")
+ elif key == "ai_key":
+  v = str(v or "").strip()
+  if not v: return _json({"ok": True, "value": ""})
+  if len(v) > 1024: return _fail("The key is too long")
+  try:
+   import ai_agent
+   if ai_agent.is_github_token(v): return _fail(ai_agent.GITHUB_MSG)
+  except ImportError: pass
+ elif key == "ai_model":
+  v = str(v or "").strip()
+  if not v or len(v) > 200: return _fail("Write the model's name, such as claude-sonnet-5-5")
  else:
   if v not in (0, 1, True, False): return _fail("On or off")
   v = 1 if v else 0
- st[key] = bool(v) if key == "color_correct" else v
+ if key == "panel":
+  w, h = _PRESETS[v]
+  st["width"], st["height"], st["tiles"] = w, h, 1
+  if v == "xl": st["rotation"] = 180
+ else:
+  st[key] = bool(v) if key == "color_correct" else (float(v) if key == "wifi_power" else v)
  if not __main__.savesettings(st): return _fail("The board could not save (its drive is read-only)", 500)
  home = not _running()
- if key == "rotation":
+ if key == "ai_key": v = ""
+ if key == "wifi_power":
+  import wifi
+  try: wifi.radio.tx_power = float(v)
+  except Exception as e: print("wifi power:", e)
+ elif key == "panel":
+
+
+  if home:
+   import load_screen
+   try: load_screen.apply_display_settings()
+   except Exception as e: print("panel:", e)
+  else: restart_running()
+ elif key == "rotation":
   import load_screen
   load_screen.display.rotation = v
 
