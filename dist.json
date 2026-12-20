@@ -21,14 +21,15 @@
   "lib/load_settings.py": 5659,
   "lib/patches.py": 2153,
   "lib/system_css.py": 18986,
+  "lib/updater.py": 4034,
   "lib/web_components.py": 3717,
-  "lib/web_interface.py": 64039,
+  "lib/web_interface.py": 64255,
   "lib/wlan.py": 13467,
-  "main.py": 13352,
+  "main.py": 13549,
   "repository.txt": 575,
   "safemode.py": 887,
   "system_prompt.md": 11881,
-  "v1.046": 13850
+  "v1.048": 14203
  },
- "source": "739a3be22bf8815edab27ec5fad9188b97039999"
+ "source": "cfaf6fa4a5d7c7c417f0ea64a1ce235da78364a8"
 }

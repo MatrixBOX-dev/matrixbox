@@ -1219,12 +1219,18 @@ def _system_state(request):
   host, ip, bid = wlan.host_name(), str(wifi.radio.ipv4_address or ""), wlan.board_id()
  except Exception:
   host = ip = bid = ""
+
+
+ try: phones = len(sys.modules["app_settings"]._phones())
+ except Exception: phones = None
+ try: updating = sys.modules["updater"].busy()
+ except Exception: updating = False
  return (200, {"Content-Type": "application/json"}, json.dumps({
 "app": a, "rerun": rerun, "boot": _BOOT_ID,
 "restart": bool(getattr(load_settings, "restart_pending", False)),
 "reboot_required": _reboot_required(),
 "model": _model(), "ip": ip, "host": host, "id": bid,
-"led_off": _led_is_off()}))
+"led_off": _led_is_off(), "phones": phones, "updating": updating}))
 
 
 

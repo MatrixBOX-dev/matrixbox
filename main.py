@@ -449,6 +449,7 @@ def check_for_button_next_program():
 
 
  if getattr(load_settings, "restart_pending", False): restart_board()
+ if _updater: _updater.tick()
  b = check_if_button_pressed()
  if setup_open:
 
@@ -471,6 +472,12 @@ try:
  import app_settings
  _pair_poll = getattr(app_settings, "poll", None)
 except Exception as e: print("app_settings:", e)
+_updater = None
+try:
+ import updater as _updater
+
+ if _updater.busy(): autostart = False
+except Exception as e: print("updater:", e)
 try: import ble_setup
 except Exception as e:
  print("ble_setup:", e)
@@ -516,7 +523,7 @@ while 1:
    wlan.home_tick()
    wlan.close_setup_network(setup_open)
 
-   if load_settings.led_off: screensaver = time.monotonic()
+   if load_settings.led_off or (_updater and _updater.busy()): screensaver = time.monotonic()
    if screensaver_app and time.monotonic() > screensaver + 60:
     try: load_settings.app_running = screensaver_app
     except Exception as e: pprint(e)
