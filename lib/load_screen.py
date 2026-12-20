@@ -11,6 +11,13 @@ _cc = str(settings.get("color_correct","")).lower() not in ("","false","0")
 _sw = lambda p: [p[0],p[2],p[1],p[3],p[5],p[4]] if _cc else p
 _bit_depth = 4  # current color bit depth; pass bit_depth=N to init_display() to change it
 
+# A 128x64 panel (2X) always runs at bit depth 5 or more. Its depth 5 buffer (about 40 KB of the
+# chip's internal RAM) can be had at start, but often not after a depth 4 display has run: the
+# rebuild then failed and the board restarted. Never switching the 2X avoids that rebuild.
+def _depth(want):
+    if int(settings["width"]) * int(settings["height"]) >= 128 * 64: return max(want, 5)
+    return want
+
 
 
 #from watchdog import WatchDogMode
@@ -94,7 +101,7 @@ def _sync_dependent_modules():
         for name, value in live.items():
             if name in d: d[name] = value
 
-def init_display(bit_depth=None):
+def init_display(bit_depth=None, _fallback=False):
     """(Re)builds the RGB matrix, display and drawing surfaces from the
     current settings -- the exact same mechanism Settings' width/height/
     tiles/color_correct controls use (via apply_display_settings()), just
@@ -109,6 +116,7 @@ def init_display(bit_depth=None):
     (width/height/tiles/color_correct) changed either."""
     global matrix, display, window, palette, rf_group, tile_groupgroup, line_window, _overlays, _cc, _last_geometry, _bit_depth
     if bit_depth is not None: _bit_depth = bit_depth
+    if not _fallback: _bit_depth = _depth(_bit_depth)
     _cc = str(settings.get("color_correct","")).lower() not in ("","false","0")
     if _last_geometry is not None and _geometry() == _last_geometry:
         return
@@ -169,7 +177,16 @@ def init_display(bit_depth=None):
         # Hot reinit is best-effort -- if the matrix/display can't be rebuilt
         # cleanly (e.g. a board quirk releasing pins), fall back to the old
         # behavior rather than leaving the screen half-initialized.
-        print("init_display failed, falling back to full reset:", e)
+        print("init_display failed:", e)
+        # Too little memory for a deeper display: run at depth 4 and say so in the log,
+        # rather than restart the board (which hid the reason, and loops if it fails at start).
+        if _bit_depth > 4:
+            try: load_settings.log_error("Display at bit depth {} failed ({}), running at 4".format(_bit_depth, e))
+            except Exception: pass
+            _bit_depth = 4
+            _last_geometry = None   # the old display is gone: build again even if nothing else changed
+            return init_display(4, _fallback=True)
+        print("falling back to full reset")
         microcontroller.reset()
 
 init_display()
