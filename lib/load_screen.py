@@ -459,7 +459,14 @@ x0=max(0, (_w - strlen(t)) // 2))
 
 def clearscreen(on_or_off=False, lines=False):
  global line_window, _overlays
- display.root_group.hidden = on_or_off or load_settings.led_off
+ hidden = on_or_off or load_settings.led_off
+
+
+
+ _guard = sys.modules.get("patches")
+ try: held = _guard is not None and _guard.defer(hidden)
+ except Exception: held = False
+ if not held: display.root_group.hidden = hidden
  if lines:
   window.fill(0)
   line_window = []
