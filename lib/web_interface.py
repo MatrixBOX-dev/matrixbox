@@ -170,30 +170,6 @@ def _online_button_html(app):
     });}
     if(window._whenHome)_whenHome(go,go);else go();}</script>"""
 
-def _power_item():
-    """Advanced settings: what the power check found (lib/power_guard.py), S3-Zero boards only."""
-    try:
-        import power_guard
-        if not power_guard.applies(): return ""
-        st = power_guard.read_state() or {}
-    except Exception:
-        return ""
-    status = st.get("status")
-    if status == "full":
-        text = "Checked: the LEDs have their own power, the whole screen can light up."
-    elif status == "limited":
-        text = ("Checked: the LEDs get their power through the controller (older wiring). Bright screens are dimmed "
-                "so the board does not restart.")
-    else:
-        text = "Not checked. If the board restarts on bright screens, run the power check."
-    label = "Check again" if status in ("full", "limited") else "Run power check"
-    return ('<label>Power</label><div class="field-help">' + text + ' The check restarts the board and lights more and more '
-        'of the screen for about 30 seconds; a board with older wiring restarts once more on its own. '
-        'Check again after the board has got a power cable of its own.</div>'
-        '<button type="button" class="btn btn-sm" onclick="if(confirm(\'Restart the board and check its power? This takes about a minute.\'))'
-        '{var z=function(){};fetch(\'/system/power_check\',{method:\'POST\'}).then(function(){fetch(\'/system/reset\',{method:\'POST\'}).then(z,z);_waitRestart()},z)}">'
-        + label + '</button>')
-
 def textbox(settings):
     """Builds settings fields as (main_html, app_html, adv_html) -- one
     group per card: plain settings, app behavior, and collapsed Advanced."""
@@ -209,7 +185,7 @@ def textbox(settings):
     # (_quick_actions_card()) -- none of them belong in this generic form.
     config_card_keys = {"ssid", "password", "wifi_power", "channel"}
     # Panel hardware -- normally auto-detected, grouped in Advanced with a warning.
-    hardware_order = ["width", "height", "tiles", "color_correct", "power"]
+    hardware_order = ["width", "height", "tiles", "color_correct"]
     other_advanced_order = ["repository_url", "enable_button"]
     advanced_keys = set(hardware_order) | set(other_advanced_order)
     app_group = []
@@ -273,8 +249,6 @@ def textbox(settings):
         _cv = settings.get("color_correct", False)
         _on = str(_cv).lower() not in ("false", "0", "", "none")
         adv_items["color_correct"] = '<label>Color correct</label>' + checkbox("color_correct", _on, "Swap G/B LED pins", onchange="fetch('/system/color_correct?v='+this.checked,{method:'POST'})")
-    _pw = _power_item()
-    if _pw: adv_items["power"] = _pw
     _eb = settings.get("enable_button", 1)
     _on = str(_eb).lower() not in ("false", "0", "", "none")
     adv_items["enable_button"] = ('<label>Button on the device</label>'
@@ -933,16 +907,6 @@ def preset(request):
             try: apply_display_settings()
             except Exception as e: print("apply_display_settings:", e)
             render_home_screen()
-    return (200, {}, "")
-
-@ampule.route("/system/power_check", method='POST')
-def power_check(request):
-    # Settings, Power, "Run power check": the check runs at the next start (lib/power_guard.py).
-    try:
-        import power_guard
-        power_guard.request()
-    except Exception as e:
-        return (500, {}, str(e))
     return (200, {}, "")
 
 @ampule.route("/system/color_correct", method='POST')
