@@ -16,6 +16,7 @@
 
 
 
+
 import os, time, json
 
 STATE = "/power.json"
@@ -45,6 +46,11 @@ def forget():
 
  try: os.remove(STATE)
  except OSError: pass
+
+
+def request():
+
+ _write({"status": "requested"})
 
 
 def _steps(total):
@@ -93,11 +99,10 @@ def _run(ls, start):
 def startup(ls, log=None):
 
  if not applies(): return None
- try: os.stat("/settings.txt")
- except OSError: return None
  st = read_state()
+ if st is None: return None
  try:
-  if st is None:
+  if st.get("status") == "requested":
    try:
     ls.clearscreen(lines=True)
     ls.pcenter([("Power check", "brightwhite"), ("one moment", "white")])
@@ -143,6 +148,8 @@ class Guarded:
   self._rows = list(range(0, H, SAMPLE))
   self._samp = bytearray(len(self._rows) * W * 2)
   self._prev = bytearray(len(self._samp))
+  self._zero = bytes(W * H * 2)
+
   self._frame = None
   self._dim = 0
   self.last_load = 0
@@ -170,6 +177,7 @@ class Guarded:
 
   np, r, W = self._np, self._r, self._W
   mv = memoryview(self._samp)
+  mv[:] = memoryview(self._zero)[:len(self._samp)]
   j = 0
   for y in self._rows:
    r.fill_row(y, mv[j:j + 2 * W])
@@ -209,6 +217,7 @@ class Guarded:
   np, r, W, H = self._np, self._r, self._W, self._H
   if self._frame is None: self._frame = bytearray(W * H * 2)
   fr = memoryview(self._frame)
+  fr[:] = self._zero
   for y in range(H):
    r.fill_row(y, fr[y * 2 * W:(y + 1) * 2 * W])
   a = np.frombuffer(self._frame, dtype=np.uint16)

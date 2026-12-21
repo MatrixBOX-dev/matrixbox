@@ -20,17 +20,17 @@
   "lib/load_screen.py": 13878,
   "lib/load_settings.py": 5659,
   "lib/patches.py": 2153,
-  "lib/power_guard.py": 5040,
+  "lib/power_guard.py": 5186,
   "lib/system_css.py": 18986,
   "lib/updater.py": 4128,
   "lib/web_components.py": 3717,
-  "lib/web_interface.py": 65791,
+  "lib/web_interface.py": 65837,
   "lib/wlan.py": 19048,
   "main.py": 13886,
   "repository.txt": 575,
   "safemode.py": 887,
   "system_prompt.md": 11881,
-  "v1.050": 15181
+  "v1.050": 15209
  },
- "source": "4e0d78aa214406a2ca09c9b3b2edac6feb7e7afc"
+ "source": "143c0d22e7f6b01a208d015b24b2e0cbd79fc7ff"
 }
