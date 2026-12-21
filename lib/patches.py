@@ -173,6 +173,16 @@ class _GuardedOs:
             return _real_os.rename(old, new)
 
 
+def defer(hidden):
+    """While the LEDs are held off, keeps `hidden` as the state to return to and returns True:
+    the caller leaves the panel as it is. Returns False when nothing is held."""
+    global _was_hidden
+    if _depth == 0 and _restore_at is None:
+        return False
+    _was_hidden = hidden
+    return True
+
+
 def tick():
     """Turns held-off LEDs back on once HOLD_S has passed since the last write. Called after
     every ampule.listen(), and by code that draws while it runs for a long time without one
