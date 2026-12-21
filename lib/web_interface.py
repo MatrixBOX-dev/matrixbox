@@ -21,10 +21,12 @@ backbutton = """<a class="back-btn" href="../">&#8592; Back</a>"""
 bootloaderbutton = """<button class="btn btn-danger" onclick="if(confirm('Enter bootloader mode?'))fetch('/bootloader',{method:'POST'})">&#x26A1; Bootloader</button>"""
 unlock = """<button type="button" class="btn btn-full btn-warning" onclick="fetch('/system/settings?unlock=true', {method: 'POST'})">""" + icon("unlock") + """Unlock disk</button>"""
 
+_schedule = sys.modules.get("screen_schedule")
 
 
 
 def _led_is_off():
+ if _schedule and _schedule.dark(): return True
  hook = load_settings.led_hook
  if hook:
   try: return bool(hook(False))
@@ -32,6 +34,9 @@ def _led_is_off():
  return load_settings.led_off
 
 def _led_toggle():
+
+
+ if _schedule and _schedule.wake(): return False
  hook = load_settings.led_hook
  if hook:
   try: return bool(hook(True))
@@ -1008,6 +1013,7 @@ def _settings_content():
 """ + _quick_actions_card() + wlan.config_card() + f"""
 <form id="settingsform" onsubmit="return false">
 {main_card}
+{_schedule.card() if _schedule else ""}
 {app_card}
 {adv_card}
 </form>
