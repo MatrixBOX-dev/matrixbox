@@ -9,6 +9,17 @@ from check_button import *
 import patches
 import storage
 
+# Power check (lib/power_guard.py): when asked for in Settings, an S3-Zero board finds out whether
+# its LEDs have their own power. If not, bright frames are dimmed from now on.
+try:
+    import power_guard
+    _power = power_guard.startup(load_screen, load_settings.log_error)
+    if _power and _power.get("status") == "limited":
+        load_screen.set_power_budget(power_guard.budget(_power, load_screen.matrix.width, load_screen.matrix.height))
+        display = load_screen.display   # (this file's copy; web_interface takes it from here)
+except Exception as e:
+    print("power_guard:", e)
+
 # Apps live in /apps (since system 1.020). Apps still in the top folder (from an older system)
 # are moved there; one blackout for the whole move rather than one per app.
 # (Until 1.019 this did the opposite: it emptied /apps into the top folder.)
