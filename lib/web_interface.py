@@ -180,17 +180,19 @@ def _power_item():
         return ""
     status = st.get("status")
     if status == "full":
-        text = "The LEDs have their own power: the whole screen can light up."
+        text = "Checked: the LEDs have their own power, the whole screen can light up."
     elif status == "limited":
-        text = ("The LEDs get their power through the controller (older wiring). Bright screens are dimmed "
-                "a little so the board does not restart: at most about " + str(st.get("budget")) + " lit pixels at full white.")
+        text = ("Checked: the LEDs get their power through the controller (older wiring). Bright screens are dimmed "
+                "so the board does not restart: at most about " + str(st.get("budget")) + " lit pixels at full white.")
     else:
-        text = "Not checked yet. The board checks at its next start."
-    return ('<label>Power</label><div class="field-help">' + text + ' The board checked this once, by lighting more and more '
-        'of the screen. Check again after the board has got a power cable of its own.</div>'
+        text = "Not checked. If the board restarts on bright screens, run the power check."
+    label = "Check again" if status in ("full", "limited") else "Run power check"
+    return ('<label>Power</label><div class="field-help">' + text + ' The check restarts the board and lights more and more '
+        'of the screen for about 30 seconds; a board with older wiring restarts once more on its own. '
+        'Check again after the board has got a power cable of its own.</div>'
         '<button type="button" class="btn btn-sm" onclick="if(confirm(\'Restart the board and check its power? This takes about a minute.\'))'
         '{var z=function(){};fetch(\'/system/power_check\',{method:\'POST\'}).then(function(){fetch(\'/system/reset\',{method:\'POST\'}).then(z,z);_waitRestart()},z)}">'
-        'Check again</button>')
+        + label + '</button>')
 
 def textbox(settings):
     """Builds settings fields as (main_html, app_html, adv_html) -- one
@@ -923,12 +925,6 @@ def preset(request):
         p = request.params["s"]
         if p in presets:
             w, h = presets[p]
-            if (w, h) != (settings["width"], settings["height"]):
-                # Another panel size: the power check runs again at the next start.
-                try:
-                    import power_guard
-                    power_guard.forget()
-                except Exception: pass
             settings["width"] = w
             settings["height"] = h
             settings["tiles"] = 1
@@ -941,10 +937,10 @@ def preset(request):
 
 @ampule.route("/system/power_check", method='POST')
 def power_check(request):
-    # Settings, Power, "Check again": the check runs at the next start (lib/power_guard.py).
+    # Settings, Power, "Run power check": the check runs at the next start (lib/power_guard.py).
     try:
         import power_guard
-        power_guard.forget()
+        power_guard.request()
     except Exception as e:
         return (500, {}, str(e))
     return (200, {}, "")

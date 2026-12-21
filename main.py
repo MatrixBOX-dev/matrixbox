@@ -9,7 +9,7 @@ from check_button import *
 import patches
 import storage
 
-# Power check (lib/power_guard.py): once per fresh install an S3-Zero board finds out whether
+# Power check (lib/power_guard.py): when asked for in Settings, an S3-Zero board finds out whether
 # its LEDs have their own power. If not, bright frames are dimmed from now on.
 try:
     import power_guard

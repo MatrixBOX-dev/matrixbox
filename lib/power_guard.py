@@ -4,11 +4,12 @@
 # controller board, not from a cable of their own. Those boards lose power and restart
 # when too much of the screen is lit (measured on a 2X: about 4 full rows of white).
 #
-# The power check: once per fresh install (no /power.json yet) the board lights more and
-# more of the screen in steps. Before each step it notes the step in /power.json. If the
-# board loses power, the next start finds the note: the step before it was the most the
-# board can light. The result stays in /power.json ("full" or "limited" + "budget"), so
-# the check never runs again unless the file is removed (Settings, "Check again").
+# The power check runs only when asked for (Settings, Advanced, Power, "Run power check":
+# /power.json says "requested" and the board restarts). The board lights more and more of
+# the screen in steps. Before each step it notes the step in /power.json. If the board
+# loses power, the next start finds the note: the step before it was the most the board
+# can light. The result stays in /power.json ("full" or "limited" + "budget"); without
+# the file nothing is checked and nothing is dimmed.
 #
 # The guard: on a "limited" board, every display.refresh() first measures how much light
 # the next frame has (every 4th row, rendered without showing it). A frame over the budget
@@ -42,9 +43,14 @@ def _write(d):
 
 
 def forget():
-    """Removes the result: the check runs again at the next start."""
+    """Removes the result: no check and no dimming."""
     try: os.remove(STATE)
     except OSError: pass
+
+
+def request():
+    """Settings, "Run power check": the check runs at the next start."""
+    _write({"status": "requested"})
 
 
 def _steps(total):
@@ -93,11 +99,10 @@ def _run(ls, start):
 def startup(ls, log=None):
     """Called once at start, right after the display is up. Returns the state, or None."""
     if not applies(): return None
-    try: os.stat("/settings.txt")      # the panel size is set (a fresh flash image has it)
-    except OSError: return None
     st = read_state()
+    if st is None: return None
     try:
-        if st is None:
+        if st.get("status") == "requested":
             try:
                 ls.clearscreen(lines=True)
                 ls.pcenter([("Power check", "brightwhite"), ("one moment", "white")])
@@ -113,7 +118,7 @@ def startup(ls, log=None):
                 log("Power check: the LEDs get their power through the controller. Bright screens are "
                     "dimmed to at most {} lit pixels (the board restarted at {}).".format(st["budget"], st["failed"]))
     except Exception as e:
-        # Something else went wrong (for example a read-only drive): no result, try again next start.
+        # Something else went wrong (for example a read-only drive): no result; Settings can run it again.
         print("power check:", e)
         forget()
         return None
@@ -143,6 +148,8 @@ class Guarded:
         self._rows = list(range(0, H, SAMPLE))
         self._samp = bytearray(len(self._rows) * W * 2)
         self._prev = bytearray(len(self._samp))   # the rows measured last time
+        self._zero = bytes(W * H * 2)               # fill_row leaves pixels no layer covers
+                                                    # (transparent ones) as they were: clear first
         self._frame = None          # made the first time a frame is too bright
         self._dim = 0
         self.last_load = 0
@@ -170,6 +177,7 @@ class Guarded:
         """Light of the frame refresh() would show, in white pixels."""
         np, r, W = self._np, self._r, self._W
         mv = memoryview(self._samp)
+        mv[:] = memoryview(self._zero)[:len(self._samp)]
         j = 0
         for y in self._rows:
             r.fill_row(y, mv[j:j + 2 * W])
@@ -209,6 +217,7 @@ class Guarded:
         np, r, W, H = self._np, self._r, self._W, self._H
         if self._frame is None: self._frame = bytearray(W * H * 2)
         fr = memoryview(self._frame)
+        fr[:] = self._zero
         for y in range(H):
             r.fill_row(y, fr[y * 2 * W:(y + 1) * 2 * W])
         a = np.frombuffer(self._frame, dtype=np.uint16)
