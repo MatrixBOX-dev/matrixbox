@@ -35,7 +35,7 @@ SETTLE_S = 0.1  # pause after the last flash write before the LEDs come back
 # called), every write keeps the LEDs off until HOLD_S after the last one, and the
 # LEDs come back on once, from the ampule.listen() wrapper below. Writes during
 # start-up, before that, keep the short SETTLE_S pause.
-HOLD_S = 2.0
+HOLD_S = 0.5    # tested on a 2X with a bright picture: uploads, Smooth shades, Delete
 
 _real_os = os
 _real_open = open
