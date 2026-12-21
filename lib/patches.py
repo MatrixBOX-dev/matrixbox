@@ -26,6 +26,7 @@ import load_settings
 
 
 
+
 SETTLE_S = 0.1
 
 
@@ -50,9 +51,20 @@ def _root():
  return load_screen.display.root_group
 
 
+def _panel(on):
+
+
+
+ try:
+  load_screen.display.brightness = 1.0 if on else 0.0
+ except Exception as e:
+  print("diskguard: panel", on, e)
+
+
 def _enter():
  global _depth, _was_hidden, _led_at_entry, _restore_at
  if _depth == 0:
+  _panel(False)
   try:
    if _restore_at is None:
     _was_hidden = _root().hidden
@@ -76,6 +88,7 @@ def _restore():
   load_screen.display.refresh()
  except Exception as e:
   print("diskguard: restore failed:", e)
+ _panel(True)
 
 
 def _leave():
@@ -209,3 +222,11 @@ builtins.open = _open_hook
 _guarded_os = _GuardedOs()
 sys.modules["os"] = _guarded_os
 __main__.os = _guarded_os
+
+
+for _m in list(sys.modules.values()):
+ try:
+  if getattr(_m, "os", None) is _real_os:
+   _m.os = _guarded_os
+ except Exception:
+  pass

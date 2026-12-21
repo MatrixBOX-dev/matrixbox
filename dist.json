@@ -19,7 +19,7 @@
   "lib/js_code.py": 19833,
   "lib/load_screen.py": 14037,
   "lib/load_settings.py": 5659,
-  "lib/patches.py": 3060,
+  "lib/patches.py": 3368,
   "lib/power_guard.py": 6534,
   "lib/system_css.py": 18986,
   "lib/updater.py": 4128,
@@ -30,7 +30,7 @@
   "repository.txt": 575,
   "safemode.py": 887,
   "system_prompt.md": 11881,
-  "v1.053": 16110
+  "v1.054": 16396
  },
- "source": "c01184f231dc3fd18fb4085fbb4e2fc1911de443"
+ "source": "e039446d04ab4ab42c58c0b232ffe85c703184a7"
 }
