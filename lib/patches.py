@@ -35,7 +35,7 @@ SETTLE_S = 0.1
 
 
 
-HOLD_S = 2.0
+HOLD_S = 0.5
 
 _real_os = os
 _real_open = open
