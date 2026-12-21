@@ -1,5 +1,5 @@
 from __main__ import *
-import digitalio, board
+import digitalio, board, sys
 def time_button():
     return 1 - button.value
 
@@ -10,6 +10,17 @@ _long_threshold = 0.8  # seconds held before counted as long press
 _noise_threshold = 0.04  # presses shorter than this are treated as noise
 
 def check_if_button_pressed(strict=True):
+    # 0 nothing, 1 a short press, 2 a hold. During the off hours of the display schedule
+    # (lib/screen_schedule.py) a press only switches the display on: the app is not told.
+    b = _read_button(strict)
+    if b:
+        try:
+            s = sys.modules.get("screen_schedule")
+            if s and s.wake(): return 0
+        except Exception as e: print("schedule:", e)
+    return b
+
+def _read_button(strict=True):
     global _btn_state, _btn_time, _release_time
     if settings.get("enable_button", 1) == 0:
         return 0

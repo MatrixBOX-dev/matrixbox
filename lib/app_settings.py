@@ -664,7 +664,11 @@ def poll():
         _pair_end()
         return
     if not _pair["shown"] and not _running():
-        import load_screen
+        import load_screen, sys
+        try:
+            s = sys.modules.get("screen_schedule")      # off hours of the display schedule: the code must be seen
+            if s: s.wake()
+        except Exception as e: print("schedule:", e)
         load_screen.clearscreen(lines=True)
         load_screen.pcenter([("Pairing code", "brightwhite"), (_pair["code"], "orange")])
         _pair["shown"] = True

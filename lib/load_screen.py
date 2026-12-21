@@ -196,6 +196,11 @@ def init_display(bit_depth=None, _fallback=False):
         _last_geometry = _geometry()
         display = _guard(display)
         _sync_dependent_modules()
+        # Off hours of the display schedule (lib/screen_schedule.py): the new panel stays off.
+        try:
+            _sch = sys.modules.get("screen_schedule")
+            if _sch: _sch.rebuilt()
+        except Exception as e: print("schedule:", e)
     except Exception as e:
         # Hot reinit is best-effort -- if the matrix/display can't be rebuilt
         # cleanly (e.g. a board quirk releasing pins), fall back to the old
