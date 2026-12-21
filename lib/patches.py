@@ -4,7 +4,9 @@ import os
 import sys
 import time
 import __main__
+import ampule
 import load_screen
+import load_settings
 
 # Disk-write guard. Every write-capable operation runs inside a "quiet" section:
 # the LED panel is blanked before the write starts and restored only after the
@@ -25,12 +27,21 @@ import load_screen
 # changes) and a captured reference would point at a stale, offscreen object.
 
 SETTLE_S = 0.1  # pause after the last flash write before the LEDs come back
+# Writes made while a web request is handled (uploads in chunks, settings saved on
+# every option change) come in bursts. Switching the LEDs back on after each one
+# made the panel flash and, with a bright image on a large panel, could reset the
+# board. Those writes keep the LEDs off until HOLD_S after the last one, and the
+# LEDs come back on once, from the ampule.listen() wrapper below.
+HOLD_S = 2.0
 
 _real_os = os
 _real_open = open
 
 _depth = 0
 _was_hidden = False
+_led_at_entry = False
+_in_request = 0
+_restore_at = None   # time.monotonic() when held-off LEDs come back on
 
 
 def _root():
@@ -38,10 +49,13 @@ def _root():
 
 
 def _enter():
-    global _depth, _was_hidden
+    global _depth, _was_hidden, _led_at_entry, _restore_at
     if _depth == 0:
         try:
-            _was_hidden = _root().hidden
+            if _restore_at is None:      # LEDs not already held off by an earlier write
+                _was_hidden = _root().hidden
+                _led_at_entry = load_settings.led_off
+            _restore_at = None
             _root().hidden = True
             load_screen.display.refresh()
         except Exception as e:
@@ -49,18 +63,30 @@ def _enter():
     _depth += 1
 
 
+def _restore():
+    global _restore_at
+    _restore_at = None
+    try:
+        hidden = _was_hidden
+        if load_settings.led_off != _led_at_entry:   # LED button pressed meanwhile: it decides
+            hidden = load_settings.led_off
+        _root().hidden = hidden
+        load_screen.display.refresh()
+    except Exception as e:
+        print("diskguard: restore failed:", e)
+
+
 def _leave():
-    global _depth
+    global _depth, _restore_at
     if _depth <= 0:
         return
     _depth -= 1
     if _depth == 0:
-        time.sleep(SETTLE_S)
-        try:
-            _root().hidden = _was_hidden
-            load_screen.display.refresh()
-        except Exception as e:
-            print("diskguard: restore failed:", e)
+        if _in_request:
+            _restore_at = time.monotonic() + HOLD_S
+        else:
+            time.sleep(SETTLE_S)
+            _restore()
 
 
 class _Quiet:
@@ -145,7 +171,22 @@ class _GuardedOs:
             return _real_os.rename(old, new)
 
 
+_real_listen = ampule.listen
+
+
+def _listen(*args, **kwargs):
+    global _in_request
+    _in_request += 1
+    try:
+        return _real_listen(*args, **kwargs)
+    finally:
+        _in_request -= 1
+        if _restore_at is not None and _depth == 0 and time.monotonic() >= _restore_at:
+            _restore()
+
+
 print("Patching disk writes")
+ampule.listen = _listen
 builtins.open = _open_hook
 _guarded_os = _GuardedOs()
 sys.modules["os"] = _guarded_os
