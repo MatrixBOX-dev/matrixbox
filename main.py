@@ -15,7 +15,7 @@ try:
     import power_guard
     _power = power_guard.startup(load_screen, load_settings.log_error)
     if _power and _power.get("status") == "limited":
-        load_screen.set_power_budget(_power["budget"])
+        load_screen.set_power_budget(power_guard.budget(_power, load_screen.matrix.width, load_screen.matrix.height))
         display = load_screen.display   # (this file's copy; web_interface takes it from here)
 except Exception as e:
     print("power_guard:", e)
