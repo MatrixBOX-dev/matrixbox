@@ -173,6 +173,16 @@ class _GuardedOs:
    return _real_os.rename(old, new)
 
 
+def defer(hidden):
+
+
+ global _was_hidden
+ if _depth == 0 and _restore_at is None:
+  return False
+ _was_hidden = hidden
+ return True
+
+
 def tick():
 
 
