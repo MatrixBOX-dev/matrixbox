@@ -93,6 +93,13 @@ def _draw_progress(current, total, filename, error=False, label="installing"):
             pset(px, py, 7)
     # Draw label on line 0 LAST (line=0 auto-refreshes, showing complete frame)
     pprint(label + " " + str(current) + "/" + str(total), 0, color="brightwhite", _clearscreen=False)
+    # A folder made for the app blanks the LEDs for a while (disk-write guard): no web
+    # request runs during the download to turn them back on, so the bar does it.
+    try:
+        import patches
+        patches.tick()
+    except Exception as e:
+        print("progress:", e)
 
 
 def _bootstrapper_urls(app):

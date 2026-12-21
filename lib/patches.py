@@ -27,11 +27,13 @@ import load_settings
 # changes) and a captured reference would point at a stale, offscreen object.
 
 SETTLE_S = 0.1  # pause after the last flash write before the LEDs come back
-# Writes made while a web request is handled (uploads in chunks, settings saved on
-# every option change) come in bursts. Switching the LEDs back on after each one
-# made the panel flash and, with a bright image on a large panel, could reset the
-# board. Those writes keep the LEDs off until HOLD_S after the last one, and the
-# LEDs come back on once, from the ampule.listen() wrapper below.
+# Writes come in bursts (uploads in chunks, settings saved on every option change,
+# an app saving its state in its own loop after a web request). Switching the LEDs
+# back on after each one made the panel flash and, with a bright image on a large
+# panel, could reset the board. Once the board is running (ampule.listen() has been
+# called), every write keeps the LEDs off until HOLD_S after the last one, and the
+# LEDs come back on once, from the ampule.listen() wrapper below. Writes during
+# start-up, before that, keep the short SETTLE_S pause.
 HOLD_S = 2.0
 
 _real_os = os
@@ -40,7 +42,7 @@ _real_open = open
 _depth = 0
 _was_hidden = False
 _led_at_entry = False
-_in_request = 0
+_running = False     # ampule.listen() has been called: the board is up
 _restore_at = None   # time.monotonic() when held-off LEDs come back on
 
 
@@ -82,7 +84,7 @@ def _leave():
         return
     _depth -= 1
     if _depth == 0:
-        if _in_request:
+        if _running:
             _restore_at = time.monotonic() + HOLD_S
         else:
             time.sleep(SETTLE_S)
@@ -171,18 +173,24 @@ class _GuardedOs:
             return _real_os.rename(old, new)
 
 
+def tick():
+    """Turns held-off LEDs back on once HOLD_S has passed since the last write. Called after
+    every ampule.listen(), and by code that draws while it runs for a long time without one
+    (the installer's progress bar)."""
+    if _restore_at is not None and _depth == 0 and time.monotonic() >= _restore_at:
+        _restore()
+
+
 _real_listen = ampule.listen
 
 
 def _listen(*args, **kwargs):
-    global _in_request
-    _in_request += 1
+    global _running
+    _running = True
     try:
         return _real_listen(*args, **kwargs)
     finally:
-        _in_request -= 1
-        if _restore_at is not None and _depth == 0 and time.monotonic() >= _restore_at:
-            _restore()
+        tick()
 
 
 print("Patching disk writes")
