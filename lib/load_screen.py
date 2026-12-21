@@ -87,26 +87,6 @@ def _geometry():
 
 _last_geometry = None
 
-# Power guard (lib/power_guard.py): on a board whose LEDs share the controller's power,
-# `display` is a stand-in that dims any frame brighter than the board can power.
-_power_budget = None
-
-def _guard(d):
-    if not _power_budget: return d
-    try:
-        import power_guard
-        return power_guard.Guarded(d, matrix, _power_budget)
-    except Exception as e:
-        print("power guard:", e)
-        return d
-
-def set_power_budget(budget):
-    """Most light the board may show, in lit white pixels (None: no limit)."""
-    global _power_budget, display
-    _power_budget = budget
-    display = _guard(getattr(display, "_r", display))
-    _sync_dependent_modules()
-
 def _sync_dependent_modules():
     # main.py, web_interface.py, filemanager.py, patches.py, cmd.py etc. all
     # grab matrix/display/window/palette/rf_group/tile_groupgroup by name
@@ -194,7 +174,6 @@ def init_display(bit_depth=None, _fallback=False):
         display.refresh()
 
         _last_geometry = _geometry()
-        display = _guard(display)
         _sync_dependent_modules()
     except Exception as e:
         # Hot reinit is best-effort -- if the matrix/display can't be rebuilt
