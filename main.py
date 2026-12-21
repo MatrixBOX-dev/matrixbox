@@ -14,7 +14,9 @@ import storage
 try:
     import power_guard
     _power = power_guard.startup(load_screen, load_settings.log_error)
-    if _power and _power.get("status") == "limited": load_screen.set_power_budget(_power["budget"])
+    if _power and _power.get("status") == "limited":
+        load_screen.set_power_budget(_power["budget"])
+        display = load_screen.display   # (this file's copy; web_interface takes it from here)
 except Exception as e:
     print("power_guard:", e)
 
