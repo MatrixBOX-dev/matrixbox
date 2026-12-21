@@ -32,6 +32,8 @@ SETTLE_S = 0.1
 
 
 
+
+
 HOLD_S = 2.0
 
 _real_os = os
@@ -40,7 +42,7 @@ _real_open = open
 _depth = 0
 _was_hidden = False
 _led_at_entry = False
-_in_request = 0
+_running = False
 _restore_at = None
 
 
@@ -82,7 +84,7 @@ def _leave():
   return
  _depth -= 1
  if _depth == 0:
-  if _in_request:
+  if _running:
    _restore_at = time.monotonic() + HOLD_S
   else:
    time.sleep(SETTLE_S)
@@ -171,18 +173,24 @@ class _GuardedOs:
    return _real_os.rename(old, new)
 
 
+def tick():
+
+
+
+ if _restore_at is not None and _depth == 0 and time.monotonic() >= _restore_at:
+  _restore()
+
+
 _real_listen = ampule.listen
 
 
 def _listen(*args, **kwargs):
- global _in_request
- _in_request += 1
+ global _running
+ _running = True
  try:
   return _real_listen(*args, **kwargs)
  finally:
-  _in_request -= 1
-  if _restore_at is not None and _depth == 0 and time.monotonic() >= _restore_at:
-   _restore()
+  tick()
 
 
 print("Patching disk writes")

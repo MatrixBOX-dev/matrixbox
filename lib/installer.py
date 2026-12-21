@@ -95,6 +95,13 @@ def _draw_progress(current, total, filename, error=False, label="installing"):
  pprint(label + " " + str(current) + "/" + str(total), 0, color="brightwhite", _clearscreen=False)
 
 
+ try:
+  import patches
+  patches.tick()
+ except Exception as e:
+  print("progress:", e)
+
+
 def _bootstrapper_urls(app):
 
  try:
