@@ -17,14 +17,22 @@
 
 
 
+
+
+
+
+
 import os, time, json
 
 STATE = "/power.json"
-SAMPLE = 4
-_WR, _WG, _WB, _WHITE = 1.0 / 31, 0.6 / 63, 0.3 / 31, 1.9
+PAIR_STEP = 4
+
+HOLD = 12
 STEPS = (64, 128, 192, 256, 320, 384, 448, 512, 640, 768, 1024, 1536, 2048, 3072, 4096, 6144)
 STEP_S = 2.0
-MARGIN = 0.8
+MARGIN = 0.4
+
+MODEL = 2
 
 
 def applies():
@@ -57,9 +65,26 @@ def _steps(total):
  return [s for s in STEPS if s < total] + [total]
 
 
-def _limited(steps, failed):
+def step_cost(n, W, H):
+
+ rows, rest = n // W, n % W
+ lit = [0] * H
+ for i in range(rows): lit[H - 1 - i] = W
+ if rest: lit[H - 1 - rows] = rest
+ half = H // 2
+ return sum((lit[y] + lit[y + half]) ** 2 for y in range(half))
+
+
+def _limited(steps, failed, W, H):
  held = steps[failed - 1] if failed > 0 else steps[0] // 2
- return {"status": "limited", "held": held, "failed": steps[failed], "budget": int(held * MARGIN)}
+ return {"status": "limited", "model": MODEL, "held": held, "failed": steps[failed],
+"budget": int(step_cost(held, W, H) * MARGIN)}
+
+
+def budget(st, W, H):
+
+ if st.get("model") == MODEL: return st["budget"]
+ return int(step_cost(int(st.get("held", 64)), W, H) * MARGIN)
 
 
 def _run(ls, start):
@@ -112,11 +137,11 @@ def startup(ls, log=None):
    st = _run(ls, 0)
   elif st.get("status") == "testing":
 
-   st = _limited(st["steps"], int(st["step"]))
+   st = _limited(st["steps"], int(st["step"]), ls.display.width, ls.display.height)
    _write(st)
    if log:
-    log("Power check: the LEDs get their power through the controller. Bright screens are "
-"dimmed to at most {} lit pixels (the board restarted at {}).".format(st["budget"], st["failed"]))
+    log("Power check: the LEDs get their power through the controller (the board restarted at {} "
+"lit pixels). Bright screens are dimmed from now on.".format(st["failed"]))
  except Exception as e:
 
   print("power check:", e)
@@ -145,13 +170,25 @@ class Guarded:
   self.budget = budget
   W, H = matrix.width, matrix.height
   self._W, self._H = W, H
-  self._rows = list(range(0, H, SAMPLE))
-  self._samp = bytearray(len(self._rows) * W * 2)
-  self._prev = bytearray(len(self._samp))
-  self._zero = bytes(W * H * 2)
+  half = H // 2
+  self._sets = []
+  for start in (0, PAIR_STEP // 2):
+   rows = []
+   for y in range(start, half, PAIR_STEP): rows += [y, y + half]
+   self._sets.append(rows)
+  self._turn = 0
+  n = len(self._sets[0])
+  self._scale = 1.0 * half / (n // 2) / 31 / 31
+  self._samp = bytearray(n * W * 2)
+  self._prev = [bytearray(len(self._samp)), bytearray(len(self._samp))]
+  self._last = [0.0, 0.0]
+  self._zrow = bytes(W * 2)
 
+  self._m31 = np.full(n * W, 31, dtype=np.uint16)
   self._frame = None
+  self._mask = None
   self._dim = 0
+  self._held = 0
   self.last_load = 0
   self.dimmed = 0
 
@@ -176,24 +213,50 @@ class Guarded:
  def load(self):
 
   np, r, W = self._np, self._r, self._W
+  t = self._turn = 1 - self._turn
+  rows = self._sets[t]
   mv = memoryview(self._samp)
-  mv[:] = memoryview(self._zero)[:len(self._samp)]
+  z = self._zrow
   j = 0
-  for y in self._rows:
-   r.fill_row(y, mv[j:j + 2 * W])
+  for y in rows:
+   row = mv[j:j + 2 * W]
+   row[:] = z
+   r.fill_row(y, row)
    j += 2 * W
-  if self._samp == self._prev: return self.last_load
-  self._prev[:] = self._samp
-  a = np.frombuffer(self._samp, dtype=np.uint16)[::2]
-  red = np.sum(np.right_shift(a, 11))
-  green = np.sum(np.bitwise_and(np.right_shift(a, 5), 63))
-  blue = np.sum(np.bitwise_and(a, 31))
-  return (red * _WR + green * _WG + blue * _WB) / _WHITE * SAMPLE * 2
+  prev = self._prev[t]
+  if self._samp == prev: return self._last[t]
+  prev[:] = self._samp
+  a = np.frombuffer(self._samp, dtype=np.uint16)
+  m31 = self._m31
+
+  p = np.bitwise_or(np.bitwise_or(np.right_shift(a, 11), np.bitwise_and(np.right_shift(a, 6), m31)),
+np.bitwise_and(a, m31))
+  p = p.reshape((len(rows), W))
+  n = np.sum(p, axis=1)
+  m = np.sum(p > 0, axis=1)
+  c = 0.0
+  for i in range(0, len(rows), 2):
+   c += (n[i] + n[i + 1]) * (m[i] + m[i + 1])
+  c *= self._scale * 31
+  self._last[t] = c
+  return c
 
  def refresh(self, *args, **kwargs):
   load = self.load()
   self.last_load = load
-  if load <= self.budget:
+  k = 0
+  while load > self.budget and k < 6:
+   load /= 2
+   k += 1
+
+  if k >= self._dim: self._held = 0
+  else:
+   self._held += 1
+   if self._held < HOLD: k = self._dim
+   else:
+    k = self._dim - 1
+    self._held = 0
+  if k == 0:
    if self._dim:
 
     global _empty
@@ -204,23 +267,28 @@ class Guarded:
     self._r.root_group = g
     self._dim = 0
    return self._r.refresh(*args, **kwargs)
-  k = 0
-  while load > self.budget and k < 5:
-   load /= 2
-   k += 1
   self._draw_dimmed(k)
   self._dim = k
   self.dimmed += 1
   return True
 
  def _draw_dimmed(self, k):
+
   np, r, W, H = self._np, self._r, self._W, self._H
   if self._frame is None: self._frame = bytearray(W * H * 2)
   fr = memoryview(self._frame)
-  fr[:] = self._zero
-  for y in range(H):
-   r.fill_row(y, fr[y * 2 * W:(y + 1) * 2 * W])
-  a = np.frombuffer(self._frame, dtype=np.uint16)
-  a = np.bitwise_and(np.right_shift(a, k), _mask(k))
-  memoryview(self._m)[:] = memoryview(a)
+  if k >= 6:
+   fr = memoryview(np.zeros(W * H, dtype=np.uint16))
+  else:
+   z = self._zrow
+   for y in range(H):
+    row = fr[y * 2 * W:(y + 1) * 2 * W]
+    row[:] = z
+    r.fill_row(y, row)
+   if self._mask is None or self._mask[0] != k:
+    self._mask = None
+    self._mask = (k, np.full(W * H, _mask(k), dtype=np.uint16))
+   a = np.frombuffer(self._frame, dtype=np.uint16)
+   fr = memoryview(np.bitwise_and(np.right_shift(a, k), self._mask[1]))
+  memoryview(self._m)[:] = fr
   self._m.refresh()
