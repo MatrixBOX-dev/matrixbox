@@ -87,6 +87,26 @@ def _geometry():
 
 _last_geometry = None
 
+
+
+_power_budget = None
+
+def _guard(d):
+ if not _power_budget: return d
+ try:
+  import power_guard
+  return power_guard.Guarded(d, matrix, _power_budget)
+ except Exception as e:
+  print("power guard:", e)
+  return d
+
+def set_power_budget(budget):
+
+ global _power_budget, display
+ _power_budget = budget
+ display = _guard(getattr(display, "_r", display))
+ _sync_dependent_modules()
+
 def _sync_dependent_modules():
 
 
@@ -174,6 +194,7 @@ def init_display(bit_depth=None, _fallback=False):
   display.refresh()
 
   _last_geometry = _geometry()
+  display = _guard(display)
   _sync_dependent_modules()
  except Exception as e:
 

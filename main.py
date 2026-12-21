@@ -11,6 +11,15 @@ import storage
 
 
 
+try:
+ import power_guard
+ _power = power_guard.startup(load_screen, load_settings.log_error)
+ if _power and _power.get("status") == "limited": load_screen.set_power_budget(_power["budget"])
+except Exception as e:
+ print("power_guard:", e)
+
+
+
 
 try:
  _to_move = load_settings.apps_to_move()
