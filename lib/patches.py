@@ -19,8 +19,9 @@ import load_settings
 # in sys.modules (for every import that runs afterwards) and in __main__ (so
 # main.py's own os calls are covered too).
 #
-# Modules that imported os before this file loaded keep the real module. Those
-# are only load_screen.py and main.py's first line, which do no file writes.
+# Modules that imported os before this file loaded (load_screen, load_settings,
+# main.py's first line) get the guarded stand-in too, at the end of this file: an
+# app's "from load_screen import *" copied load_screen's real os into the app.
 #
 # The display is looked up through load_screen at call time, not captured from
 # __main__, because the matrix is rebuilt by init_display() (e.g. bit depth
@@ -50,9 +51,20 @@ def _root():
     return load_screen.display.root_group
 
 
+def _panel(on):
+    # Switches the LED panel itself off or on (RGBMatrix: brightness 0 pauses it, any other
+    # value runs it). This works at once, whatever the display shows, and does not depend on
+    # the refresh that hides the picture.
+    try:
+        load_screen.display.brightness = 1.0 if on else 0.0
+    except Exception as e:
+        print("diskguard: panel", on, e)
+
+
 def _enter():
     global _depth, _was_hidden, _led_at_entry, _restore_at
     if _depth == 0:
+        _panel(False)
         try:
             if _restore_at is None:      # LEDs not already held off by an earlier write
                 _was_hidden = _root().hidden
@@ -76,6 +88,7 @@ def _restore():
         load_screen.display.refresh()
     except Exception as e:
         print("diskguard: restore failed:", e)
+    _panel(True)
 
 
 def _leave():
@@ -209,3 +222,11 @@ builtins.open = _open_hook
 _guarded_os = _GuardedOs()
 sys.modules["os"] = _guarded_os
 __main__.os = _guarded_os
+# Modules loaded before this file (load_screen, load_settings, ...) hold the real os, and an app's
+# "from load_screen import *" copies it into the app, past the guard (Images' os.remove on Delete).
+for _m in list(sys.modules.values()):
+    try:
+        if getattr(_m, "os", None) is _real_os:
+            _m.os = _guarded_os
+    except Exception:
+        pass
