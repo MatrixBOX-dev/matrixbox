@@ -7,20 +7,14 @@ import web_interface
 import web_components
 from __main__ import display, refresh
 def _hide_display():
- try:
-  from __main__ import display
-  display.root_group.hidden = True
- except: pass
+
+
+ pass
 
 def _show_display(msg=None, color="green"):
 
 
 
- try:
-  from __main__ import display, refresh
-  display.root_group.hidden = load_settings.led_off
-  refresh()
- except: pass
  if msg and color != "red":
   try: load_settings.notify(msg)
   except Exception as e: print(e)
@@ -70,7 +64,6 @@ def _fm_write(request):
   _hide_display()
 
   with open(path, "w") as f:
-   display.root_group.hidden = True; refresh()
    f.write(request.body)
   _show_display("Saved: " + path.split("/")[-1])
   return (200, {}, json.dumps({"ok": True}))
@@ -118,8 +111,6 @@ def _fm_upload(request):
   _hide_display()
   with open(path, "ab" if append else "wb") as f:
    f.write(data)
-  display.root_group.hidden = load_settings.led_off
-  refresh()
   return (200, {}, json.dumps({"ok": True}))
  except Exception as e:
   _show_display(str(e), "red")
