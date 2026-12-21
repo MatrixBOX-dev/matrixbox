@@ -459,7 +459,14 @@ def pcenter(rows, _refresh=True):
 
 def clearscreen(on_or_off=False, lines=False):
     global line_window, _overlays
-    display.root_group.hidden = on_or_off or load_settings.led_off
+    hidden = on_or_off or load_settings.led_off
+    # Right after a flash write the disk-write guard (patches.py) holds the LEDs off; turning
+    # them on here made the panel flicker (Images: deleting the last picture). The guard
+    # applies this state when its hold ends.
+    _guard = sys.modules.get("patches")
+    try: held = _guard is not None and _guard.defer(hidden)
+    except Exception: held = False
+    if not held: display.root_group.hidden = hidden
     if lines: 
         window.fill(0)
         line_window = []
