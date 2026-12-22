@@ -220,6 +220,9 @@ app_running = False
 # called with True to toggle and False to only ask, returns True when the screen is off.
 led_off = False
 led_hook = None
+# True while an app runs (main.py, initialize_app): a short press on the button then switches the
+# display off and on (check_button.py). On the start screen it steps through the list.
+in_app = False
 
 # Messages for the person at the web page. The navbar polls /system/perf and shows
 # each one once as a pop-up, in every app that uses the shared navbar.

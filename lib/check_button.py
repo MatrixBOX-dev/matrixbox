@@ -12,12 +12,20 @@ _noise_threshold = 0.04  # presses shorter than this are treated as noise
 def check_if_button_pressed(strict=True):
     # 0 nothing, 1 a short press, 2 a hold. During the off hours of the display schedule
     # (lib/screen_schedule.py) a press only switches the display on: the app is not told.
+    # While an app runs, a short press switches the display off and on, in every app (system
+    # 1.059): the app is not told of it, only of a hold. An app with a display switch of its own
+    # (load_settings.led_hook: Departures) still gets its short presses and does the switching.
     b = _read_button(strict)
     if b:
         try:
             s = sys.modules.get("screen_schedule")
             if s and s.wake(): return 0
         except Exception as e: print("schedule:", e)
+    if b == 1 and getattr(load_settings, "in_app", False) and not load_settings.led_hook:
+        try:
+            sys.modules["web_interface"]._led_toggle()      # the same switch as on the web page
+            return 0
+        except Exception as e: print("button led:", e)
     return b
 
 def _read_button(strict=True):

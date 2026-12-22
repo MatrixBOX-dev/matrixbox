@@ -25,7 +25,7 @@ Serial console: Connect via USB serial (default baud 115200).
   load_screen.py — pprint(), clearscreen(), refresh(), pset(), palette, fonts
   web_interface.py — css(), navbar(), header(), footer(), web routes
   ampule.py — Micro web framework (routes, requests)
-  check_button.py — check_if_button_pressed() returns 0/1/2
+  check_button.py — check_if_button_pressed() returns 2 for a long press, else 0 in an app
   load_settings.py — settings loader, app_running flag
 /lib/font_mini.py, font_small.py, font_large.py — System fonts (stay in /lib)
 /fonts/ — Shared fonts (font_compact, font_bold, font_tall, font_seg24). An app lists the ones it uses in its version file ("fonts": ["compact"]) and imports them with a fallback: try: from font_compact import font_compact / except ImportError: font_compact = font_small
@@ -102,7 +102,7 @@ while load_settings.app_running:
 - Every board size: XS 64x32, X 128x32, XL 192x32, 2X 128x64. Lay out from settings["width"]/["height"], never fixed sizes.
 - Black background, at most 4-5 colours per screen, each with one job. Orange = the one thing that matters most. Red = problem, green = good. Low default brightness.
 - At most two fonts per screen plus Mini. Text that does not fit scrolls (long lines slide back and forth); never cut words off.
-- Button: short press (1) = next view. Long press (2) MUST leave the app (load_settings.app_running = False), in every app, within about a second, also while loading or waiting: check the button often, never block the loop for long.
+- Button: a short press switches the display off and on in every app; the system does it and the app never sees it (check_if_button_pressed() returns 0), so do not use short presses. Long press (2) MUST leave the app (load_settings.app_running = False), in every app, within about a second, also while loading or waiting: check the button often, never block the loop for long.
 - Errors: one or two words on the LEDs; the reason with load_settings.notify(text, "error").
 - Web page: header("App", app=True) ... footer(); header() puts the app's name as a heading under the navbar and, at the navbar's right end, the "x" button that stops the app, so never build a title row or an exit button yourself; content in <div class="card"> with <div class="section-title">; use checkbox(), password_field() from web_components; no Save button: each setting saves itself when changed (switch/select at once, slider when let go, text field when left), sending only that setting; CSS variables (--text, --muted, --surface, --accent...) so light and dark both work; no external CSS/JS; English, plain words.
 - settings.json in the app folder (every new app): describes the settings so the phone app can show them. {"file": "<the app's settings file, a JSON object>", "sections": [{"title": "Display", "settings": [{"key": "speed", "type": "range", "label": "Scroll speed", "min": 1, "max": 5, "default": 3}]}]}. Types: switch, range, number, choice (options [[value, label]...]), text, password, colour, list, custom. Optional hint, default, show_if {"key", "equals"}. English. While the app runs, set app_settings.hook = {"get": fn() -> dict of values, "set": fn(key, value) -> None or error text} (import app_settings inside try) so changes reach the running app.

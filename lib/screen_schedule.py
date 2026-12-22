@@ -28,7 +28,8 @@
 #   GET  /system/schedule   {"ok", "on", "tz", "offset", "days", "now": [weekday, minute] or null,
 #                            "dark": the schedule keeps the display off now}
 #   POST /system/schedule   body: any of on, tz, offset, days -> the same answer
-# Apps: dark() says whether the schedule keeps the display off (to fetch nothing meanwhile);
+# Apps: dark() says whether the display is off, by the schedule or by hand (the button, the LED
+# switch), so that nothing is fetched meanwhile;
 # update() and days() change and read the schedule.
 import json, sys, time
 import ampule, load_settings
@@ -55,8 +56,8 @@ _dark = False           # the schedule keeps the panel off
 
 
 def dark():
-    """True while the schedule keeps the display off."""
-    return _dark
+    """True while the display is off: the schedule keeps it off, or it was switched off by hand."""
+    return _dark or load_settings.led_off
 
 
 def _span(text):
@@ -100,11 +101,12 @@ def _on_at(wd, m):
     return bool(y) and y[1] <= y[0] and m < y[1]
 
 
-def _panel():
+def panel():
     # Off: the panel is paused (brightness 0), whatever the app draws. On: it shows the picture again.
+    # (Called by the LED switch in web_interface.py and by main.py when an app has ended, too.)
     try:
         import load_screen
-        if _dark: load_screen.display.brightness = 0.0
+        if dark(): load_screen.display.brightness = 0.0
         else:
             p = sys.modules.get("patches")
             if p and p.holding(): return        # held off for a disk write: comes on when that ends
@@ -114,7 +116,7 @@ def _panel():
 
 def rebuilt():
     """load_screen calls this after it has built the display anew (a new panel starts switched on)."""
-    if _dark: _panel()
+    if dark(): panel()
 
 
 def _manual_on():
@@ -129,6 +131,7 @@ def _manual_on():
             load_settings.led_off = False
             load_screen.display.root_group.hidden = False
             load_screen.display.refresh()
+            panel()
     except Exception as e: print("schedule led:", e)
 
 
@@ -144,8 +147,8 @@ def _evaluate():
     if d != _dark:
         _dark = d
         print("Schedule: display", "off" if d else "on")
-        _panel()
-    elif d: _panel()                            # (a panel built anew meanwhile stays off)
+        panel()
+    elif d: panel()                             # (a panel built anew meanwhile stays off)
 
 
 def wake():
@@ -156,7 +159,7 @@ def wake():
     _woken = True
     _dark = False
     print("Schedule: display on by hand")
-    _panel()
+    panel()
     _manual_on()
     return True
 
