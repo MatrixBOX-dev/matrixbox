@@ -11,7 +11,7 @@
   "lib/ble_setup.py": 7557,
   "lib/check_button.py": 2071,
   "lib/cmd.py": 6128,
-  "lib/filemanager.py": 27928,
+  "lib/filemanager.py": 28006,
   "lib/font_large.py": 29275,
   "lib/font_mini.py": 8708,
   "lib/font_small.py": 15309,
@@ -20,7 +20,7 @@
   "lib/load_screen.py": 16108,
   "lib/load_settings.py": 5659,
   "lib/mxdraw.py": 3384,
-  "lib/patches.py": 3530,
+  "lib/patches.py": 3816,
   "lib/power_guard.py": 6534,
   "lib/screen_schedule.py": 9936,
   "lib/system_css.py": 18986,
@@ -32,7 +32,7 @@
   "repository.txt": 575,
   "safemode.py": 887,
   "system_prompt.md": 11881,
-  "v1.058": 17377
+  "v1.058": 17539
  },
- "source": "a67f2654c9a102fb3d44d17197c1ad428fbae836"
+ "source": "a0637a894ab2cf8a7106e4cdf3c4657809145b54"
 }

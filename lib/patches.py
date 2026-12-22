@@ -35,6 +35,12 @@ SETTLE_S = 0.1
 
 
 
+
+
+
+
+
+
 HOLD_S = 0.5
 
 _real_os = os
@@ -47,6 +53,7 @@ _was_hidden = False
 _led_at_entry = False
 _running = False
 _restore_at = None
+_burst = False
 
 
 def _root():
@@ -82,8 +89,9 @@ def _enter():
 
 
 def _restore():
- global _restore_at
+ global _restore_at, _burst
  _restore_at = None
+ _burst = False
  try:
   hidden = _was_hidden
   if load_settings.led_off != _led_at_entry:
@@ -213,6 +221,24 @@ def tick():
   _restore()
 
 
+def burst():
+
+
+ global _burst
+ _burst = True
+
+
+def release():
+
+
+ if _restore_at is None or _depth != 0:
+  return
+ wait = _restore_at - time.monotonic()
+ if wait > 0:
+  time.sleep(min(wait, HOLD_S))
+ _restore()
+
+
 _real_listen = ampule.listen
 
 
@@ -222,7 +248,8 @@ def _listen(*args, **kwargs):
  try:
   return _real_listen(*args, **kwargs)
  finally:
-  tick()
+  if _burst: tick()
+  else: release()
   if schedule: schedule.tick()
 
 
