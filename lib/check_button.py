@@ -15,11 +15,9 @@ _noise_threshold = 0.04
 
 
 
-
 LEAVE_S = 3
 RESTART_S = 8
 _pending = 0
-_pending_at = 0
 _leave_at = None
 _leave_n = 0
 
@@ -46,7 +44,7 @@ def _event(strict):
    load_settings.app_running = False
    _leave_at = time.monotonic() + LEAVE_S
    _leave_n = 0
-  elif not load_settings.led_hook:
+  else:
    _toggle()
    return 0
  return b
@@ -84,16 +82,10 @@ def check_if_button_pressed(strict=True):
 
 def poll():
 
- global _pending, _pending_at
+ global _pending
  if not _in_app(): return
  b = _event(True)
- now = time.monotonic()
- if b and _pending != 2:
-  _pending = b
-  _pending_at = now
- elif _pending == 1 and now - _pending_at > 1:
-  _pending = 0
-  _toggle()
+ if b: _pending = b
  if load_settings.led_off:
   try:
    import load_screen

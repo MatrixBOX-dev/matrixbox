@@ -121,12 +121,8 @@ def rebuilt():
 
 def _manual_on():
 
-
  try:
-  hook = load_settings.led_hook
-  if hook:
-   if hook(False): hook(True)
-  elif load_settings.led_off:
+  if load_settings.led_off:
    import load_screen
    load_settings.led_off = False
    load_screen.display.root_group.hidden = False
@@ -161,6 +157,7 @@ def wake():
  print("Schedule: display on by hand")
  panel()
  _manual_on()
+ load_settings.wake_app()
  return True
 
 

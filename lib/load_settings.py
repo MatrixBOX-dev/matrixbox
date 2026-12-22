@@ -218,8 +218,16 @@ app_running = False
 
 
 
+
+
 led_off = False
-led_hook = None
+wake_hook = None
+
+def wake_app():
+ try: return bool(wake_hook and wake_hook())
+ except Exception as e: print("wake_hook:", e)
+ return False
+
 
 
 in_app = False

@@ -24,28 +24,22 @@ unlock = """<button type="button" class="btn btn-full btn-warning" onclick="fetc
 _schedule = sys.modules.get("screen_schedule")
 
 
-
 def _led_is_off():
  if _schedule and _schedule.dark(): return True
- hook = load_settings.led_hook
- if hook:
-  try: return bool(hook(False))
-  except Exception as e: print("led_hook:", e)
  return load_settings.led_off
 
 def _led_toggle():
 
 
  if _schedule and _schedule.wake(): return False
- hook = load_settings.led_hook
- if hook:
-  try: return bool(hook(True))
-  except Exception as e: print("led_hook:", e)
+
+ if not load_settings.led_off and load_settings.wake_app(): return False
  load_settings.led_off = not load_settings.led_off
  load_screen.display.root_group.hidden = load_settings.led_off
  load_screen.display.refresh()
 
  if _schedule: _schedule.panel()
+ if not load_settings.led_off: load_settings.wake_app()
  return load_settings.led_off
 
 def _get_installed_apps():

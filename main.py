@@ -350,7 +350,7 @@ def initialize_app():
   except: pass
   autostart = False
 
-  load_settings.led_hook = None
+  load_settings.wake_hook = None
   load_settings.led_off = False
 
   try: sys.modules["app_settings"].hook = None
