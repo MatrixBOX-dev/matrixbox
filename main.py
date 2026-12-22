@@ -8,6 +8,7 @@ from load_screen import *
 from check_button import *
 import patches
 import storage
+import mxdraw
 
 # Power check (lib/power_guard.py): when asked for in Settings, an S3-Zero board finds out whether
 # its LEDs have their own power. If not, bright frames are dimmed from now on.
@@ -51,7 +52,7 @@ _LOGO_BAND_H = 12
 _LOGO_DROP = (-9, -5, -2, 0, 1, 0)  # BOX letter y-offsets while falling; the 1 px overshoot settles
 _LOGO_STAGGER = 4                   # frames between one BOX letter starting its drop and the next
 _LOGO_SLIDE = 8                     # frames for "Matrix" to slide in from the left
-_LOGO_FRAME_S = 0.05
+_LOGO_FRAME_MS = 36                 # one frame of the intro, drawing included (22 frames: 0.8 s)
 _LOGO_MATRIX_COLOR = 2              # brightwhite
 _LOGO_BOX_COLOR = 11                # orange (palette index, matches the website)
 _LOGO_RO_COLOR = 4                  # red
@@ -107,34 +108,13 @@ def _logo_dot():
     win = load_screen.window
     if 0 <= px < win.width and 0 <= py < win.height: win[px, py] = _LOGO_RO_COLOR
 
-def _logo_glyph(ch, x, y, font, color):
-    # Same bit convention as load_screen.pprint(); returns the glyph advance.
-    win = load_screen.window
-    if ch not in font:
-        return 3
-    g = font[ch]
-    gw = g[0]
-    for w in range(gw):
-        px = x + w
-        if not 0 <= px < win.width:
-            continue
-        for h in range(font["fontheight"]):
-            py = y + h
-            bits = g[h + 1]
-            if isinstance(bits, int) and 0 <= py < win.height and (bits >> (gw - w)) & 1:
-                win[px, py] = color
-    return gw
-
 def _logo_text(text, x, y, font, color):
-    for ch in text:
-        x += _logo_glyph(ch, x, y, font, color)
+    mxdraw.text(load_screen.window, text, x, y, color, font)
 
 def _logo_clear():
     # Starts at row 0: the drop frames draw letters up into row 0, and nothing else would clear it.
     win = load_screen.window
-    for y in range(0, _LOGO_BAND_TOP + _LOGO_BAND_H):
-        for x in range(win.width):
-            win[x, y] = 0
+    mxdraw.rect(win, 0, 0, win.width, _LOGO_BAND_TOP + _LOGO_BAND_H, 0)
 
 def logo_static():
     """The logo as it sits on rows 1-2 once the intro is over."""
@@ -161,6 +141,8 @@ def logo_intro():
         x += fl[ch][0]
     drop_start = _LOGO_SLIDE  # BOX starts dropping once "Matrix" has landed
     total = drop_start + (len(letters) - 1) * _LOGO_STAGGER + len(_LOGO_DROP)
+    logo_static()               # makes the letter bitmaps now (not shown), so every frame is quick
+    due = time.monotonic_ns()
     for f in range(total):
         _logo_clear()
         if f < _LOGO_SLIDE:
@@ -174,11 +156,13 @@ def logo_intro():
             if step < 0:
                 continue
             dy = _LOGO_DROP[step] if step < len(_LOGO_DROP) else 0
-            _logo_glyph(ch, lx, by + dy, fl, color)
+            _logo_text(ch, lx, by + dy, fl, color)
         load_screen.display.refresh()
         if check_if_button_pressed():
             break
-        time.sleep(_LOGO_FRAME_S)
+        due += _LOGO_FRAME_MS * 1000000
+        wait = due - time.monotonic_ns()
+        if wait > 0: time.sleep(wait / 1000000000)
     logo_static()
     # Always push the final state to the panel: a skipped intro would otherwise
     # stay on its last mid-drop frame until the home screen next refreshes.
