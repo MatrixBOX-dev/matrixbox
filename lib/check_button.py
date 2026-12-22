@@ -1,5 +1,5 @@
 from __main__ import *
-import digitalio, board, sys
+import digitalio, board, sys, time, microcontroller, load_settings
 def time_button():
     return 1 - button.value
 
@@ -9,16 +9,89 @@ _release_time = 0
 _long_threshold = 0.8  # seconds held before counted as long press
 _noise_threshold = 0.04  # presses shorter than this are treated as noise
 
-def check_if_button_pressed(strict=True):
-    # 0 nothing, 1 a short press, 2 a hold. During the off hours of the display schedule
-    # (lib/screen_schedule.py) a press only switches the display on: the app is not told.
+# While an app runs, the system decides what the button does, also in an app that never looks at it
+# (system 1.059). poll() runs after every ampule.listen() (patches.py) and reads the button too.
+#   short press: the display goes off and on. The app is not told.
+#   hold:        the app is told (2) and load_settings.app_running is False. An app that is still
+#                running LEAVE_S later is ended with SystemExit, out of its next listen() or check;
+#                one that catches that too is ended by a restart of the board, RESTART_S after it.
+LEAVE_S = 3
+RESTART_S = 8
+_pending = 0        # a hold seen by poll() that the app has not asked for yet
+_leave_at = None    # when an app that was told to leave is ended
+_leave_n = 0        # how often it has come by since then
+
+def _in_app():
+    return getattr(load_settings, "in_app", False)
+
+def _toggle():
+    try: sys.modules["web_interface"]._led_toggle()      # the same switch as on the web page
+    except Exception as e: print("button led:", e)
+
+def _event(strict):
+    # Reads the button, does the system's part, returns what the app is to be told.
+    global _leave_at, _leave_n
     b = _read_button(strict)
     if b:
+        # During the off hours of the display schedule (lib/screen_schedule.py) a press only
+        # switches the display on.
         try:
             s = sys.modules.get("screen_schedule")
             if s and s.wake(): return 0
         except Exception as e: print("schedule:", e)
+    if b and _in_app():
+        if b == 2:
+            load_settings.app_running = False
+            _leave_at = time.monotonic() + LEAVE_S
+            _leave_n = 0
+        else:
+            _toggle()
+            return 0
     return b
+
+def _end_app():
+    # Ends an app that has not left by itself after a hold.
+    global _leave_n
+    if _leave_at is None: return
+    _leave_n += 1
+    late = time.monotonic() - _leave_at
+    if late < 0 or _leave_n < 3: return
+    if late > RESTART_S and not time_button():     # (a button still down at start unlocks the drive)
+        try: load_settings.log_error("An app did not close when the button was held: the board restarted")
+        except Exception: pass
+        microcontroller.reset()
+    print("Button: the app is ended by the system")
+    raise SystemExit
+
+def app_done():
+    """main.py, when an app has ended: nothing of it is left for the next one."""
+    global _pending, _leave_at
+    _pending = 0
+    _leave_at = None
+
+def check_if_button_pressed(strict=True):
+    # 0 nothing, 1 a short press (only on the start screen), 2 a hold
+    global _pending
+    b = _event(strict)
+    if _in_app():
+        if _pending:
+            if not b: b = _pending
+            _pending = 0
+        if not b: _end_app()
+    return b
+
+def poll():
+    """After every ampule.listen() (patches.py): the button works in an app that does not read it."""
+    global _pending
+    if not _in_app(): return
+    b = _event(True)
+    if b: _pending = b
+    if load_settings.led_off:                        # an app that lights the panel itself
+        try:
+            import load_screen
+            if load_screen.display.brightness: sys.modules["screen_schedule"].panel()
+        except Exception as e: print("button panel:", e)
+    if not b: _end_app()
 
 def _read_button(strict=True):
     global _btn_state, _btn_time, _release_time

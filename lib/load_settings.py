@@ -215,11 +215,22 @@ def settings():
     
 
 app_running = False
-# LED button in the web navbar. led_off: the screen was switched off from there.
-# led_hook: set by an app that switches its own screen on and off (departures);
-# called with True to toggle and False to only ask, returns True when the screen is off.
+# led_off: the display was switched off by hand: a short press on the button in an app, or the LED
+# button in the web navbar. The system does the switching in every app (web_interface._led_toggle).
+# wake_hook: set by an app that can hide its own picture (Departures, when there are no more
+# departures). A press then shows it again: called without arguments, returns True when the app
+# was asleep and has woken up.
 led_off = False
-led_hook = None
+wake_hook = None
+
+def wake_app():
+    try: return bool(wake_hook and wake_hook())
+    except Exception as e: print("wake_hook:", e)
+    return False
+
+# True while an app runs (main.py, initialize_app): a short press on the button then switches the
+# display off and on (check_button.py). On the start screen it steps through the list.
+in_app = False
 
 # Messages for the person at the web page. The navbar polls /system/perf and shows
 # each one once as a pop-up, in every app that uses the shared navbar.

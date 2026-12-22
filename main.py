@@ -306,6 +306,7 @@ def initialize_app():
         # (settings, filemanager, terminal etc.)
         ampule.routes.clear()
 
+        load_settings.in_app = True      # a short press now switches the display (check_button.py)
         import __init__
     except Exception as e:
         # The display only says that it failed; the reason goes to the web page and the log.
@@ -323,6 +324,9 @@ def initialize_app():
         # Apps leave with sys.exit(), and whatever else ends an app brings back the home screen too
         pass
     finally:
+        load_settings.in_app = False
+        try: sys.modules["check_button"].app_done()
+        except Exception as e: print("button:", e)
         # Apps that change the matrix's color bit depth (e.g. flights needs
         # 6) are expected to restore it themselves, but this is the safety
         # net for every app regardless -- a no-op if it's already 4 (and
@@ -345,8 +349,8 @@ def initialize_app():
         try: microcontroller.cpu.frequency = 160000000
         except: pass
         autostart = False
-        # The app is gone: so is its own screen switch, and the home screen shows again.
-        load_settings.led_hook = None
+        # The app is gone: so is its wake_hook, and the home screen shows again.
+        load_settings.wake_hook = None
         load_settings.led_off = False
         # ...and so is its way of taking settings changes from the phone app
         try: sys.modules["app_settings"].hook = None
@@ -362,6 +366,9 @@ def initialize_app():
         os.chdir("/")
         if not wifi.radio.connected: _menu(setup_first=True)   # no WiFi: "WiFi setup" is at hand
         render_home_screen()
+        # A display that was switched off in the app is on again on the start screen
+        try: screen_schedule.panel()
+        except Exception as e: print("panel:", e)
 
     # The phone app can ask for another app while one runs (lib/app_settings.py, /system/run):
     # it starts as soon as this one has ended.
