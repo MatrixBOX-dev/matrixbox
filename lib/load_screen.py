@@ -7,6 +7,10 @@ from font_small import font_small
 from font_large import font_large
 
 
+try: import mxdraw as _md
+except Exception: _md = None
+
+
 _cc = str(settings.get("color_correct","")).lower() not in ("","false","0")
 _sw = lambda p: [p[0],p[2],p[1],p[3],p[5],p[4]] if _cc else p
 _bit_depth = 4
@@ -196,11 +200,6 @@ def init_display(bit_depth=None, _fallback=False):
   _last_geometry = _geometry()
   display = _guard(display)
   _sync_dependent_modules()
-
-  try:
-   _sch = sys.modules.get("screen_schedule")
-   if _sch: _sch.rebuilt()
-  except Exception as e: print("schedule:", e)
  except Exception as e:
 
 
@@ -307,6 +306,26 @@ def _draw_line(win, string, lin, _c, font, _is_mini, fh, offs, clear, block, sha
    break
   chars.append((ch, glyph, gw, px))
   px += gw
+ if _md is not None:
+
+  _v = 1 << getattr(win, "bits_per_value", 4)
+  _t = 1 if shadow_color == 0 else 0
+  if block:
+   for ch, glyph, gw, px_off in chars:
+    g = _md.glyph(font, ch, shadow_color, _t, _v, fh)
+    if g is not None: _md.blit(win, g, px_off + 1, y_base + 1, _t)
+  _solid = clear and not block
+  _t = 1 if _c == 0 else 0
+  for ch, glyph, gw, px_off in chars:
+   if isinstance(glyph[1], int):
+    if _solid: g = _md.glyph(font, ch, _c, 0, _v, fh)
+    else: g = _md.glyph(font, ch, _c, _t, _v, fh)
+    if g is not None: _md.blit(win, g, px_off, y_base, None if _solid else _t)
+   else:
+    for w in range(gw):
+     for h in range(fh):
+      win[w + px_off, h + offs] = int(glyph[h + 1][w])
+  return
 
  if block:
   for ch, glyph, gw, px_off in chars:
@@ -343,6 +362,9 @@ def _clear_row_remainder(win, text_px_width, lin, fh, offs):
  y_base = (6 * lin) + offs
  x_start = text_px_width
  x_end = min(win.width, settings["width"])
+ if _md is not None:
+  _md.rect(win, x_start, y_base, x_end, y_base + fh, 0)
+  return
  for x in range(x_start, x_end):
   for h in range(fh):
    win[x, y_base + h] = 0
@@ -355,6 +377,7 @@ def _clear_row_remainder(win, text_px_width, lin, fh, offs):
 
 def scroll_line(new_text, line_num=-1, color="yellow"):
 
+ global line_window
  _font = font_mini
  fh = _font["fontheight"]
  max_lines = int(5 * (display.height // 32))
@@ -363,6 +386,19 @@ def scroll_line(new_text, line_num=-1, color="yellow"):
  w = display.width
  _c = color if isinstance(color, int) else _color_map.get(color, 5)
  new_lower = new_text.lower()
+ if _md is not None and w > 0:
+
+  src = displayio.Bitmap(w, fh, 16)
+  _md.text(src, "".join([ch if ch in _font else "_" for ch in new_lower]), 0, 0, _c, _font, cut=True, height=fh)
+  for frame in range(8):
+   for x in range(frame, w, 8):
+    _md.blit(window, src, x, y_base, x1=x, x2=x + 1)
+   display.refresh()
+   time.sleep(0.02)
+  while len(line_window) <= lin:
+   line_window.append("")
+  line_window[lin] = new_text
+  return
  cols = []
  for ch in new_lower:
   if ch not in _font: ch = "_"
@@ -380,7 +416,6 @@ def scroll_line(new_text, line_num=-1, color="yellow"):
     window[x, y_base + hi] = cols[x][hi] if x < len(cols) else 0
   display.refresh()
   time.sleep(0.02)
- global line_window
  while len(line_window) <= lin:
   line_window.append("")
  line_window[lin] = new_text
@@ -396,6 +431,22 @@ def roll_line(new_text, old_text="", line_num=-1, color="yellow", step=1):
  y_base = (6 * lin) + 1
  w = display.width
  _c = color if isinstance(color, int) else _color_map.get(color, 5)
+ if _md is not None:
+
+  _o = "".join([ch if ch in _font else "_" for ch in old_text.lower()])
+  _n = "".join([ch if ch in _font else "_" for ch in new_text.lower()])
+  n = min(w, max(_md.text_w(_o, _font), _md.text_w(_n, _font)))
+  strip = None
+  if n > 0:
+   strip = displayio.Bitmap(n, 2 * fh + 1, 16)
+   _md.text(strip, _o, 0, 0, _c, _font, cut=True, height=fh)
+   _md.text(strip, _n, 0, fh + 1, _c, _font, cut=True, height=fh)
+  f = 0
+  while f < fh + 1:
+   f = min(fh + 1, f + step)
+   if strip is not None: _md.blit(window, strip, 0, y_base, y1=f, y2=f + fh)
+   display.refresh()
+  return
  def _cols(text):
   out = []
   for ch in text.lower():
@@ -432,7 +483,9 @@ def position_dots(index, count, line_num=-1, color="brightwhite", others="orange
  if y >= display.height: return
  _on = color if isinstance(color, int) else _color_map.get(color, 5)
  _off = others if isinstance(others, int) else _color_map.get(others, 5)
- for x in range(w): window[x, y] = 0
+ if _md is not None: _md.rect(window, 0, y, w, y + 1, 0)
+ else:
+  for x in range(w): window[x, y] = 0
  if count < 2: return
  count = min(count, (w - 2) // 2)
  for i in range(count):

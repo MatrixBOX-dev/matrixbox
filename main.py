@@ -329,6 +329,9 @@ def initialize_app():
 
   init_display(bit_depth=4)
 
+  try: sys.modules["mxdraw"].clear()
+  except Exception: pass
+
 
 
 
@@ -476,14 +479,6 @@ autostart = settings["autostart"]
 screensaver_app = settings.get("screensaver", "starcloud")
 wifi.radio.tx_power = float(settings["wifi_power"])
 
-
-
-screen_schedule = None
-try:
- import screen_schedule
- patches.schedule = screen_schedule
-except Exception as e: print("screen_schedule:", e)
-
 from web_interface import *
 import wlan
 _pair_poll = None
@@ -544,8 +539,7 @@ while 1:
    wlan.setup_tick(setup_open)
    wlan.close_setup_network(setup_open)
 
-   if load_settings.led_off or (_updater and _updater.busy()) or (screen_schedule and screen_schedule.dark()):
-    screensaver = time.monotonic()
+   if load_settings.led_off or (_updater and _updater.busy()): screensaver = time.monotonic()
    if screensaver_app and time.monotonic() > screensaver + 60:
     try: load_settings.app_running = screensaver_app
     except Exception as e: pprint(e)

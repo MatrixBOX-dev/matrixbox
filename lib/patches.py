@@ -40,8 +40,6 @@ HOLD_S = 0.5
 _real_os = os
 _real_open = open
 
-schedule = None
-
 _depth = 0
 _was_hidden = False
 _led_at_entry = False
@@ -57,9 +55,7 @@ def _panel(on):
 
 
 
-
  try:
-  if on and schedule and schedule.dark(): return
   load_screen.display.brightness = 1.0 if on else 0.0
  except Exception as e:
   print("diskguard: panel", on, e)
@@ -200,11 +196,6 @@ def defer(hidden):
  return True
 
 
-def holding():
-
- return _depth > 0 or _restore_at is not None
-
-
 def tick():
 
 
@@ -223,7 +214,6 @@ def _listen(*args, **kwargs):
   return _real_listen(*args, **kwargs)
  finally:
   tick()
-  if schedule: schedule.tick()
 
 
 print("Patching disk writes")

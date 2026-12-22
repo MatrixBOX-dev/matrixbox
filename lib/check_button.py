@@ -1,5 +1,5 @@
 from __main__ import *
-import digitalio, board, sys
+import digitalio, board
 def time_button():
  return 1 - button.value
 
@@ -10,17 +10,6 @@ _long_threshold = 0.8
 _noise_threshold = 0.04
 
 def check_if_button_pressed(strict=True):
-
-
- b = _read_button(strict)
- if b:
-  try:
-   s = sys.modules.get("screen_schedule")
-   if s and s.wake(): return 0
-  except Exception as e: print("schedule:", e)
- return b
-
-def _read_button(strict=True):
  global _btn_state, _btn_time, _release_time
  if settings.get("enable_button", 1) == 0:
   return 0
