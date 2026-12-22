@@ -28,11 +28,11 @@
   "lib/web_components.py": 3717,
   "lib/web_interface.py": 66081,
   "lib/wlan.py": 19048,
-  "main.py": 14436,
+  "main.py": 14160,
   "repository.txt": 575,
   "safemode.py": 887,
   "system_prompt.md": 12161,
-  "v1.059": 18204
+  "v1.060": 18321
  },
- "source": "96e85bce2d455ec4ee8ee525066eb6bc3497908a"
+ "source": "6457c1cc965200fd1c09da552cbbce22d5d9db86"
 }
