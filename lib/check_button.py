@@ -1,17 +1,100 @@
 from __main__ import *
-import digitalio, board, sys, time, microcontroller, load_settings
-def time_button():
-    return 1 - button.value
+import digitalio, board, sys, time, microcontroller, supervisor, load_settings
 
-_btn_state = 0  # 0=IDLE, 1=WAIT_DEBOUNCE, 2=WAIT_LONG, 3=WAIT_RELEASE, 4=CONFIRM_RELEASE
-_btn_time = 0
-_release_time = 0
-_long_threshold = 0.8  # seconds held before counted as long press
-_noise_threshold = 0.04  # presses shorter than this are treated as noise
+# The board scans the button by itself in the background (keypad) and notes when it went down and up,
+# so a press is not missed, and a double press not misread, while an app is busy (a download, a slow
+# drawing). All times are supervisor.ticks_ms(); they start over after six days (_diff).
+_long_ms = 800      # held this long counts as a hold
+_noise_ms = 40      # shorter presses are noise, and so are shorter gaps in a press
+_bounce_ms = 60     # a release counts when the button has stayed up this long
+_double_ms = 350    # a second press this soon after the first release makes it a double press
+
+_down_at = None     # when the press going on (or just released) began
+_up_at = None       # when it was released; None while the button is down
+_held = False       # this press has been reported as a hold already
+_short_at = None    # a short press that may become a double press: when it was released
+_got = []           # what has been pressed and not been asked for yet: 1 short, 2 hold, 3 double
+
+def _diff(a, b): return ((a - b + 0x10000000) & 0x1fffffff) - 0x10000000
+
+def _double_on():
+    return getattr(load_settings, "in_app", False) and getattr(load_settings, "double_hook", None) is not None
+
+def _settle():
+    # The press is over: what was it?
+    global _down_at, _up_at, _held, _short_at
+    if _down_at is None or _up_at is None: return
+    ms, up, held = _diff(_up_at, _down_at), _up_at, _held
+    _down_at = _up_at = None
+    _held = False
+    if held or ms < _noise_ms: return
+    if ms >= _long_ms:
+        _short_at = None
+        _got.append(2)
+    elif _short_at is not None:
+        _short_at = None
+        _got.append(3)
+    elif _double_on(): _short_at = up
+    else: _got.append(1)
+
+def _edge(down, t):
+    # The button went down or up at the time t.
+    global _down_at, _up_at, _short_at
+    if not down:
+        if _down_at is not None and _up_at is None: _up_at = t
+        return
+    if _down_at is not None:
+        if _up_at is None: return
+        if _diff(t, _up_at) < _bounce_ms:       # a bounce: still the same press
+            _up_at = None
+            return
+        _settle()
+    if _short_at is not None and _diff(t, _short_at) > _double_ms:
+        _short_at = None
+        _got.append(1)
+    _down_at = t
+
+def _scan():
+    # Takes in what the button has done since the last look.
+    global _held, _short_at
+    if _keys:
+        if _keys.events.overflowed:             # (64 changes without a look: start afresh)
+            _keys.events.clear()
+            _forget()
+            _keys.reset()
+        while True:
+            e = _keys.events.get()
+            if not e: break
+            _edge(e.pressed, e.timestamp)
+    else: _edge(not _pin.value, supervisor.ticks_ms())
+    now = supervisor.ticks_ms()
+    if _up_at is not None:
+        if _diff(now, _up_at) >= _bounce_ms: _settle()
+    elif _down_at is not None and not _held and _diff(now, _down_at) >= _long_ms:
+        _held = True
+        _short_at = None
+        _got.append(2)
+    if _down_at is None and _short_at is not None and _diff(now, _short_at) > _double_ms:
+        _short_at = None
+        _got.append(1)
+
+def _forget():
+    global _down_at, _up_at, _held, _short_at
+    _down_at = _up_at = _short_at = None
+    _held = False
+    _got.clear()
+
+def time_button():
+    # 1 while the button is down
+    _scan()
+    return 1 if _down_at is not None and _up_at is None else 0
 
 # While an app runs, the system decides what the button does, also in an app that never looks at it
 # (system 1.059). poll() runs after every ampule.listen() (patches.py) and reads the button too.
 #   short press: the display goes off and on. The app is not told.
+#   double press: an app that has set load_settings.double_hook gets it called (system 1.061). In
+#                other apps two quick presses are short presses. While the display is off, a double
+#                press only switches it on. A short press waits _double_ms in an app with a hook.
 #   hold:        the app is told (2) and load_settings.app_running is False. An app that is still
 #                running LEAVE_S later is ended with SystemExit, out of its next listen() or check;
 #                one that catches that too is ended by a restart of the board, RESTART_S after it.
@@ -45,7 +128,8 @@ def _event(strict):
             _leave_at = time.monotonic() + LEAVE_S
             _leave_n = 0
         else:
-            _toggle()
+            if b == 1 or load_settings.led_off: _toggle()
+            elif not load_settings.wake_app(): load_settings.double_press()
             return 0
     return b
 
@@ -94,64 +178,44 @@ def poll():
     if not b: _end_app()
 
 def _read_button(strict=True):
-    global _btn_state, _btn_time, _release_time
+    # 0 nothing, 1 short, 2 hold, 3 double. Of several presses made while the app was busy the last
+    # one counts, but a hold always does. (strict: no longer used, kept for apps that pass it)
+    _scan()
     if settings.get("enable_button", 1) == 0:
+        _got.clear()
         return 0
-    now = time.monotonic()
-    pressed = time_button()
-
-    if _btn_state == 0:
-        if pressed:
-            _btn_time = now
-            _btn_state = 1
-        return 0
-
-    if _btn_state == 1:  # noise filter on press
-        if strict and now - _btn_time < _noise_threshold:
-            return 0  # too short — wait
-        if not pressed:
-            _btn_state = 0  # gone within noise window — discard
-            return 0
-        _btn_state = 2  # held long enough to be real — proceed
-        return 0
-
-    if _btn_state == 2:  # waiting for long threshold
-        if now - _btn_time >= _long_threshold:
-            _btn_state = 3
-            return 2
-        if not pressed:
-            # don't immediately fire - debounce the release too
-            _release_time = now
-            _btn_state = 4
-        return 0
-
-    if _btn_state == 3:  # wait for release after long press
-        if not pressed:
-            _btn_state = 0
-        return 0
-
-    if _btn_state == 4:  # confirm release (debounce)
-        if pressed:
-            _btn_state = 2  # bounce - still holding
-            return 0
-        if now - _release_time >= debounce_delay:
-            _btn_state = 0
-            return 1
-        return 0
-
-    return 0
-    
-    
+    if not _got: return 0
+    b = 2 if 2 in _got else _got[-1]
+    _got.clear()
+    return b
 
 if "S2" in os.uname().machine:  # Träskylt:
     use_pin = board.IO14
     if "16" in os.listdir(): use_pin = board.IO16
-    button = digitalio.DigitalInOut(use_pin)
-elif "N16" in os.uname().machine: button = digitalio.DigitalInOut(board.GPIO4)
-
-else: button = digitalio.DigitalInOut(board.RX) # RX-pinnen för ena
+elif "N16" in os.uname().machine: use_pin = board.GPIO4
+else: use_pin = board.RX # RX-pinnen för ena
+button = digitalio.DigitalInOut(use_pin)
 button.direction = digitalio.Direction.INPUT
 button.pull = digitalio.Pull.UP
+
+class _Button:
+    # What apps know as "button": .value is False while it is down, as for the pin itself.
+    @property
+    def value(self): return not time_button()
+
+_pin = button
+_keys = None
+if not button.value: _edge(True, supervisor.ticks_ms())     # down already (boot.py: unlocks the drive)
+try: import keypad
+except ImportError: keypad = None       # (the simulator) the pin is read at every look instead
+if keypad:
+    button.deinit()
+    _keys = keypad.Keys((use_pin,), value_when_pressed=False, pull=True)
+    button = _Button()
+    if _down_at is not None:
+        # Let go before the first scan? Then no release would ever be noted.
+        time.sleep(0.05)
+        if not len(_keys.events): _forget()
 
 if "S2" in os.uname().machine:  gbutton = digitalio.DigitalInOut(board.IO17) # Träskylt:
 elif "N16" in os.uname().machine: gbutton = digitalio.DigitalInOut(board.GPIO5)
