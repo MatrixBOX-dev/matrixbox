@@ -35,6 +35,12 @@ SETTLE_S = 0.1  # pause after the last flash write before the LEDs come back
 # called), every write keeps the LEDs off until HOLD_S after the last one, and the
 # LEDs come back on once, from the ampule.listen() wrapper below. Writes during
 # start-up, before that, keep the short SETTLE_S pause.
+#
+# Since 1.058 the wrapper does not hand the board back to the app with the LEDs off: it
+# waits out what is left of HOLD_S and turns them on. (Departures saved a setting inside a
+# request and then fetched for many seconds without listening: the display stayed black all
+# that time.) Only a request that says more writes follow at once (burst(): a file upload
+# in pieces) still leaves the LEDs off for the next request.
 HOLD_S = 0.5    # tested on a 2X with a bright picture: uploads, Smooth shades, Delete
 
 _real_os = os
@@ -47,6 +53,7 @@ _was_hidden = False
 _led_at_entry = False
 _running = False     # ampule.listen() has been called: the board is up
 _restore_at = None   # time.monotonic() when held-off LEDs come back on
+_burst = False       # an upload in pieces is going on (burst()); over when the LEDs come back on
 
 
 def _root():
@@ -82,8 +89,9 @@ def _enter():
 
 
 def _restore():
-    global _restore_at
+    global _restore_at, _burst
     _restore_at = None
+    _burst = False
     try:
         hidden = _was_hidden
         if load_settings.led_off != _led_at_entry:   # LED button pressed meanwhile: it decides
@@ -213,6 +221,24 @@ def tick():
         _restore()
 
 
+def burst():
+    """Called by a request that is one piece of many (a file upload): the LEDs stay off between
+    the pieces, and come back on HOLD_S after the last one, as before 1.058."""
+    global _burst
+    _burst = True
+
+
+def release():
+    """Waits out what is left of HOLD_S after the last write and turns held-off LEDs back on.
+    Called after every ampule.listen(), so the app always gets the board back with the display on."""
+    if _restore_at is None or _depth != 0:
+        return
+    wait = _restore_at - time.monotonic()
+    if wait > 0:
+        time.sleep(min(wait, HOLD_S))
+    _restore()
+
+
 _real_listen = ampule.listen
 
 
@@ -222,7 +248,8 @@ def _listen(*args, **kwargs):
     try:
         return _real_listen(*args, **kwargs)
     finally:
-        tick()
+        if _burst: tick()        # pieces of an upload: on again HOLD_S after the last one
+        else: release()
         if schedule: schedule.tick()      # the display on/off schedule looks at the clock
 
 
