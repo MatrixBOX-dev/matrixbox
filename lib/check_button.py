@@ -7,9 +7,7 @@ import digitalio, board, sys, time, microcontroller, supervisor, load_settings
 _long_ms = 800      # held this long counts as a hold
 _noise_ms = 40      # shorter presses are noise, and so are shorter gaps in a press
 _bounce_ms = 60     # a release counts when the button has stayed up this long
-_double_ms = 350    # a second press this soon after the first release makes it a double press
-if (settings.get("width"), settings.get("height")) in ((64, 32), (128, 32)):
-    _double_ms = 500    # XS and X: their buttons need a little more time between the presses
+_double_ms = 500    # a second press this soon after the first release makes it a double press
 
 _down_at = None     # when the press going on (or just released) began
 _up_at = None       # when it was released; None while the button is down
