@@ -12,12 +12,20 @@ _noise_threshold = 0.04
 def check_if_button_pressed(strict=True):
 
 
+
+
+
  b = _read_button(strict)
  if b:
   try:
    s = sys.modules.get("screen_schedule")
    if s and s.wake(): return 0
   except Exception as e: print("schedule:", e)
+ if b == 1 and getattr(load_settings, "in_app", False) and not load_settings.led_hook:
+  try:
+   sys.modules["web_interface"]._led_toggle()
+   return 0
+  except Exception as e: print("button led:", e)
  return b
 
 def _read_button(strict=True):

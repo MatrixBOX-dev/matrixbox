@@ -222,6 +222,9 @@ led_off = False
 led_hook = None
 
 
+in_app = False
+
+
 
 import time as _time
 _boot_tag = str(_time.monotonic_ns() & 0xffff)

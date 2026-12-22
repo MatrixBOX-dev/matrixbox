@@ -306,6 +306,7 @@ def initialize_app():
 
   ampule.routes.clear()
 
+  load_settings.in_app = True
   import __init__
  except Exception as e:
 
@@ -323,6 +324,7 @@ def initialize_app():
 
   pass
  finally:
+  load_settings.in_app = False
 
 
 
@@ -362,6 +364,9 @@ def initialize_app():
   os.chdir("/")
   if not wifi.radio.connected: _menu(setup_first=True)
   render_home_screen()
+
+  try: screen_schedule.panel()
+  except Exception as e: print("panel:", e)
 
 
 

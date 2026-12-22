@@ -30,6 +30,7 @@
 
 
 
+
 import json, sys, time
 import ampule, load_settings
 
@@ -56,7 +57,7 @@ _dark = False
 
 def dark():
 
- return _dark
+ return _dark or load_settings.led_off
 
 
 def _span(text):
@@ -100,11 +101,12 @@ def _on_at(wd, m):
  return bool(y) and y[1] <= y[0] and m < y[1]
 
 
-def _panel():
+def panel():
+
 
  try:
   import load_screen
-  if _dark: load_screen.display.brightness = 0.0
+  if dark(): load_screen.display.brightness = 0.0
   else:
    p = sys.modules.get("patches")
    if p and p.holding(): return
@@ -114,7 +116,7 @@ def _panel():
 
 def rebuilt():
 
- if _dark: _panel()
+ if dark(): panel()
 
 
 def _manual_on():
@@ -129,6 +131,7 @@ def _manual_on():
    load_settings.led_off = False
    load_screen.display.root_group.hidden = False
    load_screen.display.refresh()
+   panel()
  except Exception as e: print("schedule led:", e)
 
 
@@ -144,8 +147,8 @@ def _evaluate():
  if d != _dark:
   _dark = d
   print("Schedule: display", "off" if d else "on")
-  _panel()
- elif d: _panel()
+  panel()
+ elif d: panel()
 
 
 def wake():
@@ -156,7 +159,7 @@ def wake():
  _woken = True
  _dark = False
  print("Schedule: display on by hand")
- _panel()
+ panel()
  _manual_on()
  return True
 
