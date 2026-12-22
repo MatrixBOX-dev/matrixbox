@@ -109,6 +109,9 @@ def _fm_upload(request):
     try:
         data = binascii.a2b_base64(request.body) if request.body else b""
         _hide_display()
+        # One piece of many: the LEDs stay off between the pieces (see burst() in lib/patches.py).
+        try: __import__("sys").modules["patches"].burst()
+        except Exception: pass
         with open(path, "ab" if append else "wb") as f:
             f.write(data)
         return (200, {}, json.dumps({"ok": True}))
