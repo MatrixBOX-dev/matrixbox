@@ -329,6 +329,9 @@ def initialize_app():
 
   init_display(bit_depth=4)
 
+  try: sys.modules["mxdraw"].clear()
+  except Exception: pass
+
 
 
 
