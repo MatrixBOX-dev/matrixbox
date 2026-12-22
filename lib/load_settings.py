@@ -230,6 +230,15 @@ def wake_app():
 
 
 
+
+double_hook = None
+
+def double_press():
+ try: double_hook()
+ except Exception as e: print("double_hook:", e)
+
+
+
 in_app = False
 
 
