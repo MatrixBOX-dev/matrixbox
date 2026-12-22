@@ -24,26 +24,22 @@ unlock = """<button type="button" class="btn btn-full btn-warning" onclick="fetc
 _schedule = sys.modules.get("screen_schedule")
 
 
-
 def _led_is_off():
  if _schedule and _schedule.dark(): return True
- hook = load_settings.led_hook
- if hook:
-  try: return bool(hook(False))
-  except Exception as e: print("led_hook:", e)
  return load_settings.led_off
 
 def _led_toggle():
 
 
  if _schedule and _schedule.wake(): return False
- hook = load_settings.led_hook
- if hook:
-  try: return bool(hook(True))
-  except Exception as e: print("led_hook:", e)
+
+ if not load_settings.led_off and load_settings.wake_app(): return False
  load_settings.led_off = not load_settings.led_off
  load_screen.display.root_group.hidden = load_settings.led_off
  load_screen.display.refresh()
+
+ if _schedule: _schedule.panel()
+ if not load_settings.led_off: load_settings.wake_app()
  return load_settings.led_off
 
 def _get_installed_apps():
@@ -285,8 +281,8 @@ def textbox(settings):
  adv_items["enable_button"] = ('<label>Button on the device</label>'
 + checkbox("enable_button", _on, "Use the button", name="enable_button", zero_fallback=True,
 onchange="document.getElementById('eb_warn').style.display=this.checked?'none':'block'")
-+ '<div class="field-help">The button on the board switches the display off and on, changes mode in some apps '
-'and opens WiFi setup. Turn it off where people can reach the board, for example in a shop or a waiting room, '
++ '<div class="field-help">In an app, a short press on the button switches the display off and on, and holding '
+'it closes the app. On the start screen it chooses the app and opens WiFi setup. Turn it off where people can reach the board, for example in a shop or a waiting room, '
 'so nobody switches it off or changes it by accident.</div>'
 + '<div class="field-warn" id="eb_warn"' + ('' if not _on else ' style="display:none"') + '>'
 'With the button off, pressing or holding it does nothing in any app or on the start screen. The display can then '
