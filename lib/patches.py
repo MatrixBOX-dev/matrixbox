@@ -246,11 +246,16 @@ def _listen(*args, **kwargs):
  global _running
  _running = True
  try:
-  return _real_listen(*args, **kwargs)
+  _answer = _real_listen(*args, **kwargs)
  finally:
   if _burst: tick()
   else: release()
   if schedule: schedule.tick()
+
+
+ _button = getattr(sys.modules.get("check_button"), "poll", None)
+ if _button: _button()
+ return _answer
 
 
 print("Patching disk writes")

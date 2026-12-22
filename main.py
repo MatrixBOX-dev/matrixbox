@@ -325,6 +325,8 @@ def initialize_app():
   pass
  finally:
   load_settings.in_app = False
+  try: sys.modules["check_button"].app_done()
+  except Exception as e: print("button:", e)
 
 
 
