@@ -228,6 +228,15 @@ def wake_app():
     except Exception as e: print("wake_hook:", e)
     return False
 
+# double_hook: set by an app that does something on a double press of the button (check_button.py).
+# It is called without arguments, in the middle of a look at the web page or the button: it should
+# only note that it was called, and the app's main loop does the work.
+double_hook = None
+
+def double_press():
+    try: double_hook()
+    except Exception as e: print("double_hook:", e)
+
 # True while an app runs (main.py, initialize_app): a short press on the button then switches the
 # display off and on (check_button.py). On the start screen it steps through the list.
 in_app = False

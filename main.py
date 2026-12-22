@@ -335,6 +335,7 @@ def initialize_app():
         autostart = False
         # The app is gone: so is its wake_hook, and the home screen shows again.
         load_settings.wake_hook = None
+        load_settings.double_hook = None
         load_settings.led_off = False
         # ...and so is its way of taking settings changes from the phone app
         try: sys.modules["app_settings"].hook = None
