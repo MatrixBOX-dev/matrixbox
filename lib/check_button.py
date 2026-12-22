@@ -8,6 +8,8 @@ _long_ms = 800
 _noise_ms = 40
 _bounce_ms = 60
 _double_ms = 350
+if (settings.get("width"), settings.get("height")) in ((64, 32), (128, 32)):
+ _double_ms = 500
 
 _down_at = None
 _up_at = None

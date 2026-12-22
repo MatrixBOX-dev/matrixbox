@@ -9,7 +9,7 @@
   "lib/ampule.py": 7653,
   "lib/app_settings.py": 20373,
   "lib/ble_setup.py": 7557,
-  "lib/check_button.py": 5212,
+  "lib/check_button.py": 5307,
   "lib/cmd.py": 6128,
   "lib/filemanager.py": 28006,
   "lib/font_large.py": 29275,
@@ -32,7 +32,7 @@
   "repository.txt": 575,
   "safemode.py": 887,
   "system_prompt.md": 12161,
-  "v1.061": 18621
+  "v1.062": 18737
  },
- "source": "5cecd2bb34a021e950c247dc1649a8e221edfb36"
+ "source": "dd6f9b4795a02bb0d81cfb7ae6e1bc546a78a749"
 }
