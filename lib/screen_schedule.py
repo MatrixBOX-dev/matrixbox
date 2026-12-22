@@ -120,13 +120,9 @@ def rebuilt():
 
 
 def _manual_on():
-    # A display switched off by hand (the LED switch, or the button in an app that has its own
-    # switch) is switched on.
+    # A display switched off by hand (the button, or the LED switch) is switched on.
     try:
-        hook = load_settings.led_hook
-        if hook:
-            if hook(False): hook(True)
-        elif load_settings.led_off:
+        if load_settings.led_off:
             import load_screen
             load_settings.led_off = False
             load_screen.display.root_group.hidden = False
@@ -161,6 +157,7 @@ def wake():
     print("Schedule: display on by hand")
     panel()
     _manual_on()
+    load_settings.wake_app()
     return True
 
 

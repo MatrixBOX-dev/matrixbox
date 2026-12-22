@@ -23,29 +23,23 @@ unlock = """<button type="button" class="btn btn-full btn-warning" onclick="fetc
 # -- LED on/off toggle ---------------------------------------------------------
 _schedule = sys.modules.get("screen_schedule")     # the display on/off schedule (main.py loads it first)
 # The state lives in load_settings so clearscreen(), the file manager and apps can
-# respect it. An app that switches its own screen (departures redraws and would
-# light it again) registers load_settings.led_hook and does the switching itself.
+# respect it. The system does the switching, the same way in every app.
 def _led_is_off():
     if _schedule and _schedule.dark(): return True     # off hours of the display schedule
-    hook = load_settings.led_hook
-    if hook:
-        try: return bool(hook(False))
-        except Exception as e: print("led_hook:", e)
     return load_settings.led_off
 
 def _led_toggle():
     # During the off hours of the display schedule the switch turns the display on until the
     # next off time, like a press on the button (lib/screen_schedule.py).
     if _schedule and _schedule.wake(): return False
-    hook = load_settings.led_hook
-    if hook:
-        try: return bool(hook(True))
-        except Exception as e: print("led_hook:", e)
+    # An app that has hidden its picture by itself: a press shows it
+    if not load_settings.led_off and load_settings.wake_app(): return False
     load_settings.led_off = not load_settings.led_off
     load_screen.display.root_group.hidden = load_settings.led_off
     load_screen.display.refresh()
     # The panel itself too: an app that puts up a new picture (Stocks, News) would light it again
     if _schedule: _schedule.panel()
+    if not load_settings.led_off: load_settings.wake_app()
     return load_settings.led_off
 
 def _get_installed_apps():

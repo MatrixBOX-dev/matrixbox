@@ -11,15 +11,13 @@ _noise_threshold = 0.04  # presses shorter than this are treated as noise
 
 # While an app runs, the system decides what the button does, also in an app that never looks at it
 # (system 1.059). poll() runs after every ampule.listen() (patches.py) and reads the button too.
-#   short press: the display goes off and on. The app is not told, unless it has a display switch
-#                of its own (load_settings.led_hook: Departures); then it does the switching.
+#   short press: the display goes off and on. The app is not told.
 #   hold:        the app is told (2) and load_settings.app_running is False. An app that is still
 #                running LEAVE_S later is ended with SystemExit, out of its next listen() or check;
 #                one that catches that too is ended by a restart of the board, RESTART_S after it.
 LEAVE_S = 3
 RESTART_S = 8
-_pending = 0        # a press seen by poll() that the app has not asked for yet
-_pending_at = 0
+_pending = 0        # a hold seen by poll() that the app has not asked for yet
 _leave_at = None    # when an app that was told to leave is ended
 _leave_n = 0        # how often it has come by since then
 
@@ -46,7 +44,7 @@ def _event(strict):
             load_settings.app_running = False
             _leave_at = time.monotonic() + LEAVE_S
             _leave_n = 0
-        elif not load_settings.led_hook:
+        else:
             _toggle()
             return 0
     return b
@@ -72,7 +70,7 @@ def app_done():
     _leave_at = None
 
 def check_if_button_pressed(strict=True):
-    # 0 nothing, 1 a short press (start screen, and apps with led_hook), 2 a hold
+    # 0 nothing, 1 a short press (only on the start screen), 2 a hold
     global _pending
     b = _event(strict)
     if _in_app():
@@ -84,16 +82,10 @@ def check_if_button_pressed(strict=True):
 
 def poll():
     """After every ampule.listen() (patches.py): the button works in an app that does not read it."""
-    global _pending, _pending_at
+    global _pending
     if not _in_app(): return
     b = _event(True)
-    now = time.monotonic()
-    if b and _pending != 2:
-        _pending = b
-        _pending_at = now
-    elif _pending == 1 and now - _pending_at > 1:   # the app does not ask: the system switches
-        _pending = 0
-        _toggle()
+    if b: _pending = b
     if load_settings.led_off:                        # an app that lights the panel itself
         try:
             import load_screen
