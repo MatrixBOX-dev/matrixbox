@@ -1,13 +1,96 @@
 from __main__ import *
-import digitalio, board, sys, time, microcontroller, load_settings
-def time_button():
- return 1 - button.value
+import digitalio, board, sys, time, microcontroller, supervisor, load_settings
 
-_btn_state = 0
-_btn_time = 0
-_release_time = 0
-_long_threshold = 0.8
-_noise_threshold = 0.04
+
+
+
+_long_ms = 800
+_noise_ms = 40
+_bounce_ms = 60
+_double_ms = 350
+
+_down_at = None
+_up_at = None
+_held = False
+_short_at = None
+_got = []
+
+def _diff(a, b): return ((a - b + 0x10000000) & 0x1fffffff) - 0x10000000
+
+def _double_on():
+ return getattr(load_settings, "in_app", False) and getattr(load_settings, "double_hook", None) is not None
+
+def _settle():
+
+ global _down_at, _up_at, _held, _short_at
+ if _down_at is None or _up_at is None: return
+ ms, up, held = _diff(_up_at, _down_at), _up_at, _held
+ _down_at = _up_at = None
+ _held = False
+ if held or ms < _noise_ms: return
+ if ms >= _long_ms:
+  _short_at = None
+  _got.append(2)
+ elif _short_at is not None:
+  _short_at = None
+  _got.append(3)
+ elif _double_on(): _short_at = up
+ else: _got.append(1)
+
+def _edge(down, t):
+
+ global _down_at, _up_at, _short_at
+ if not down:
+  if _down_at is not None and _up_at is None: _up_at = t
+  return
+ if _down_at is not None:
+  if _up_at is None: return
+  if _diff(t, _up_at) < _bounce_ms:
+   _up_at = None
+   return
+  _settle()
+ if _short_at is not None and _diff(t, _short_at) > _double_ms:
+  _short_at = None
+  _got.append(1)
+ _down_at = t
+
+def _scan():
+
+ global _held, _short_at
+ if _keys:
+  if _keys.events.overflowed:
+   _keys.events.clear()
+   _forget()
+   _keys.reset()
+  while True:
+   e = _keys.events.get()
+   if not e: break
+   _edge(e.pressed, e.timestamp)
+ else: _edge(not _pin.value, supervisor.ticks_ms())
+ now = supervisor.ticks_ms()
+ if _up_at is not None:
+  if _diff(now, _up_at) >= _bounce_ms: _settle()
+ elif _down_at is not None and not _held and _diff(now, _down_at) >= _long_ms:
+  _held = True
+  _short_at = None
+  _got.append(2)
+ if _down_at is None and _short_at is not None and _diff(now, _short_at) > _double_ms:
+  _short_at = None
+  _got.append(1)
+
+def _forget():
+ global _down_at, _up_at, _held, _short_at
+ _down_at = _up_at = _short_at = None
+ _held = False
+ _got.clear()
+
+def time_button():
+
+ _scan()
+ return 1 if _down_at is not None and _up_at is None else 0
+
+
+
 
 
 
@@ -45,7 +128,8 @@ def _event(strict):
    _leave_at = time.monotonic() + LEAVE_S
    _leave_n = 0
   else:
-   _toggle()
+   if b == 1 or load_settings.led_off: _toggle()
+   elif not load_settings.wake_app(): load_settings.double_press()
    return 0
  return b
 
@@ -94,64 +178,44 @@ def poll():
  if not b: _end_app()
 
 def _read_button(strict=True):
- global _btn_state, _btn_time, _release_time
+
+
+ _scan()
  if settings.get("enable_button", 1) == 0:
+  _got.clear()
   return 0
- now = time.monotonic()
- pressed = time_button()
-
- if _btn_state == 0:
-  if pressed:
-   _btn_time = now
-   _btn_state = 1
-  return 0
-
- if _btn_state == 1:
-  if strict and now - _btn_time < _noise_threshold:
-   return 0
-  if not pressed:
-   _btn_state = 0
-   return 0
-  _btn_state = 2
-  return 0
-
- if _btn_state == 2:
-  if now - _btn_time >= _long_threshold:
-   _btn_state = 3
-   return 2
-  if not pressed:
-
-   _release_time = now
-   _btn_state = 4
-  return 0
-
- if _btn_state == 3:
-  if not pressed:
-   _btn_state = 0
-  return 0
-
- if _btn_state == 4:
-  if pressed:
-   _btn_state = 2
-   return 0
-  if now - _release_time >= debounce_delay:
-   _btn_state = 0
-   return 1
-  return 0
-
- return 0
-
-
+ if not _got: return 0
+ b = 2 if 2 in _got else _got[-1]
+ _got.clear()
+ return b
 
 if "S2" in os.uname().machine:
  use_pin = board.IO14
  if "16" in os.listdir(): use_pin = board.IO16
- button = digitalio.DigitalInOut(use_pin)
-elif "N16" in os.uname().machine: button = digitalio.DigitalInOut(board.GPIO4)
-
-else: button = digitalio.DigitalInOut(board.RX)
+elif "N16" in os.uname().machine: use_pin = board.GPIO4
+else: use_pin = board.RX
+button = digitalio.DigitalInOut(use_pin)
 button.direction = digitalio.Direction.INPUT
 button.pull = digitalio.Pull.UP
+
+class _Button:
+
+ @property
+ def value(self): return not time_button()
+
+_pin = button
+_keys = None
+if not button.value: _edge(True, supervisor.ticks_ms())
+try: import keypad
+except ImportError: keypad = None
+if keypad:
+ button.deinit()
+ _keys = keypad.Keys((use_pin,), value_when_pressed=False, pull=True)
+ button = _Button()
+ if _down_at is not None:
+
+  time.sleep(0.05)
+  if not len(_keys.events): _forget()
 
 if "S2" in os.uname().machine:  gbutton = digitalio.DigitalInOut(board.IO17)
 elif "N16" in os.uname().machine: gbutton = digitalio.DigitalInOut(board.GPIO5)

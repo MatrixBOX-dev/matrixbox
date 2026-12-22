@@ -282,7 +282,7 @@ def textbox(settings):
 + checkbox("enable_button", _on, "Use the button", name="enable_button", zero_fallback=True,
 onchange="document.getElementById('eb_warn').style.display=this.checked?'none':'block'")
 + '<div class="field-help">In an app, a short press on the button switches the display off and on, and holding '
-'it closes the app. On the start screen it chooses the app and opens WiFi setup. Turn it off where people can reach the board, for example in a shop or a waiting room, '
+'it closes the app. In some apps two quick presses show the next view. On the start screen it chooses the app and opens WiFi setup. Turn it off where people can reach the board, for example in a shop or a waiting room, '
 'so nobody switches it off or changes it by accident.</div>'
 + '<div class="field-warn" id="eb_warn"' + ('' if not _on else ' style="display:none"') + '>'
 'With the button off, pressing or holding it does nothing in any app or on the start screen. The display can then '
