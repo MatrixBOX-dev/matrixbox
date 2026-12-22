@@ -200,6 +200,11 @@ def init_display(bit_depth=None, _fallback=False):
   _last_geometry = _geometry()
   display = _guard(display)
   _sync_dependent_modules()
+
+  try:
+   _sch = sys.modules.get("screen_schedule")
+   if _sch: _sch.rebuilt()
+  except Exception as e: print("schedule:", e)
  except Exception as e:
 
 
