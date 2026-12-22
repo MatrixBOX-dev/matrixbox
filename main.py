@@ -476,6 +476,14 @@ autostart = settings["autostart"]
 screensaver_app = settings.get("screensaver", "starcloud")
 wifi.radio.tx_power = float(settings["wifi_power"])
 
+# The display on/off schedule (lib/screen_schedule.py): its clock is looked at after every
+# ampule.listen(), through patches.py.
+screen_schedule = None
+try:
+    import screen_schedule
+    patches.schedule = screen_schedule
+except Exception as e: print("screen_schedule:", e)
+
 from web_interface import *
 import wlan
 _pair_poll = None
@@ -536,7 +544,8 @@ while 1:
             wlan.setup_tick(setup_open)
             wlan.close_setup_network(setup_open)   # after setup on a new network (wlan.connect_to_network)
 
-            if load_settings.led_off or (_updater and _updater.busy()): screensaver = time.monotonic()  # screen off or updating: no screensaver
+            if load_settings.led_off or (_updater and _updater.busy()) or (screen_schedule and screen_schedule.dark()):
+                screensaver = time.monotonic()  # screen off or updating: no screensaver
             if screensaver_app and time.monotonic() > screensaver + 60:
                 try: load_settings.app_running = screensaver_app
                 except Exception as e: pprint(e)

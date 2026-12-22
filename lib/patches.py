@@ -40,6 +40,8 @@ HOLD_S = 0.5    # tested on a 2X with a bright picture: uploads, Smooth shades, 
 _real_os = os
 _real_open = open
 
+schedule = None      # lib/screen_schedule.py, set by main.py: the display on/off schedule
+
 _depth = 0
 _was_hidden = False
 _led_at_entry = False
@@ -55,7 +57,9 @@ def _panel(on):
     # Switches the LED panel itself off or on (RGBMatrix: brightness 0 pauses it, any other
     # value runs it). This works at once, whatever the display shows, and does not depend on
     # the refresh that hides the picture.
+    # During the off hours of the display schedule (lib/screen_schedule.py) the panel stays off.
     try:
+        if on and schedule and schedule.dark(): return
         load_screen.display.brightness = 1.0 if on else 0.0
     except Exception as e:
         print("diskguard: panel", on, e)
@@ -196,6 +200,11 @@ def defer(hidden):
     return True
 
 
+def holding():
+    """True while the LEDs are held off for a write."""
+    return _depth > 0 or _restore_at is not None
+
+
 def tick():
     """Turns held-off LEDs back on once HOLD_S has passed since the last write. Called after
     every ampule.listen(), and by code that draws while it runs for a long time without one
@@ -214,6 +223,7 @@ def _listen(*args, **kwargs):
         return _real_listen(*args, **kwargs)
     finally:
         tick()
+        if schedule: schedule.tick()      # the display on/off schedule looks at the clock
 
 
 print("Patching disk writes")

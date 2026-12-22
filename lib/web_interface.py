@@ -21,10 +21,12 @@ backbutton = """<a class="back-btn" href="../">&#8592; Back</a>"""
 bootloaderbutton = """<button class="btn btn-danger" onclick="if(confirm('Enter bootloader mode?'))fetch('/bootloader',{method:'POST'})">&#x26A1; Bootloader</button>"""
 unlock = """<button type="button" class="btn btn-full btn-warning" onclick="fetch('/system/settings?unlock=true', {method: 'POST'})">""" + icon("unlock") + """Unlock disk</button>"""
 # -- LED on/off toggle ---------------------------------------------------------
+_schedule = sys.modules.get("screen_schedule")     # the display on/off schedule (main.py loads it first)
 # The state lives in load_settings so clearscreen(), the file manager and apps can
 # respect it. An app that switches its own screen (departures redraws and would
 # light it again) registers load_settings.led_hook and does the switching itself.
 def _led_is_off():
+    if _schedule and _schedule.dark(): return True     # off hours of the display schedule
     hook = load_settings.led_hook
     if hook:
         try: return bool(hook(False))
@@ -32,6 +34,9 @@ def _led_is_off():
     return load_settings.led_off
 
 def _led_toggle():
+    # During the off hours of the display schedule the switch turns the display on until the
+    # next off time, like a press on the button (lib/screen_schedule.py).
+    if _schedule and _schedule.wake(): return False
     hook = load_settings.led_hook
     if hook:
         try: return bool(hook(True))
@@ -1008,6 +1013,7 @@ def _settings_content():
 """ + _quick_actions_card() + wlan.config_card() + f"""
 <form id="settingsform" onsubmit="return false">
 {main_card}
+{_schedule.card() if _schedule else ""}
 {app_card}
 {adv_card}
 </form>
