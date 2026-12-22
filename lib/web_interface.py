@@ -1039,12 +1039,17 @@ def _save(request):
  savesettings(settings)
  return (200, {}, '{"ok":true}')
 
-def _download_content(force=False):
+def _storage_card():
+
+
  free = _free_space()
  total = _total_space()
  free_s = _fmt_size(free)
  used_pct = int((total - free) * 100 // total) if total else 0
  bar = f'<div style="margin-top:8px;height:7px;border-radius:4px;background:var(--surface3);overflow:hidden"><div style="height:100%;width:{used_pct}%;background:var(--accent);border-radius:4px"></div></div><div style="display:flex;justify-content:space-between;font-size:.68rem;color:var(--muted);margin-top:4px"><span>{used_pct}% used</span><span>{free_s} free</span></div>'
+ return '<div class="card" id="storage-free" data-free=\'' + str(free) + '\' style="padding:12px"><span style="font-size:.8rem;color:var(--muted)">Storage</span>' + bar + '</div>'
+
+def _download_content(force=False):
 
 
  if _cache_fresh() and not force:
@@ -1055,7 +1060,7 @@ def _download_content(force=False):
   apps = '<div style="display:flex;justify-content:center;align-items:center;gap:10px;padding:24px 0;color:var(--muted);font-size:.85rem"><span style="display:inline-block;width:18px;height:18px;border:2px solid var(--surface3);border-top-color:var(--accent);border-radius:50%;animation:spin .6s linear infinite"></span>Loading apps...</div>'
   store_js = "_loadStore(" + ("true" if force else "false") + ");"
  return """<div class="logo"><h1>Apps</h1><p>Install or update apps</p></div>
-<div class="card" id="storage-free" data-free='""" + str(free) + """' style="padding:12px"><span style="font-size:.8rem;color:var(--muted)">Storage</span>""" + bar + """</div>
+""" + _storage_card() + """
 <div class="card"><div class="section-title" style="display:flex;justify-content:space-between;align-items:center">Available<button class="btn btn-sm" title="Ask GitHub again for new versions" onclick="_loadStore(true)">""" + icon("refresh") + """Update list</button></div><div id="store-list">""" + apps + """</div></div>
 <div class="card"><div class="section-title">Download 3rd party apps</div>
 <p id="third-party-readme" style="font-size:.85rem;color:var(--muted);line-height:1.6;white-space:pre-line">Loading notice...</p>
@@ -1081,6 +1086,10 @@ def _f_app_row(request):
   return (404, {}, "")
  return (200, {}, _app_row(app, getattr(load_settings, "remote_versions", {})))
 
+
+@ampule.route("/f/storage")
+def _f_storage(request):
+ return (200, {}, _storage_card())
 
 @ampule.route("/f/download")
 def _f_download(request):

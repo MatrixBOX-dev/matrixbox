@@ -38,6 +38,11 @@ function _rowRefresh(row,app){
         var t=document.createElement('div');t.innerHTML=h;var n=t.firstElementChild;
         if(!n||!row.parentNode)throw new Error('row');
         row.parentNode.replaceChild(n,row);_run(n);_szShow();
+        // The Storage bar too (a delete gave space back); the size notes are checked against it again.
+        fetch('/f/storage').then(function(r){if(!r.ok)throw 0;return r.text()}).then(function(h){
+            var b=document.getElementById('storage-free'),t=document.createElement('div');t.innerHTML=h;
+            if(b&&t.firstElementChild){b.parentNode.replaceChild(t.firstElementChild,b);_szShow()}
+        }).catch(function(){});
     }).catch(function(){nav('/f/download')});
 }
 function _busyWait(url,btn){

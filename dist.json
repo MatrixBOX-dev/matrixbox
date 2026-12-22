@@ -16,7 +16,7 @@
   "lib/font_mini.py": 8708,
   "lib/font_small.py": 15309,
   "lib/installer.py": 25496,
-  "lib/js_code.py": 19833,
+  "lib/js_code.py": 20271,
   "lib/load_screen.py": 16108,
   "lib/load_settings.py": 5659,
   "lib/mxdraw.py": 3384,
@@ -26,13 +26,13 @@
   "lib/system_css.py": 18986,
   "lib/updater.py": 4128,
   "lib/web_components.py": 3717,
-  "lib/web_interface.py": 65953,
+  "lib/web_interface.py": 66098,
   "lib/wlan.py": 19048,
   "main.py": 14207,
   "repository.txt": 575,
   "safemode.py": 887,
   "system_prompt.md": 11881,
-  "v1.057": 17279
+  "v1.058": 17377
  },
- "source": "6002696c8c722a92646f4193c4fae12045ddeb4f"
+ "source": "a67f2654c9a102fb3d44d17197c1ad428fbae836"
 }
