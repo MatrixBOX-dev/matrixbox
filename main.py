@@ -328,6 +328,9 @@ def initialize_app():
         # net for every app regardless -- a no-op if it's already 4 (and
         # nothing else needs rebuilding either).
         init_display(bit_depth=4)
+        # The app's letter bitmaps (lib/mxdraw.py) go with it
+        try: sys.modules["mxdraw"].clear()
+        except Exception: pass
 
         # Bare `palette`/`display`/`rf_group` below were only ever a
         # one-time copy from `from load_screen import *` at this file's own
