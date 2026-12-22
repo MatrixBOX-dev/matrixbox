@@ -325,6 +325,8 @@ def initialize_app():
         pass
     finally:
         load_settings.in_app = False
+        try: sys.modules["check_button"].app_done()
+        except Exception as e: print("button:", e)
         # Apps that change the matrix's color bit depth (e.g. flights needs
         # 6) are expected to restore it themselves, but this is the safety
         # net for every app regardless -- a no-op if it's already 4 (and

@@ -246,11 +246,16 @@ def _listen(*args, **kwargs):
     global _running
     _running = True
     try:
-        return _real_listen(*args, **kwargs)
+        _answer = _real_listen(*args, **kwargs)
     finally:
         if _burst: tick()        # pieces of an upload: on again HOLD_S after the last one
         else: release()
         if schedule: schedule.tick()      # the display on/off schedule looks at the clock
+    # The button, also in an app that does not read it (check_button.py). It ends an app that does
+    # not leave on a hold with SystemExit, so that is let through.
+    _button = getattr(sys.modules.get("check_button"), "poll", None)
+    if _button: _button()
+    return _answer
 
 
 print("Patching disk writes")
