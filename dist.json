@@ -21,7 +21,7 @@
   "lib/load_settings.py": 5659,
   "lib/patches.py": 3530,
   "lib/power_guard.py": 6534,
-  "lib/screen_schedule.py": 9735,
+  "lib/screen_schedule.py": 9936,
   "lib/system_css.py": 18986,
   "lib/updater.py": 4128,
   "lib/web_components.py": 3717,
@@ -33,5 +33,5 @@
   "system_prompt.md": 11881,
   "v1.056": 16992
  },
- "source": "c51d9f72799dd930323fc8101b5a223dbcb08da0"
+ "source": "5f977f681a9837a0e07fef58b7204a3e94579405"
 }

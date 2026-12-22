@@ -28,6 +28,8 @@
 
 
 
+
+
 import json, sys, time
 import ampule, load_settings
 
@@ -247,11 +249,12 @@ def _get(request):
  return _answer()
 
 
-@ampule.route("/system/schedule", method="POST")
-def _set(request):
- global _next_sync, _off, _until
+def update(b):
+
+
+
+ global _off, _until
  try:
-  b = json.loads(request.body or "{}")
   new = dict(_cfg)
   if "on" in b: new["on"] = 1 if b["on"] else 0
   if "days" in b:
@@ -269,19 +272,33 @@ def _set(request):
    new["offset"] = int(b["offset"])
    if not -840 <= new["offset"] <= 840: raise ValueError("offset: minutes east of UTC")
  except Exception as e:
-  return (400, {"Content-Type": "application/json"}, json.dumps({"ok": False, "error": str(e)}))
- if new != _cfg:
-  try:
-   with open(FILE, "w") as f: f.write(json.dumps(new))
-  except Exception:
-   return (500, {"Content-Type": "application/json"},
-json.dumps({"ok": False, "error": "The board could not save (its drive is read-only)"}))
-  zone = (new["tz"], new["offset"]) != (_cfg["tz"], _cfg["offset"])
-  _cfg.update(new)
-  _spans[:] = [_span(x) for x in _cfg["days"]]
-  if zone: _off, _until = None, 0
-  if _cfg["on"] and (zone or not _utc): _sync(time.monotonic())
-  _evaluate()
+  return str(e) or "not accepted"
+ if new == _cfg: return None
+ try:
+  with open(FILE, "w") as f: f.write(json.dumps(new))
+ except Exception:
+  return "The board could not save (its drive is read-only)"
+ zone = (new["tz"], new["offset"]) != (_cfg["tz"], _cfg["offset"])
+ _cfg.update(new)
+ _spans[:] = [_span(x) for x in _cfg["days"]]
+ if zone: _off, _until = None, 0
+ if _cfg["on"] and (zone or not _utc): _sync(time.monotonic())
+ _evaluate()
+ return None
+
+
+def days():
+
+ return list(_cfg["days"])
+
+
+@ampule.route("/system/schedule", method="POST")
+def _set(request):
+ try: b = json.loads(request.body or "{}")
+ except Exception: b = None
+ why = update(b) if isinstance(b, dict) else "Send JSON: any of on, tz, offset, days"
+ if why:
+  return (500 if "read-only" in why else 400, {"Content-Type": "application/json"}, json.dumps({"ok": False, "error": why}))
  return _answer()
 
 
@@ -308,7 +325,7 @@ var n=j.now,p=function(x){return(x<10?'0':'')+x};
 g('sch-now').textContent=!j.on?'':n?"The board's clock: "+L[n[0]]+' '+p(Math.floor(n[1]/60))+':'+p(n[1]%60)+(j.tz?' ('+j.tz+')':''):'The board has not got the time yet. Until it has, the display stays on.'}
 function send(){var d=[];for(var i=0;i<7;i++){var m=g('sm'+i).value;if(m==='h'){var a=g('sa'+i).value,z=g('sz'+i).value;if(!a||!z)return;m=a+'-'+z}d.push(m)}
 fetch('/system/schedule',{method:'POST',body:JSON.stringify({on:o.checked?1:0,days:d,tz:tz,offset:-new Date().getTimezoneOffset()})}).then(function(r){return r.json()}).then(show).catch(function(){if(window._toast)_toast('Could not save','error')})}
-show(S);o.addEventListener('change',send);
+show(S);o.addEventListener('change',send);if(S.on&&!S.tz&&tz)send();
 for(i=0;i<7;i++)(function(i){g('sm'+i).addEventListener('change',function(){if(this.value==='h'&&!g('sa'+i).value){g('sa'+i).value='07:00';g('sz'+i).value='22:00'}vis(i);send()});
 g('sa'+i).addEventListener('change',send);g('sz'+i).addEventListener('change',send)})(i)})();</script></div>"""
 
