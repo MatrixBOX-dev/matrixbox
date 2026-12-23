@@ -478,6 +478,11 @@ try:
     import screen_schedule
     patches.schedule = screen_schedule
 except Exception as e: print("screen_schedule:", e)
+# The daily check-in with MatrixBOX (lib/checkin.py), looked at the same way.
+try:
+    import checkin
+    patches.checkin = checkin
+except Exception as e: print("checkin:", e)
 
 from web_interface import *
 import wlan

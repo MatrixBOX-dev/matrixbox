@@ -22,6 +22,7 @@ bootloaderbutton = """<button class="btn btn-danger" onclick="if(confirm('Enter 
 unlock = """<button type="button" class="btn btn-full btn-warning" onclick="fetch('/system/settings?unlock=true', {method: 'POST'})">""" + icon("unlock") + """Unlock disk</button>"""
 # -- LED on/off toggle ---------------------------------------------------------
 _schedule = sys.modules.get("screen_schedule")     # the display on/off schedule (main.py loads it first)
+_checkin = sys.modules.get("checkin")              # the daily check-in and the e-mail address (main.py loads it first)
 # The state lives in load_settings so clearscreen(), the file manager and apps can
 # respect it. The system does the switching, the same way in every app.
 def _led_is_off():
@@ -1011,6 +1012,7 @@ def _settings_content():
 {main_card}
 {_schedule.card() if _schedule else ""}
 {app_card}
+{_checkin.card() if _checkin else ""}
 {adv_card}
 </form>
 """ + SETTINGS_AUTOSAVE_JS
