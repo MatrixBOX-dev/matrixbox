@@ -89,6 +89,24 @@ def ap_clients():
         return False
 
 
+_SETUP_PAUSE_SECONDS = 300
+_joined_since = None
+
+
+def setup_in_use():
+    # Each WiFi retry blocks for seconds and can take the radio off the setup network's channel, so
+    # they wait for a joined phone. Not forever: a forgotten phone must not keep the board offline.
+    global _joined_since
+    if not ap_clients():
+        _joined_since = None
+        return False
+
+    if _joined_since is None:
+        _joined_since = time.monotonic()
+
+    return time.monotonic() - _joined_since < _SETUP_PAUSE_SECONDS
+
+
 def connect_to_network(timeout=False, silent=False, save=False):
     # Never draws. save=True only for an explicit user-initiated connect --
     # boot/retry reuse stored settings and have nothing new to persist.
@@ -240,6 +258,13 @@ def home_tick():
 
 
 def start_hotspot():
+    # Before a phone can join: a scan later would take the radio off the setup network's channel
+    if not wifi.radio.connected and not _networks:
+        try:
+            _scan_networks()
+        except Exception as e:
+            print("scan:", e)
+
     try:
         wifi.radio.start_ap(ssid=macid)
         render_home_screen()
@@ -538,24 +563,45 @@ def _current_options(current_ssid=""):
     return "<option value='__manual__' selected>Enter manually&hellip;</option>"
 
 
-def _scan_options(current_ssid=""):
+_networks = []      # (name, channel) from the last scan
+
+
+def _scan_networks():
+    global _networks
+    found = []
+    try:
+        for network in wifi.radio.start_scanning_networks(start_channel=1, stop_channel=14):
+            if network.ssid:
+                found.append((network.ssid, network.channel))
+    finally:
+        wifi.radio.stop_scanning_networks()
+
+    _networks = found
+
+
+def _scan_options(current_ssid="", rescan=False):
     """<option> tags from a live scan, plus "Enter manually...". Keeps
     current_ssid as its own selected option if not found in range."""
     networks = ""
     matched_current = False
-    for network in wifi.radio.start_scanning_networks(start_channel=1, stop_channel=14):
+    if rescan or not _networks:
+        _scan_networks()
+
+    for name, channel in _networks:
         selected = ""
-        if network.ssid == current_ssid:
+        if name == current_ssid:
             selected = "selected"
             matched_current = True
-        networks += f"<option value='{network.ssid}' data-ch='{network.channel}' {selected}>{network.ssid} (ch {network.channel})</option>"
-    wifi.radio.stop_scanning_networks()
+        networks += f"<option value='{name}' data-ch='{channel}' {selected}>{name} (ch {channel})</option>"
 
     if current_ssid and not matched_current:
         networks = (
             f"<option value='{current_ssid}' selected>{current_ssid} (not found)</option>"
             + networks
         )
+    elif not current_ssid:
+        # Nothing is chosen for the user: the page stores the selected network when it opens
+        networks = "<option value='' selected>Choose network&hellip;</option>" + networks
 
     networks += "<option value='__manual__'>Enter manually&hellip;</option>"
     return networks
@@ -595,6 +641,7 @@ def credentials_fields(current_ssid=""):
             return;
         }}
         _manual.style.display = "none";
+        if (!opt.value) return;
         _sendSSID(opt.value, opt.getAttribute("data-ch") || "");
     }}
     _ssid.addEventListener("change", function() {{ _applySelection(true); }});
@@ -697,7 +744,7 @@ def setup_page(title="WiFi Setup"):
 @ampule.route("/system/wifi/scan", method="GET")
 def _scan(request):
     current = ampule.url_decoder(request.params.get("current", ""))
-    options = _scan_options(current)
+    options = _scan_options(current, rescan=True)
     return (200, {}, options)
 
 
