@@ -47,6 +47,7 @@ _real_os = os
 _real_open = open
 
 schedule = None
+checkin = None
 
 _depth = 0
 _was_hidden = False
@@ -251,6 +252,7 @@ def _listen(*args, **kwargs):
   if _burst: tick()
   else: release()
   if schedule: schedule.tick()
+  if checkin: checkin.tick()
 
 
  _button = getattr(sys.modules.get("check_button"), "poll", None)
