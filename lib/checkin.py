@@ -156,7 +156,7 @@ def _set(request):
 
 _CARD = """<div class="card"><div class="section-title">MatrixBOX account</div>
 <label for="mx-email">Your e-mail address</label>
-<input type="email" id="mx-email" value="@EMAIL@" placeholder="your.name@example.com" autocomplete="email" maxlength="254">
+<input type="text" inputmode="email" id="mx-email" value="@EMAIL@" placeholder="your.name@example.com" autocomplete="email" autocapitalize="off" spellcheck="false" maxlength="254">
 <div class="field-help">The address you used in the MatrixBOX shop. It links a subscription, such as Departures Premium,
 to this board. It is sent to MatrixBOX over a secure connection. Leave it empty if you have none.</div>
 <div class="field-help">Once a day the board tells MatrixBOX that it is running: its model, versions, installed apps,
