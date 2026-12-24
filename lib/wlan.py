@@ -174,6 +174,26 @@ def board_id():
   return ""
 
 
+NAME_FILE = "/hostname.txt"
+
+
+def _long_kept(short, bid):
+
+
+ try:
+  with open(NAME_FILE) as f: n = f.read().strip().lower()
+  return n if bid and n == short + bid[-3:] else ""
+ except Exception:
+  return ""
+
+
+def _keep_long(name):
+ try:
+  with open(NAME_FILE, "w") as f: f.write(name)
+ except Exception as e:
+  print("mdns name not kept:", e)
+
+
 def start_mdns():
 
 
@@ -187,19 +207,25 @@ def start_mdns():
 
 
 
-  name = str(macid).lower()
-  try:
-   me = str(wifi.radio.ipv4_address)
-   taken = [str(r.hostname).lower() for r in s.find(service_type="_matrixbox", protocol="_tcp", timeout=1)
-if str(r.ipv4_address) != me]
-   bid = board_id()
-   n = 1
 
-   while name in taken and n <= 3 and bid:
-    name = str(macid).lower() + bid[-n:]
-    n += 1
+
+
+
+
+  short = str(macid).lower()
+  bid = board_id()
+  long = _long_kept(short, bid)
+  try:
+   if not long and bid:
+    me = str(wifi.radio.ipv4_address)
+    for r in s.find(service_type="_matrixbox", protocol="_tcp", timeout=1):
+     if str(r.ipv4_address) != me and str(r.hostname).lower().startswith(short):
+      long = short + bid[-3:]
+      _keep_long(long)
+      break
   except Exception as e:
    print("mdns find:", e)
+  name = long or short
   _name = name
   s.hostname = name
   s.instance_name = "MatrixBOX-" + name[len("matrixbox-"):]
