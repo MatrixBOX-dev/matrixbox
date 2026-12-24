@@ -47,6 +47,7 @@ _real_os = os
 _real_open = open
 
 schedule = None      # lib/screen_schedule.py, set by main.py: the display on/off schedule
+checkin = None       # lib/checkin.py, set by main.py: the daily check-in with MatrixBOX
 
 _depth = 0
 _was_hidden = False
@@ -251,6 +252,7 @@ def _listen(*args, **kwargs):
         if _burst: tick()        # pieces of an upload: on again HOLD_S after the last one
         else: release()
         if schedule: schedule.tick()      # the display on/off schedule looks at the clock
+        if checkin: checkin.tick()        # the daily check-in, when it is due
     # The button, also in an app that does not read it (check_button.py). It ends an app that does
     # not leave on a hold with SystemExit, so that is let through.
     _button = getattr(sys.modules.get("check_button"), "poll", None)
