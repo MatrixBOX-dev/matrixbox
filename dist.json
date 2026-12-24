@@ -10,6 +10,7 @@
   "lib/app_settings.py": 20373,
   "lib/ble_setup.py": 7557,
   "lib/check_button.py": 5212,
+  "lib/checkin.py": 5216,
   "lib/cmd.py": 6128,
   "lib/filemanager.py": 28006,
   "lib/font_large.py": 29275,
@@ -20,19 +21,19 @@
   "lib/load_screen.py": 16108,
   "lib/load_settings.py": 5916,
   "lib/mxdraw.py": 3384,
-  "lib/patches.py": 3926,
+  "lib/patches.py": 3970,
   "lib/power_guard.py": 6534,
   "lib/screen_schedule.py": 9921,
   "lib/system_css.py": 18986,
   "lib/updater.py": 4128,
   "lib/web_components.py": 3717,
-  "lib/web_interface.py": 66132,
+  "lib/web_interface.py": 66208,
   "lib/wlan.py": 19048,
-  "main.py": 14195,
+  "main.py": 14288,
   "repository.txt": 575,
   "safemode.py": 887,
   "system_prompt.md": 12161,
-  "v1.062": 18717
+  "v1.063": 19276
  },
- "source": "88e9d2bd79d75b6ac551c8721845247b54ed64ff"
+ "source": "8250d3688030bf9941f37853ce6874c7f35b775b"
 }

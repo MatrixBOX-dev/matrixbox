@@ -479,6 +479,11 @@ try:
  patches.schedule = screen_schedule
 except Exception as e: print("screen_schedule:", e)
 
+try:
+ import checkin
+ patches.checkin = checkin
+except Exception as e: print("checkin:", e)
+
 from web_interface import *
 import wlan
 _pair_poll = None
