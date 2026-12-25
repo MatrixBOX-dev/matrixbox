@@ -697,6 +697,10 @@ def footer(back=False):
 def _shell(content, title="MatrixBox", frag="/f/apps", app=False):
     nav = navbar(title, app, page=(title != "MatrixBox"))
     _shell_js = SHELL_JS.replace("{frag}", frag)
+    # A board that has no time zone yet takes the one of the phone or computer that opens its
+    # page, once (the daily check-in tells it; a display schedule needs it too).
+    if _schedule and not _schedule._cfg["tz"]:
+        _shell_js += "try{fetch('/system/schedule',{method:'POST',body:JSON.stringify({tz:Intl.DateTimeFormat().resolvedOptions().timeZone||'',offset:-new Date().getTimezoneOffset()})}).catch(function(){})}catch(e){}"
     return f"""<!DOCTYPE html>
 <html lang="en"{_html_cls()}><head>
 <meta charset="UTF-8">
