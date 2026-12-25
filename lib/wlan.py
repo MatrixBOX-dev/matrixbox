@@ -154,7 +154,7 @@ _name = ""      # the name in use on the WiFi (longer than the usual one when th
 
 
 def host_name():
-    # The board's name on the WiFi, without ".local": its setup network's name, "matrixbox-194",
+    # The board's name on the WiFi, without ".local": its setup network's name, "matrixbox-c194",
     # or its long name once it has met another board with that name (see start_mdns).
     return _name or str(macid).lower()
 
@@ -195,7 +195,7 @@ def _keep_long(name):
 
 
 def start_mdns():
-    # Once WiFi is up, the board answers to matrixbox-194.local and announces a "_matrixbox._tcp"
+    # Once WiFi is up, the board answers to matrixbox-c194.local and announces a "_matrixbox._tcp"
     # service (with its model), so the phone app finds it again when the router gives it another
     # address. The WiFi chip answers by itself: this costs the apps no time.
     global _mdns, _name
@@ -204,8 +204,8 @@ def start_mdns():
     try:
         import mdns
         s = mdns.Server(wifi.radio)
-        # The short name ends in the last 3 characters of the board's id, so two boards seldom
-        # share it, but they can. A board that finds another one on this network with its short
+        # The short name ends in the last 4 characters of the board's id, so two boards seldom
+        # share it (1 in 65536 for a pair), but they can. A board that finds another one on this network with its short
         # name (or with a long name that ends the same way) takes its long name, with the last 6
         # characters of its id: "matrixbox-eac194" (16 characters, the longest that fits the XS's
         # start screen). It keeps the long name from then on (NAME_FILE), so the name does not
@@ -219,7 +219,7 @@ def start_mdns():
                 me = str(wifi.radio.ipv4_address)
                 for r in s.find(service_type="_matrixbox", protocol="_tcp", timeout=1):
                     h = str(r.hostname).lower()
-                    if str(r.ipv4_address) != me and (h == short or (len(h) == 16 and h.endswith(short[-3:]))):
+                    if str(r.ipv4_address) != me and (h == short or (len(h) == 16 and h.endswith(short[len("matrixbox-"):]))):
                         long = "matrixbox-" + bid[-6:]
                         _keep_long(long)
                         break
@@ -296,17 +296,22 @@ def _row(label, value, line):
     pprint(" " * load_screen.strlen(label) + value, line=line, color="brightwhite", clear=False, _clearscreen=False)
 
 
-def _label(label, value):
-    # The label with a space after it, or without when the row is too long for the display.
+def _text_width():
+    # The room the setup text has: the display's width, less the QR code when it stands beside it.
     width = load_screen.display.width
     if _code_fits_beside_text():
         width = max(_SETUP_TEXT_WIDTH, width - _code_side())
-    wide = load_screen.strlen(label + " " + value) <= width
+    return width
+
+
+def _label(label, value):
+    # The label with a space after it, or without when the row is too long for the display.
+    wide = load_screen.strlen(label + " " + value) <= _text_width()
     return label + " " if wide else label
 
 
 # The QR code that joins the setup network. It is always the same kind: version 2 (25x25), error
-# correction L, mask 0. That holds 32 characters and joining "matrixbox-3cf" takes 31, so a
+# correction L, mask 0. That holds 32 characters and joining "matrixbox-c194" takes exactly 32, so a
 # general QR library is not needed. https://www.thonky.com/qr-code-tutorial/
 _CODE_SIZE = 25
 # The parts that are the same in every such code, one number per row, the leftmost module highest
@@ -484,8 +489,14 @@ def _show_setup_text():
     # The bottom row doubles as the status row during Bluetooth setup (see ble_setup._status).
     if _bluetooth_on():
         ip = str(wifi.radio.ipv4_address_ap)
-        pprint("Setup", line=0, color="orange", _refresh=False)
-        _row(_label("WiFi:", str(macid)), str(macid), 1)
+        # Where "WiFi:" and the network's name do not fit on one row (64 pixels of text: XS and
+        # 2X), the heading says what the name is and the name has the row to itself.
+        if load_screen.strlen("WiFi:" + str(macid)) <= _text_width():
+            pprint("Setup", line=0, color="orange", _refresh=False)
+            _row(_label("WiFi:", str(macid)), str(macid), 1)
+        else:
+            pprint("WiFi setup", line=0, color="orange", _refresh=False)
+            _row("", str(macid), 1)
         _row(_label("IP:", ip), ip, 2)
         pprint("Or Bluetooth:", line=3, _refresh=False)
         return
