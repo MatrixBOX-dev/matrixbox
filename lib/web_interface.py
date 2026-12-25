@@ -697,6 +697,10 @@ def footer(back=False):
 def _shell(content, title="MatrixBox", frag="/f/apps", app=False):
  nav = navbar(title, app, page=(title != "MatrixBox"))
  _shell_js = SHELL_JS.replace("{frag}", frag)
+
+
+ if _schedule and not _schedule._cfg["tz"]:
+  _shell_js += "try{fetch('/system/schedule',{method:'POST',body:JSON.stringify({tz:Intl.DateTimeFormat().resolvedOptions().timeZone||'',offset:-new Date().getTimezoneOffset()})}).catch(function(){})}catch(e){}"
  return f"""<!DOCTYPE html>
 <html lang="en"{_html_cls()}><head>
 <meta charset="UTF-8">
