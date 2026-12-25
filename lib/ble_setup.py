@@ -71,7 +71,7 @@ def wanted():
 def _name():
  try:
   import __main__
-  tail = str(__main__.macid)[-3:]
+  tail = str(__main__.macid)[len("matrixbox-"):]
  except Exception:
   tail = ""
  return "MatrixBOX-" + tail

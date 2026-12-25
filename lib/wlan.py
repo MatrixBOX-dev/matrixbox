@@ -174,6 +174,26 @@ def board_id():
   return ""
 
 
+NAME_FILE = "/hostname.txt"
+
+
+def _long_kept(bid):
+
+
+ try:
+  with open(NAME_FILE) as f: n = f.read().strip().lower()
+  return n if bid and n == "matrixbox-" + bid[-6:] else ""
+ except Exception:
+  return ""
+
+
+def _keep_long(name):
+ try:
+  with open(NAME_FILE, "w") as f: f.write(name)
+ except Exception as e:
+  print("mdns name not kept:", e)
+
+
 def start_mdns():
 
 
@@ -187,19 +207,25 @@ def start_mdns():
 
 
 
-  name = str(macid).lower()
-  try:
-   me = str(wifi.radio.ipv4_address)
-   taken = [str(r.hostname).lower() for r in s.find(service_type="_matrixbox", protocol="_tcp", timeout=1)
-if str(r.ipv4_address) != me]
-   bid = board_id()
-   n = 1
 
-   while name in taken and n <= 3 and bid:
-    name = str(macid).lower() + bid[-n:]
-    n += 1
+
+
+
+  short = str(macid).lower()
+  bid = board_id()
+  long = _long_kept(bid)
+  try:
+   if not long and bid:
+    me = str(wifi.radio.ipv4_address)
+    for r in s.find(service_type="_matrixbox", protocol="_tcp", timeout=1):
+     h = str(r.hostname).lower()
+     if str(r.ipv4_address) != me and (h == short or (len(h) == 16 and h.endswith(short[len("matrixbox-"):]))):
+      long = "matrixbox-" + bid[-6:]
+      _keep_long(long)
+      break
   except Exception as e:
    print("mdns find:", e)
+  name = long or short
   _name = name
   s.hostname = name
   s.instance_name = "MatrixBOX-" + name[len("matrixbox-"):]
@@ -270,12 +296,17 @@ def _row(label, value, line):
  pprint(" " * load_screen.strlen(label) + value, line=line, color="brightwhite", clear=False, _clearscreen=False)
 
 
-def _label(label, value):
+def _text_width():
 
  width = load_screen.display.width
  if _code_fits_beside_text():
   width = max(_SETUP_TEXT_WIDTH, width - _code_side())
- wide = load_screen.strlen(label + " " + value) <= width
+ return width
+
+
+def _label(label, value):
+
+ wide = load_screen.strlen(label + " " + value) <= _text_width()
  return label + " " if wide else label
 
 
@@ -458,8 +489,14 @@ def _show_setup_text():
 
  if _bluetooth_on():
   ip = str(wifi.radio.ipv4_address_ap)
-  pprint("Setup", line=0, color="orange", _refresh=False)
-  _row(_label("WiFi:", str(macid)), str(macid), 1)
+
+
+  if load_screen.strlen("WiFi:" + str(macid)) <= _text_width():
+   pprint("Setup", line=0, color="orange", _refresh=False)
+   _row(_label("WiFi:", str(macid)), str(macid), 1)
+  else:
+   pprint("WiFi setup", line=0, color="orange", _refresh=False)
+   _row("", str(macid), 1)
   _row(_label("IP:", ip), ip, 2)
   pprint("Or Bluetooth:", line=3, _refresh=False)
   return

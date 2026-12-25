@@ -8,7 +8,7 @@
   "lib/ai_chat.py": 15199,
   "lib/ampule.py": 7653,
   "lib/app_settings.py": 20373,
-  "lib/ble_setup.py": 7557,
+  "lib/ble_setup.py": 7572,
   "lib/check_button.py": 5212,
   "lib/checkin.py": 5216,
   "lib/cmd.py": 6128,
@@ -28,12 +28,12 @@
   "lib/updater.py": 4128,
   "lib/web_components.py": 3717,
   "lib/web_interface.py": 66208,
-  "lib/wlan.py": 19048,
-  "main.py": 14288,
+  "lib/wlan.py": 19732,
+  "main.py": 14281,
   "repository.txt": 575,
   "safemode.py": 887,
   "system_prompt.md": 12161,
-  "v1.063": 19276
+  "v1.064": 19880
  },
- "source": "8250d3688030bf9941f37853ce6874c7f35b775b"
+ "source": "be7c9268bd18f4e7ed0fd4f6c070141dbacbb518"
 }
