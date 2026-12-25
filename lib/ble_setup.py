@@ -71,7 +71,7 @@ def wanted():
 def _name():
     try:
         import __main__
-        tail = str(__main__.macid)[-3:]
+        tail = str(__main__.macid)[len("matrixbox-"):]
     except Exception:
         tail = ""
     return "MatrixBOX-" + tail
@@ -188,7 +188,7 @@ def _info():
 
 
 def _host():
-    # The board's name on the WiFi (matrixbox-3cf, reached as matrixbox-3cf.local), see wlan.start_mdns.
+    # The board's name on the WiFi (matrixbox-c194, reached as matrixbox-c194.local), see wlan.start_mdns.
     try:
         import wlan
         return wlan.host_name()

@@ -185,7 +185,12 @@ socket.setsockopt(pool.SOL_SOCKET, pool.SO_REUSEADDR, 1)
 socket.bind(('', 80))
 socket.listen(5)
 socket_timeout = 5
-macid = "matrixbox-" + "".join([hex(i) for i in wifi.radio.mac_address]).replace("0x","")[:3] # mac-id för hotspot
+# The board's name: its setup network, its Bluetooth name and its name on the WiFi
+# ("matrixbox-c194.local"). The last 4 characters of the chip's own address, the part that differs
+# from board to board. (Until system 1.063 it was the first 3, which belong to the chip's maker:
+# boards of one batch often had the same name.) 4 is the most that fits: the setup screen's QR
+# code holds 32 characters and joining this network takes exactly 32 (wlan._draw_join_code).
+macid = "matrixbox-" + "".join(["%02x" % i for i in wifi.radio.mac_address])[-4:]
 ssl_context = adafruit_connection_manager.get_radio_ssl_context(wifi.radio)
 requests = adafruit_requests.Session(pool, ssl_context)
 screensaver = time.monotonic()
