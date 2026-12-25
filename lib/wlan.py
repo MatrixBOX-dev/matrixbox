@@ -219,7 +219,7 @@ def start_mdns():
     me = str(wifi.radio.ipv4_address)
     for r in s.find(service_type="_matrixbox", protocol="_tcp", timeout=1):
      h = str(r.hostname).lower()
-     if str(r.ipv4_address) != me and (h == short or (len(h) == 16 and h.endswith(short[-3:]))):
+     if str(r.ipv4_address) != me and (h == short or (len(h) == 16 and h.endswith(short[len("matrixbox-"):]))):
       long = "matrixbox-" + bid[-6:]
       _keep_long(long)
       break
@@ -296,12 +296,17 @@ def _row(label, value, line):
  pprint(" " * load_screen.strlen(label) + value, line=line, color="brightwhite", clear=False, _clearscreen=False)
 
 
-def _label(label, value):
+def _text_width():
 
  width = load_screen.display.width
  if _code_fits_beside_text():
   width = max(_SETUP_TEXT_WIDTH, width - _code_side())
- wide = load_screen.strlen(label + " " + value) <= width
+ return width
+
+
+def _label(label, value):
+
+ wide = load_screen.strlen(label + " " + value) <= _text_width()
  return label + " " if wide else label
 
 
@@ -484,8 +489,14 @@ def _show_setup_text():
 
  if _bluetooth_on():
   ip = str(wifi.radio.ipv4_address_ap)
-  pprint("Setup", line=0, color="orange", _refresh=False)
-  _row(_label("WiFi:", str(macid)), str(macid), 1)
+
+
+  if load_screen.strlen("WiFi:" + str(macid)) <= _text_width():
+   pprint("Setup", line=0, color="orange", _refresh=False)
+   _row(_label("WiFi:", str(macid)), str(macid), 1)
+  else:
+   pprint("WiFi setup", line=0, color="orange", _refresh=False)
+   _row("", str(macid), 1)
   _row(_label("IP:", ip), ip, 2)
   pprint("Or Bluetooth:", line=3, _refresh=False)
   return

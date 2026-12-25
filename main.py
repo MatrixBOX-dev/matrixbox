@@ -189,7 +189,8 @@ socket_timeout = 5
 
 
 
-macid = "matrixbox-" + "".join(["%02x" % i for i in wifi.radio.mac_address])[-3:]
+
+macid = "matrixbox-" + "".join(["%02x" % i for i in wifi.radio.mac_address])[-4:]
 ssl_context = adafruit_connection_manager.get_radio_ssl_context(wifi.radio)
 requests = adafruit_requests.Session(pool, ssl_context)
 screensaver = time.monotonic()
