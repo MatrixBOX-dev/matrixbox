@@ -177,12 +177,12 @@ def board_id():
 NAME_FILE = "/hostname.txt"
 
 
-def _long_kept(short, bid):
+def _long_kept(bid):
 
 
  try:
   with open(NAME_FILE) as f: n = f.read().strip().lower()
-  return n if bid and n == short + bid[-3:] else ""
+  return n if bid and n == "matrixbox-" + bid[-6:] else ""
  except Exception:
   return ""
 
@@ -211,16 +211,16 @@ def start_mdns():
 
 
 
-
   short = str(macid).lower()
   bid = board_id()
-  long = _long_kept(short, bid)
+  long = _long_kept(bid)
   try:
    if not long and bid:
     me = str(wifi.radio.ipv4_address)
     for r in s.find(service_type="_matrixbox", protocol="_tcp", timeout=1):
-     if str(r.ipv4_address) != me and str(r.hostname).lower().startswith(short):
-      long = short + bid[-3:]
+     h = str(r.hostname).lower()
+     if str(r.ipv4_address) != me and (h == short or (len(h) == 16 and h.endswith(short[-3:]))):
+      long = "matrixbox-" + bid[-6:]
       _keep_long(long)
       break
   except Exception as e:

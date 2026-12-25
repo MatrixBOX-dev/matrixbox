@@ -185,7 +185,11 @@ socket.setsockopt(pool.SOL_SOCKET, pool.SO_REUSEADDR, 1)
 socket.bind(('', 80))
 socket.listen(5)
 socket_timeout = 5
-macid = "matrixbox-" + "".join([hex(i) for i in wifi.radio.mac_address]).replace("0x","")[:3]
+
+
+
+
+macid = "matrixbox-" + "".join(["%02x" % i for i in wifi.radio.mac_address])[-3:]
 ssl_context = adafruit_connection_manager.get_radio_ssl_context(wifi.radio)
 requests = adafruit_requests.Session(pool, ssl_context)
 screensaver = time.monotonic()

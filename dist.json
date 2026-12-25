@@ -28,12 +28,12 @@
   "lib/updater.py": 4128,
   "lib/web_components.py": 3717,
   "lib/web_interface.py": 66208,
-  "lib/wlan.py": 19458,
-  "main.py": 14288,
+  "lib/wlan.py": 19506,
+  "main.py": 14280,
   "repository.txt": 575,
   "safemode.py": 887,
   "system_prompt.md": 12161,
-  "v1.064": 19654
+  "v1.064": 19862
  },
- "source": "6e74fd89a61dd981ab7cdf230afd3aec066477d1"
+ "source": "ffaa1a0beb9f79fbaeb8a8849b54a1cd7d910459"
 }
