@@ -154,7 +154,7 @@ _name = ""      # the name in use on the WiFi (longer than the usual one when th
 
 
 def host_name():
-    # The board's name on the WiFi, without ".local": its setup network's name, "matrixbox-3cf",
+    # The board's name on the WiFi, without ".local": its setup network's name, "matrixbox-194",
     # or its long name once it has met another board with that name (see start_mdns).
     return _name or str(macid).lower()
 
@@ -177,12 +177,12 @@ def board_id():
 NAME_FILE = "/hostname.txt"     # the long name, once the board has met another with its short name
 
 
-def _long_kept(short, bid):
+def _long_kept(bid):
     # The long name kept in NAME_FILE ("" none). Only this board's own: a file copied from another
-    # board, or one from before the chip was changed, is not used.
+    # board, or one written by an earlier system, is not used.
     try:
         with open(NAME_FILE) as f: n = f.read().strip().lower()
-        return n if bid and n == short + bid[-3:] else ""
+        return n if bid and n == "matrixbox-" + bid[-6:] else ""
     except Exception:
         return ""
 
@@ -195,7 +195,7 @@ def _keep_long(name):
 
 
 def start_mdns():
-    # Once WiFi is up, the board answers to matrixbox-3cf.local and announces a "_matrixbox._tcp"
+    # Once WiFi is up, the board answers to matrixbox-194.local and announces a "_matrixbox._tcp"
     # service (with its model), so the phone app finds it again when the router gives it another
     # address. The WiFi chip answers by itself: this costs the apps no time.
     global _mdns, _name
@@ -204,23 +204,23 @@ def start_mdns():
     try:
         import mdns
         s = mdns.Server(wifi.radio)
-        # The short name ends in 3 characters, so two boards can share it. A board that finds
-        # another one on this network with the same short name (under that name or a longer one
-        # that starts with it) takes its long name: the short one plus the last 3 characters of
-        # its own id, "matrixbox-a0f2e4" (16 characters, the longest that fits the XS's start
-        # screen). It keeps the long name from then on (NAME_FILE), so the name no longer depends
-        # on which of the boards started first: both end up with their own long name. A board that
-        # never meets a namesake keeps its short name, as before. (Looking takes about a second,
-        # once, at the first WiFi connection after a start.)
+        # The short name ends in the last 3 characters of the board's id, so two boards seldom
+        # share it, but they can. A board that finds another one on this network with its short
+        # name (or with a long name that ends the same way) takes its long name, with the last 6
+        # characters of its id: "matrixbox-eac194" (16 characters, the longest that fits the XS's
+        # start screen). It keeps the long name from then on (NAME_FILE), so the name does not
+        # depend on which of the boards started first: both end up with their own long name.
+        # (Looking takes about a second, once, at the first WiFi connection after a start.)
         short = str(macid).lower()
         bid = board_id()
-        long = _long_kept(short, bid)
+        long = _long_kept(bid)
         try:
             if not long and bid:
                 me = str(wifi.radio.ipv4_address)
                 for r in s.find(service_type="_matrixbox", protocol="_tcp", timeout=1):
-                    if str(r.ipv4_address) != me and str(r.hostname).lower().startswith(short):
-                        long = short + bid[-3:]
+                    h = str(r.hostname).lower()
+                    if str(r.ipv4_address) != me and (h == short or (len(h) == 16 and h.endswith(short[-3:]))):
+                        long = "matrixbox-" + bid[-6:]
                         _keep_long(long)
                         break
         except Exception as e:
