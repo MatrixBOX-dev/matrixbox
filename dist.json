@@ -18,11 +18,11 @@
   "lib/font_small.py": 15309,
   "lib/installer.py": 25496,
   "lib/js_code.py": 20271,
-  "lib/load_screen.py": 16108,
+  "lib/load_screen.py": 16460,
   "lib/load_settings.py": 5916,
   "lib/mxdraw.py": 3384,
   "lib/patches.py": 3970,
-  "lib/power_guard.py": 6971,
+  "lib/power_guard.py": 9482,
   "lib/screen_schedule.py": 9921,
   "lib/system_css.py": 18986,
   "lib/updater.py": 4128,
@@ -33,7 +33,7 @@
   "repository.txt": 575,
   "safemode.py": 887,
   "system_prompt.md": 12161,
-  "v1.066": 20864
+  "v1.067": 21909
  },
- "source": "59d8f74b7f8998afdc361b2ae5e85e631424699a"
+ "source": "74d0d390f9133b9fdbcc4a5d53c837d6ba790de7"
 }

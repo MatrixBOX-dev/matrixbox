@@ -20,8 +20,26 @@ _bit_depth = 4
 
 
 
+
+
+
+_limited = None
+
+def _power_limited():
+ global _limited
+ if _limited is None:
+  _limited = False
+  try:
+   import power_guard
+   if power_guard.applies():
+    st = power_guard.read_state() or {}
+
+    _limited = st.get("status") in ("limited", "testing")
+  except Exception as e: print("power state:", e)
+ return _limited
+
 def _depth(want):
- if int(settings["width"]) * int(settings["height"]) >= 128 * 64: return 4
+ if int(settings["width"]) * int(settings["height"]) >= 128 * 64: return 5 if _power_limited() else 4
  return want
 
 
