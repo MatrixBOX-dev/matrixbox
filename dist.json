@@ -6,7 +6,7 @@
   "lib/adafruit_requests.py": 16533,
   "lib/ai_agent.py": 21355,
   "lib/ai_chat.py": 15199,
-  "lib/ampule.py": 7653,
+  "lib/ampule.py": 8268,
   "lib/app_settings.py": 20373,
   "lib/ble_setup.py": 7572,
   "lib/check_button.py": 5212,
@@ -22,18 +22,18 @@
   "lib/load_settings.py": 5916,
   "lib/mxdraw.py": 3384,
   "lib/patches.py": 3970,
-  "lib/power_guard.py": 6534,
+  "lib/power_guard.py": 6971,
   "lib/screen_schedule.py": 9921,
   "lib/system_css.py": 18986,
   "lib/updater.py": 4128,
   "lib/web_components.py": 3717,
-  "lib/web_interface.py": 66466,
+  "lib/web_interface.py": 66502,
   "lib/wlan.py": 19732,
   "main.py": 14281,
   "repository.txt": 575,
   "safemode.py": 887,
   "system_prompt.md": 12161,
-  "v1.065": 20105
+  "v1.066": 20864
  },
- "source": "b49f38a76f1131066a77f77dfe1dacfe59a043cb"
+ "source": "59d8f74b7f8998afdc361b2ae5e85e631424699a"
 }
