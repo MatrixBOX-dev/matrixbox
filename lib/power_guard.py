@@ -22,17 +22,28 @@
 
 
 
-import os, time, json
+
+
+
+
+
+import os, sys, time, json
 
 STATE = "/power.json"
 PAIR_STEP = 4
 
 HOLD = 12
-STEPS = (64, 128, 192, 256, 320, 384, 448, 512, 640, 768, 1024, 1536, 2048, 3072, 4096, 6144)
-STEP_S = 2.0
-MARGIN = 0.4
+STEP_MIN = 8
+STEP_PART = 16
+STEP_S = 0.5
+MARGIN = 0.35
 
-MODEL = 2
+
+STRIDE = 5063
+MODEL = 3
+SCALES = (1, 0.75, 0.5, 0.375, 0.25, 0.1875, 0.125, 0.09, 0.0625, 0.03)
+BLANK_OVER = 1.6
+
 
 
 def applies():
@@ -61,37 +72,22 @@ def request():
  _write({"status": "requested"})
 
 
-def _steps(total):
- return [s for s in STEPS if s < total] + [total]
-
-
-def step_cost(n, W, H):
-
- rows, rest = n // W, n % W
- lit = [0] * H
- for i in range(rows): lit[H - 1 - i] = W
- if rest: lit[H - 1 - rows] = rest
- half = H // 2
- return sum((lit[y] + lit[y + half]) ** 2 for y in range(half))
-
-
-def _limited(steps, failed, W, H):
- held = steps[failed - 1] if failed > 0 else steps[0] // 2
- return {"status": "limited", "model": MODEL, "held": held, "failed": steps[failed],
-"budget": int(step_cost(held, W, H) * MARGIN)}
+def _limited(held, failed):
+ return {"status": "limited", "model": MODEL, "held": held, "failed": failed,
+"budget": max(1, int(held * MARGIN))}
 
 
 def budget(st, W, H):
 
- if st.get("model") == MODEL: return st["budget"]
- return int(step_cost(int(st.get("held", 64)), W, H) * MARGIN)
+
+ return max(1, int(int(st.get("held", 64)) * MARGIN))
 
 
-def _run(ls, start):
- import displayio, bitmaptools
+def _run(ls):
+ import displayio
  d = ls.display
  W, H = d.width, d.height
- steps = _steps(W * H)
+ total = W * H
  bmp = displayio.Bitmap(W, H, 2)
  pal = displayio.Palette(2)
  pal[0] = 0
@@ -100,23 +96,24 @@ def _run(ls, start):
  grp.append(displayio.TileGrid(bmp, pixel_shader=pal))
  old = d.root_group
  try:
-  for i in range(start, len(steps)):
-   _write({"status": "testing", "step": i, "steps": steps})
+  d.root_group = grp
+  n = 0
+  while n < total:
+   m = min(total, n + max(STEP_MIN, n // STEP_PART))
+   _write({"status": "testing", "n": m, "held": n})
    time.sleep(0.2)
-   n = steps[i]
-   rows, rest = n // W, n % W
-   bmp.fill(0)
-   if rows: bitmaptools.fill_region(bmp, 0, H - rows, W, H, 1)
-   if rest: bitmaptools.fill_region(bmp, 0, H - rows - 1, rest, H - rows, 1)
-   d.root_group = grp
+   for i in range(n, m):
+    p = (i * STRIDE) % total
+    bmp[p % W, p // W] = 1
    d.refresh()
    time.sleep(STEP_S)
+   n = m
   bmp.fill(0)
   d.refresh()
  finally:
   d.root_group = old
   d.refresh()
- st = {"status": "full", "held": steps[-1]}
+ st = {"status": "full", "held": total}
  _write(st)
  return st
 
@@ -134,10 +131,14 @@ def startup(ls, log=None):
     time.sleep(1.5)
     ls.clearscreen(lines=True)
    except Exception: pass
-   st = _run(ls, 0)
+   st = _run(ls)
   elif st.get("status") == "testing":
 
-   st = _limited(st["steps"], int(st["step"]), ls.display.width, ls.display.height)
+   if "steps" in st:
+    steps, i = st["steps"], int(st["step"])
+    st = _limited(steps[i - 1] if i > 0 else steps[0] // 2, steps[i])
+   else:
+    st = _limited(int(st["held"]), int(st["n"]))
    _write(st)
    if log:
     log("Power check: the LEDs get their power through the controller (the board restarted at {} "
@@ -150,9 +151,17 @@ def startup(ls, log=None):
  return st
 
 
-def _mask(k):
- if k >= 5: return ((1 << (6 - 5)) - 1) << 5
- return (((1 << (5 - k)) - 1) << 11) | (((1 << (6 - k)) - 1) << 5) | ((1 << (5 - k)) - 1)
+def _dimmer(bits, depth, scale):
+
+
+ top = (1 << bits) - 1
+ low = 1 << (bits - depth) if bits > depth else 1
+ def f(x):
+  v = int(x * top + 0.5)
+  d = int(v * scale)
+  if v >= low and d < low: d = low
+  return (d + 0.01) / top if d else 0.0
+ return f
 
 
 _empty = None
@@ -171,6 +180,11 @@ class Guarded:
   W, H = matrix.width, matrix.height
   self._W, self._H = W, H
   half = H // 2
+  try: depth = int(sys.modules["load_screen"]._bit_depth)
+  except Exception: depth = 4
+  self._depth = depth
+  D = min(depth, 5)
+  self._sr, self._sg, self._sb = 16 - D, 11 - D, 5 - D
   self._sets = []
   for start in (0, PAIR_STEP // 2):
    rows = []
@@ -178,15 +192,15 @@ class Guarded:
    self._sets.append(rows)
   self._turn = 0
   n = len(self._sets[0])
-  self._scale = 1.0 * half / (n // 2) / 31 / 31
+  self._scale = 1.0 * H / n / (3 * ((1 << D) - 1))
   self._samp = bytearray(n * W * 2)
   self._prev = [bytearray(len(self._samp)), bytearray(len(self._samp))]
-  self._last = [0.0, 0.0]
+  self._last = [None, None]
   self._zrow = bytes(W * 2)
 
-  self._m31 = np.full(n * W, 31, dtype=np.uint16)
+  self._mD = np.full(n * W, (1 << D) - 1, dtype=np.uint16)
   self._frame = None
-  self._mask = None
+  self._luts = {}
   self._dim = 0
   self._held = 0
   self.last_load = 0
@@ -210,10 +224,9 @@ class Guarded:
  def _set_bri(self, v): self._r.brightness = v
  brightness = property(_get_bri, _set_bri)
 
- def load(self):
+ def _measure(self, t):
 
   np, r, W = self._np, self._r, self._W
-  t = self._turn = 1 - self._turn
   rows = self._sets[t]
   mv = memoryview(self._samp)
   z = self._zrow
@@ -224,30 +237,35 @@ class Guarded:
    r.fill_row(y, row)
    j += 2 * W
   prev = self._prev[t]
-  if self._samp == prev: return self._last[t]
+  if self._last[t] is not None and self._samp == prev: return self._last[t]
   prev[:] = self._samp
   a = np.frombuffer(self._samp, dtype=np.uint16)
-  m31 = self._m31
+  mD = self._mD
+  cr = np.right_shift(a, self._sr)
+  cg = np.bitwise_and(np.right_shift(a, self._sg), mD)
+  cb = np.bitwise_and(np.right_shift(a, self._sb), mD)
+  s = self._scale
+  v = ((np.sum(cr) + np.sum(cg) + np.sum(cb)) * s,
+(np.sum(cr > 0) + np.sum(cg > 0) + np.sum(cb > 0)) * s)
+  self._last[t] = v
+  return v
 
-  p = np.bitwise_or(np.bitwise_or(np.right_shift(a, 11), np.bitwise_and(np.right_shift(a, 6), m31)),
-np.bitwise_and(a, m31))
-  p = p.reshape((len(rows), W))
-  n = np.sum(p, axis=1)
-  m = np.sum(p > 0, axis=1)
-  c = 0.0
-  for i in range(0, len(rows), 2):
-   c += (n[i] + n[i + 1]) * (m[i] + m[i + 1])
-  c *= self._scale * 31
-  self._last[t] = c
-  return c
+ def load(self):
+
+  t = self._turn = 1 - self._turn
+  was = self._last[t]
+  a = self._measure(t)
+  b = self._last[1 - t]
+
+  if b is None or was is None or a[0] > was[0] * 1.1: b = self._measure(1 - t)
+  return ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
 
  def refresh(self, *args, **kwargs):
-  load = self.load()
+  load, low = self.load()
   self.last_load = load
   k = 0
-  while load > self.budget and k < 6:
-   load /= 2
-   k += 1
+  while k < len(SCALES) - 1 and load * SCALES[k] > self.budget: k += 1
+  if k and low > self.budget * BLANK_OVER: k = len(SCALES)
 
   if k >= self._dim: self._held = 0
   else:
@@ -272,23 +290,36 @@ np.bitwise_and(a, m31))
   self.dimmed += 1
   return True
 
+ def _lut(self, k):
+  f = self._luts.get(k)
+  if f is None:
+   D, s = self._depth, SCALES[k]
+   f = self._luts[k] = (_dimmer(5, D, s), _dimmer(6, D, s), _dimmer(5, D, s))
+  return f
+
  def _draw_dimmed(self, k):
 
-  np, r, W, H = self._np, self._r, self._W, self._H
-  if self._frame is None: self._frame = bytearray(W * H * 2)
-  fr = memoryview(self._frame)
-  if k >= 6:
-   fr = memoryview(np.zeros(W * H, dtype=np.uint16))
-  else:
+  r, W, H = self._r, self._W, self._H
+  np = self._np
+  if self._frame is None:
+   import displayio
+   buf = bytearray(W * H * 2)
+   bmp = displayio.Bitmap(W, H, 65535)
+   self._frame = (buf, np.frombuffer(buf, dtype=np.uint16), bmp, np.frombuffer(bmp, dtype=np.uint16))
+  buf, a, bmp, b = self._frame
+  if k < len(SCALES):
+   import bitmapfilter, bitmaptools
+   fr = memoryview(buf)
    z = self._zrow
    for y in range(H):
     row = fr[y * 2 * W:(y + 1) * 2 * W]
     row[:] = z
     r.fill_row(y, row)
-   if self._mask is None or self._mask[0] != k:
-    self._mask = None
-    self._mask = (k, np.full(W * H, _mask(k), dtype=np.uint16))
-   a = np.frombuffer(self._frame, dtype=np.uint16)
-   fr = memoryview(np.bitwise_and(np.right_shift(a, k), self._mask[1]))
-  memoryview(self._m)[:] = fr
+   a.byteswap(inplace=True)
+   bitmaptools.arrayblit(bmp, a)
+   bitmapfilter.lookup(bmp, self._lut(k))
+   b.byteswap(inplace=True)
+  else:
+   bmp.fill(0)
+  memoryview(self._m)[:] = memoryview(bmp)
   self._m.refresh()

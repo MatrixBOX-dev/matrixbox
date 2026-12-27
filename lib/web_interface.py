@@ -190,9 +190,9 @@ def _power_item():
   text = "Not checked. If the board restarts on bright screens, run the power check."
  label = "Check again" if status in ("full", "limited") else "Run power check"
  return ('<label>Power</label><div class="field-help">' + text + ' The check restarts the board and lights more and more '
-'of the screen for about 30 seconds; a board with older wiring restarts once more on its own. '
-'Check again after the board has got a power cable of its own.</div>'
-'<button type="button" class="btn btn-sm" onclick="if(confirm(\'Restart the board and check its power? This takes about a minute.\'))'
+'of the screen for up to a minute and a half; a board with older wiring restarts once more on its own. '
+'Check again after the board has got a power cable of its own or another power supply.</div>'
+'<button type="button" class="btn btn-sm" onclick="if(confirm(\'Restart the board and check its power? This takes up to two minutes.\'))'
 '{var z=function(){};fetch(\'/system/power_check\',{method:\'POST\'}).then(function(){fetch(\'/system/reset\',{method:\'POST\'}).then(z,z);_waitRestart()},z)}">'
 + label + '</button>')
 
