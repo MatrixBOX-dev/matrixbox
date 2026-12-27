@@ -15,13 +15,31 @@ _cc = str(settings.get("color_correct","")).lower() not in ("","false","0")
 _sw = lambda p: [p[0],p[2],p[1],p[3],p[5],p[4]] if _cc else p
 _bit_depth = 4  # current color bit depth; pass bit_depth=N to init_display() to change it
 
-# A 128x64 panel (2X) always runs at bit depth 4, whatever an app asks for. Switching depth
-# rebuilds the panel buffer, and after a depth 4 display has run the 2X often cannot get the
-# 40 KB a depth 5 buffer needs: the rebuild failed and the board restarted. Never switching
-# avoids that rebuild; 4 rather than 5 because the panel then draws its rows about twice as
-# often (fewer rolling bands on camera).
+# A 128x64 panel (2X) runs at one bit depth from start to restart, whatever an app asks for.
+# Switching depth rebuilds the panel buffer, and after a depth 4 display has run the 2X often
+# cannot get the 40 KB a depth 5 buffer needs: the rebuild failed and the board restarted.
+# The depth is 4: the panel then draws its rows about twice as often (fewer rolling bands on
+# camera). Only a 2X that the power check found short of power (lib/power_guard.py) runs at
+# 5: its screens are dimmed, and at 4 a dimmed colour has too few levels left (Departures'
+# orange and amber became one colour, and the dimmest list was still too bright for a weak
+# supply). At 5 the lowest level is half as bright and colours keep their tone when dimmed.
+_limited = None
+
+def _power_limited():
+    global _limited
+    if _limited is None:
+        _limited = False
+        try:
+            import power_guard
+            if power_guard.applies():
+                st = power_guard.read_state() or {}
+                # ("testing" at start: the check lost power, main.py makes it "limited" in a moment)
+                _limited = st.get("status") in ("limited", "testing")
+        except Exception as e: print("power state:", e)
+    return _limited
+
 def _depth(want):
-    if int(settings["width"]) * int(settings["height"]) >= 128 * 64: return 4
+    if int(settings["width"]) * int(settings["height"]) >= 128 * 64: return 5 if _power_limited() else 4
     return want
 
 
