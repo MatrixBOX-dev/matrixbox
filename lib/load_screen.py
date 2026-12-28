@@ -23,23 +23,21 @@ _bit_depth = 4
 
 
 
-_limited = None
 
-def _power_limited():
- global _limited
- if _limited is None:
-  _limited = False
+_zero = None
+
+def _s3_zero():
+ global _zero
+ if _zero is None:
+  _zero = False
   try:
    import power_guard
-   if power_guard.applies():
-    st = power_guard.read_state() or {}
-
-    _limited = st.get("status") in ("limited", "testing")
+   _zero = power_guard.applies()
   except Exception as e: print("power state:", e)
- return _limited
+ return _zero
 
 def _depth(want):
- if int(settings["width"]) * int(settings["height"]) >= 128 * 64: return 5 if _power_limited() else 4
+ if int(settings["width"]) * int(settings["height"]) >= 128 * 64: return 5 if _s3_zero() else 4
  return want
 
 

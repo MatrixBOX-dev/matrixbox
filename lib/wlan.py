@@ -455,6 +455,9 @@ _page_since = -60
 
 def _code_side():
 
+
+
+ if getattr(load_screen, "_power_budget", None): return 32
  return 32 * max(1, min(load_screen.display.width, load_screen.display.height) // 32)
 
 

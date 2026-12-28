@@ -35,6 +35,12 @@
 
 
 
+
+
+
+
+
+
 import os, sys, time, json
 
 STATE = "/power.json"
@@ -50,6 +56,9 @@ MARGIN = 0.25
 
 
 
+
+
+UNCHECKED_HELD = 384
 
 
 STRIDE = 5063
@@ -94,6 +103,15 @@ def budget(st, W, H):
 
 
  return max(1, int(int(st.get("held", 64)) * MARGIN))
+
+
+def start_budget(st, W, H):
+
+ status = (st or {}).get("status")
+ if status == "limited": return budget(st, W, H)
+ if status != "full" and applies() and W * H >= 128 * 64:
+  return max(1, int(UNCHECKED_HELD * MARGIN))
+ return None
 
 
 def _run(ls):
@@ -192,6 +210,7 @@ class Guarded:
   self.budget = budget
   W, H = matrix.width, matrix.height
   self._W, self._H = W, H
+  self._jump = W * H >= 128 * 64
   half = H // 2
   try: depth = int(sys.modules["load_screen"]._bit_depth)
   except Exception: depth = 4
@@ -397,13 +416,17 @@ class Guarded:
   while k < len(SCALES) - 1 and load * SCALES[k] > self.budget: k += 1
   if k and low > self.budget * BLANK_OVER: k = len(SCALES)
 
+
+
+
   if k >= self._dim: self._held = 0
   else:
    self._held += 1
-   if self._held < HOLD: k = self._dim
-   else:
+   if self._held >= HOLD:
     k = self._dim - 1
     self._held = 0
+   elif self._jump and k + 1 < self._dim: k += 1
+   else: k = self._dim
   if k == 0:
    if self._dim:
 
