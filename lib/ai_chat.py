@@ -4,6 +4,9 @@
 
 
 
+
+
+
 import json
 
 import ampule
@@ -98,12 +101,6 @@ def _step(request):
  return ai_agent.step(*_api_settings())
 
 
-@_route("/chat/continue")
-def _continue(request):
- import ai_agent
- return ai_agent.resume(*_api_settings())
-
-
 @_route("/chat/cancel")
 def _cancel(request):
  import ai_agent
@@ -166,7 +163,7 @@ _CSS = """<style>
 #input-row{display:flex;align-items:stretch;padding:10px 14px;padding-bottom:max(10px,env(safe-area-inset-bottom));border-top:1px solid var(--border);background:var(--surface);flex-shrink:0;gap:8px}
 #chat-input{flex:1;background:var(--surface2);border:1.5px solid var(--border);border-radius:var(--r);outline:none;color:var(--text);font:inherit;font-size:.88rem;caret-color:var(--accent);padding:9px 12px;resize:none;min-height:38px;max-height:30vh;overflow-y:auto;line-height:1.4;box-sizing:border-box}
 #chat-input:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(255,138,31,.2)}
-#chat-send,#chat-stop,#chat-restart{flex-shrink:0;padding-top:0;padding-bottom:0}
+#chat-send,#chat-stop,#chat-continue{flex-shrink:0;padding-top:0;padding-bottom:0}
 html{height:100%;overflow:hidden}
 body{display:flex;flex-direction:column;height:100vh;height:100dvh;min-height:0!important;overflow:hidden;padding-bottom:0!important}
 .page{max-width:none!important;margin:0!important;padding:0!important;flex:1;display:flex;flex-direction:column;min-height:0;overflow:hidden}
@@ -193,7 +190,7 @@ _BODY = """<div class="term">
 </div>
 </div>
 <div id="chat-output"></div>
-<details id="chat-notes"><summary>memory notes (sent with every message)</summary>
+<details id="chat-notes"><summary>memory notes (Claude gets them at the start of a chat, and again when they change)</summary>
 <textarea id="notes-text" placeholder="Things Claude should always remember, e.g. your preferences, which apps you use."></textarea>
 <div><button class="btn btn-sm" id="notes-save">@@save@@Save notes</button></div>
 </details>
@@ -202,26 +199,25 @@ _BODY = """<div class="term">
 <button class="btn btn-sm" id="chat-send">@@send@@Send</button>
 <button class="btn btn-sm btn-ghost" id="chat-stop" style="display:none">Stop</button>
 <button class="btn btn-sm" id="chat-continue" style="display:none">Continue</button>
-<button class="btn btn-sm btn-ghost" id="chat-restart" style="display:none">Restart device</button>
 </div>
 </div>
 <script>
-var out=document.getElementById('chat-output'),input=document.getElementById('chat-input'),sendBtn=document.getElementById('chat-send'),stopBtn=document.getElementById('chat-stop'),restartBtn=document.getElementById('chat-restart'),contBtn=document.getElementById('chat-continue');
-var busy=false,stopping=false;
-var DOING={read_file:'Reading',write_file:'Writing',patch_file:'Editing'},OTHER={list_dir:'Listing folder',delete:'Deleting',mkdir:'Creating folder',disk_usage:'Checking disk space',run_code:'Running code',restart:'Restarting device'};
+var out=document.getElementById('chat-output'),input=document.getElementById('chat-input'),sendBtn=document.getElementById('chat-send'),stopBtn=document.getElementById('chat-stop'),contBtn=document.getElementById('chat-continue');
+var busy=false,stopping=false,used=null;
 var keyIn=document.getElementById('key-in'),modelSel=document.getElementById('model-sel'),keySave=document.getElementById('key-save'),SAVED=@MODEL@;
 function line(c,t){var d=document.createElement('div');d.className=c;d.textContent=t;out.appendChild(d);out.scrollTop=out.scrollHeight}
 function post(u,b){return fetch(u,{method:'POST',body:b||''}).then(function(r){return r.json().then(function(d){if(!r.ok)throw new Error(d.error||('HTTP '+r.status));return d})})}
-function toolStatus(r){var w=DOING[r.tool]?DOING[r.tool]+(r.path&&/\\.py$/.test(r.path)?' code':' file'):OTHER[r.tool]||r.tool;var t=r.path?' '+r.path:'';if(r.ok)return w+t+' ... done';return w+t+' failed'+(r.error?': '+r.error:'')}
-function cleanText(t){var i=t.lastIndexOf('\\n[');return i>=0&&t.charAt(t.length-1)===']'?t.substring(0,i):t}
-function show(d){if(d.reply)line('ai',d.reply);(d.results||[]).forEach(function(r){line('tool',toolStatus(r))});if(d.error)line('err',d.error);if(d.restart_required)restartBtn.style.display=''}
-function setBusy(on){busy=on;sendBtn.disabled=on;sendBtn.style.display=on?'none':'';stopBtn.style.display=on?'':'none'}
-function loop(d){if(stopping)return;if(d.paused){contBtn.style.display='';return}if(!d.more)return;return post('/chat/step').then(function(nd){show(nd);return loop(nd)})}
-function drive(p){busy=true;stopping=false;setBusy(true);contBtn.style.display='none';p.then(function(d){show(d);return loop(d)}).catch(function(e){line('err','Error: '+e.message)}).finally(function(){busy=false;setBusy(false);input.focus()})}
+function wait(ms){return new Promise(function(r){setTimeout(r,ms)})}
+function show(d){if(d.reply)line('ai',d.reply);(d.notes||[]).forEach(function(n){line('tool',n)});if(d.error)line('err',d.error);if(d.usage){used=used||{s:0,n:0,c:0,o:0};used.s++;used.n+=d.usage['new'];used.c+=d.usage.cached;used.o+=d.usage.out}}
+function setBusy(on){busy=on;sendBtn.disabled=on;sendBtn.style.display=on?'none':'';stopBtn.style.display=on?'':'none';if(on)contBtn.style.display='none'}
+function back(n){return post('/chat/step').catch(function(e){if(!(e instanceof TypeError))throw e;if(n<=0||stopping)throw new Error('The board did not come back. Press Continue when it is on again.');return wait(10000).then(function(){return back(n-1)})})}
+function restart(){line('note','Restarting the board. The chat goes on when it is back (about a minute).');return wait(4000).then(function(){var z=function(){};fetch('/system/reset',{method:'POST'}).then(z,z);return wait(40000)}).then(function(){return back(12)})}
+function loop(d){show(d);if(stopping)return d;if(d.restart)return restart().then(loop);if(d.more)return post('/chat/step').then(loop);return d}
+function drive(p){stopping=false;used=null;setBusy(true);var last=null;p.then(loop).then(function(d){last=d}).catch(function(e){line('err','Error: '+e.message)}).finally(function(){if(used)line('note',used.s+(used.s===1?' step':' steps')+' \\u00b7 '+used.n+' new and '+used.c+' cached input tokens, '+used.o+' output tokens');setBusy(false);contBtn.style.display=(stopping||!last||last.open)?'':'none';input.focus()})}
 function run(m){line('you','> '+m);drive(post('/chat/send',m))}
-function cont(){drive(post('/chat/continue'))}
-function send(){var m=input.value.trim();if(!m||busy)return;if(m.length>4000){line('err','Message exceeds 4000 characters.');return}input.value='';autoGrow();run(m)}
-function stop(){stopping=true;post('/chat/cancel').then(function(){line('note','Stopped.')}).catch(function(e){line('err','Stop failed: '+e.message)})}
+function cont(){drive(post('/chat/step'))}
+function send(){var m=input.value.trim();if(!m||busy)return;input.value='';autoGrow();run(m)}
+function stop(){stopping=true;line('note','Stopping after the step that is running...');post('/chat/cancel').then(function(d){if(d.error)line('err',d.error);line('note','Stopped.')}).catch(function(e){line('err','Stop failed: '+e.message)})}
 function autoGrow(){input.style.height='auto';input.style.height=Math.min(input.scrollHeight,window.innerHeight*0.3)+'px'}
 function fillModels(ids,cur){modelSel.innerHTML='';if(!ids.length){var n=document.createElement('option');n.value='';n.textContent='enter a key to load models';modelSel.appendChild(n);return}ids.forEach(function(id){var o=document.createElement('option');o.value=id;o.textContent=id;if(id===cur)o.selected=true;modelSel.appendChild(o)})}
 function loadModels(k){modelSel.disabled=true;return post('/chat/models',JSON.stringify({key:k})).then(function(d){fillModels(d.models,SAVED)}).catch(function(e){line('err','Models: '+e.message)}).finally(function(){modelSel.disabled=false})}
@@ -229,15 +225,14 @@ keyIn.addEventListener('change',function(){var k=keyIn.value.trim();if(k)loadMod
 keySave.addEventListener('click',function(){var k=keyIn.value.trim(),m=modelSel.value;keySave.disabled=true;post('/chat/settings',JSON.stringify({key:k,model:m})).then(function(d){SAVED=d.model;keyIn.value='';line('note','Saved. Model: '+d.model)}).catch(function(e){line('err','Save: '+e.message)}).finally(function(){keySave.disabled=false})});
 document.getElementById('chat-setup-toggle').addEventListener('click',function(ev){var b=document.getElementById('chat-setup-body'),s=b.hidden;b.hidden=!s;document.getElementById('chat-setup-text').hidden=!s;ev.currentTarget.setAttribute('aria-expanded',String(s))});
 fillModels(SAVED?[SAVED]:[],SAVED);
-sendBtn.addEventListener('click',send);stopBtn.addEventListener('click',stop);contBtn.addEventListener('click',cont);
-restartBtn.addEventListener('click',function(){if(confirm('Restart device?'))fetch('/reset',{method:'POST'})});
+sendBtn.addEventListener('click',send);stopBtn.addEventListener('click',stop);contBtn.addEventListener('click',function(){if(!busy)cont()});
 input.addEventListener('input',autoGrow);
 input.addEventListener('keydown',function(ev){if(ev.key==='Enter'&&!ev.shiftKey){ev.preventDefault();send()}});
-document.getElementById('chat-clear').addEventListener('click',function(ev){ev.preventDefault();ev.stopPropagation();if(busy){line('err','Stop the reply first.');return}if(!confirm('Start a new chat? The stored conversation is deleted. Memory notes are kept.'))return;post('/chat/clear').then(function(){out.innerHTML='';line('note','New chat. Memory notes still apply.')}).catch(function(e){line('err',e.message)})});
+document.getElementById('chat-clear').addEventListener('click',function(ev){ev.preventDefault();ev.stopPropagation();if(busy){line('err','Stop the reply first.');return}if(!confirm('Start a new chat? The stored conversation is deleted. Memory notes are kept.'))return;post('/chat/clear').then(function(){out.innerHTML='';contBtn.style.display='none';line('note','New chat. Memory notes still apply.')}).catch(function(e){line('err',e.message)})});
 document.getElementById('chat-pull').addEventListener('click',function(ev){ev.preventDefault();ev.stopPropagation();if(busy){line('err','Wait for the reply to finish.');return}line('note','Pulling the system prompt from the repository...');post('/chat/prompt','').then(function(d){line(d.ok?'note':'err',d.ok?'System prompt updated.':'Pull failed: '+d.result)}).catch(function(e){line('err','Pull failed: '+e.message)})});
 document.getElementById('notes-save').addEventListener('click',function(){post('/chat/notes',document.getElementById('notes-text').value).then(function(){line('note','Memory notes saved.')}).catch(function(e){line('err','Notes: '+e.message)})});
 fetch('/chat/notes').then(function(r){return r.json()}).then(function(d){document.getElementById('notes-text').value=d.notes||''});
-fetch('/chat/history').then(function(r){return r.json()}).then(function(h){if(!h.length){line('note','Hello! I can read, write and change files on this MatrixBox. What would you like to do?');return}h.forEach(function(m){line(m.role==='user'?'you':'ai',m.role==='user'?'> '+m.content:cleanText(m.content))})}).catch(function(e){line('err','History: '+e.message)});
+fetch('/chat/history').then(function(r){return r.json()}).then(function(h){var ms=h.messages||[];if(!ms.length){line('note','Hello! I work on this MatrixBOX the way I work in a terminal: its files, Python on the board, the web. What would you like to do?');return}ms.forEach(function(m){if(m.role==='user'){line('you','> '+m.text);return}if(m.text)line('ai',m.text);(m.notes||[]).forEach(function(n){line('tool',n)})});if(h.open)contBtn.style.display=''}).catch(function(e){line('err','History: '+e.message)});
 </script>"""
 
 for _name in ("new_chat", "pull", "key", "save", "send"):
