@@ -20,8 +20,19 @@ try:
  if _budget:
   load_screen.set_power_budget(_budget)
   display = load_screen.display
+ _top_step = power_guard.top_step(_budget, load_screen.matrix.width, load_screen.matrix.height)
 except Exception as e:
  print("power_guard:", e)
+ _top_step = 5
+
+
+
+try:
+ import brightness
+ brightness.setup(load_screen, load_settings, settings.get("brightness", 5), _top_step)
+ patches.brightness = brightness
+except Exception as e:
+ print("brightness:", e)
 
 
 

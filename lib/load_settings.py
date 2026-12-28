@@ -193,7 +193,8 @@ def settings():
 "enable_button":1,
 "dark_mode":-1,
 "keep_setup_network":1,
-"ble_setup":0}
+"ble_setup":0,
+"brightness":5}
 
  try:
   defaults = set(settings)

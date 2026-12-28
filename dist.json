@@ -9,6 +9,7 @@
   "lib/ampule.py": 8268,
   "lib/app_settings.py": 20373,
   "lib/ble_setup.py": 7572,
+  "lib/brightness.py": 3621,
   "lib/check_button.py": 5212,
   "lib/checkin.py": 6635,
   "lib/cmd.py": 6128,
@@ -19,21 +20,21 @@
   "lib/installer.py": 25499,
   "lib/js_code.py": 20464,
   "lib/load_screen.py": 16339,
-  "lib/load_settings.py": 5916,
+  "lib/load_settings.py": 5932,
   "lib/mxdraw.py": 3384,
-  "lib/patches.py": 4501,
-  "lib/power_guard.py": 10367,
+  "lib/patches.py": 4554,
+  "lib/power_guard.py": 8663,
   "lib/screen_schedule.py": 9921,
-  "lib/system_css.py": 19566,
+  "lib/system_css.py": 19731,
   "lib/updater.py": 4128,
   "lib/web_components.py": 5487,
-  "lib/web_interface.py": 66948,
+  "lib/web_interface.py": 68710,
   "lib/wlan.py": 19793,
-  "main.py": 14270,
+  "main.py": 14577,
   "repository.txt": 575,
   "safemode.py": 887,
   "system_prompt.md": 12880,
-  "v1.077": 25992
+  "v1.078": 26559
  },
- "source": "43ade5001f0d935887b31ab8143ffd2bc9d54dfc"
+ "source": "e88fade6acdbd49d068f74dd48ab654fb6a1f25f"
 }
