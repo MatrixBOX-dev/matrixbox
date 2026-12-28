@@ -18,10 +18,15 @@
 # high power) took more than the board had: it restarted again and again and never got as
 # far as Settings, where the check is asked for. A check that says "full" ends the dimming.
 #
-# The guard: on a "limited" board, every display.refresh() first measures the next frame
-# (rows rendered without showing them). A frame over the budget is drawn dimmed and only
-# then shown. A lit pixel is never dimmed to black: it keeps at least the lowest level
-# the panel can show.
+# The guard: on a "limited" board, every display.refresh() of the system's own screens (the
+# start page, the setup screen, an install) first measures the next frame (rows rendered
+# without showing them). A frame over the budget is drawn dimmed and only then shown. A lit
+# pixel is never dimmed to black: it keeps at least the lowest level the panel can show.
+#
+# While an app runs nothing is measured (since system 1.077): its frames go straight to the
+# panel. Measuring each frame took 6 ms and more on a 128x32 board, and every animation
+# stuttered (Departures' scroll view, Text, News). So an app is not dimmed, unless it asks
+# for it with display.measure() (see below).
 #
 # What cuts the power, measured on a 2X (2026-12-27): the amount of light, whatever the
 # pattern. White pixels added a few at a time cut the power at about the same number as
@@ -30,13 +35,13 @@
 # about 420 on a PC's USB port, 260 and 150 on two wall adapters), so the check belongs
 # to the supply it ran on: check again after changing it.
 #
-# An app that moves its picture every frame (Departures' scroll view) cannot afford that
-# on every frame. It says so with display.hold(True), and calls display.measure() when a
-# pause does not show (when it fetches data). Frames then go straight to the panel, and
-# the dimming is in the colours: measure() multiplies the palettes of everything on the
-# display by the dimming level it finds. Pictures drawn without a palette are not dimmed
-# in that mode. (Both calls exist only on a board with a budget: apps look them up with
-# getattr.)
+# An app that wants its picture kept under the budget calls display.measure() at a moment
+# when a pause does not show (Departures: when it fetches data). The dimming is then in the
+# colours: measure() multiplies the palettes of everything on the display by the dimming
+# level it finds. Pictures drawn without a palette are not dimmed. display.hold(True), which
+# apps called from 1.067 to 1.076 to turn the measuring of each frame off, is still there
+# and changes nothing while an app runs. (Both calls exist only on a board with a budget:
+# apps look them up with getattr.)
 #
 # The load of a frame is counted in white pixels: each colour of a pixel counts by the
 # level the panel shows (the top bits of the colour, as many as the display's bit depth),
@@ -359,9 +364,31 @@ class Guarded:
         b = self._measure(1)
         return (a[0] + b[0]) / 2
 
+    def _app(self):
+        ls = self._ls
+        return ls is not None and bool(ls.app_running)
+
+    def _enter_app(self):
+        """An app has started: from here its frames go straight to the panel, nothing is
+        measured and nothing is dimmed (until the app calls measure())."""
+        if self._dim:
+            # The buffer still holds dimmed pixels where nothing changes: draw it all again.
+            global _empty
+            import displayio
+            if _empty is None: _empty = displayio.Group()
+            g = self._r.root_group
+            self._r.root_group = _empty
+            self._r.root_group = g
+            self._dim = 0
+        self._held = 0
+        self._hold = True
+        self._pk = 0
+        self._down = 0
+
     def hold(self, on):
-        """Hold mode on or off (see the top of this file)."""
+        """Hold mode on or off (see the top of this file). While an app runs it is always on."""
         on = bool(on)
+        if not on and self._app(): return
         if on == self._hold: return
         self._hold = on
         self._down = 0
@@ -376,7 +403,9 @@ class Guarded:
         """Hold mode: measures what is on the display and sets the palettes' dimming level.
         Up at once; down a step only after HOLD_MEASURES calls in a row that found less.
         (About 0.15 s on a 2X: rendering a row to measure it takes 2 ms.)"""
-        if not self._hold: return
+        if not self._hold:
+            if not self._app(): return
+            self._enter_app()
         try:
             self._dim_palettes(0)
             full = self._both()
@@ -406,10 +435,12 @@ class Guarded:
             print("power guard: measure", e)
 
     def refresh(self, *args, **kwargs):
+        if self._app():
+            if not self._hold: self._enter_app()
+            return self._r.refresh(*args, **kwargs)
         if self._hold:
-            ls = self._ls
-            if ls is None or ls.app_running: return self._r.refresh(*args, **kwargs)
-            self.hold(False)                    # the app has ended without saying so
+            if self._ls is None: return self._r.refresh(*args, **kwargs)
+            self.hold(False)                    # the app has ended
         load, low = self.load()
         self.last_load = load
         k = 0
