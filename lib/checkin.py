@@ -1,6 +1,6 @@
 # The board's check-in with MatrixBOX (lib/checkin.py, system 1.063).
 #
-# About a minute after the board has started, and then once a day, it tells our server that it is
+# A few seconds after the board has started and has its WiFi, and then once a day, it tells our server that it is
 # running and how it is doing. It does so in every app and on the start screen, so we know which
 # boards are in use, which need an update, and why a board keeps restarting, without asking the
 # owner. The call goes over https to https://data.t-skylt.se/checkin:
@@ -22,6 +22,8 @@
 # board, such as "Server work tonight". The start page of the web interface shows it in a box of
 # its own; an empty message means no box. It is kept in /checkin.json too, so it is there right
 # after a restart, and that file is written only when the message has changed.
+# A start page that was opened before the first check-in of this start asks /system/motd every few
+# seconds until that check-in is done, and then puts the box in place by itself.
 #
 # The e-mail address: Settings, "Your e-mail address". It links a subscription (Departures
 # Premium) to this board. It is kept in /checkin.json: {"email": "name@example.com"}. While that
@@ -31,6 +33,7 @@
 # Routes (they answer while an app runs too):
 #   GET  /system/email   {"ok": true, "email": "..."}
 #   POST /system/email   body: {"email": "..."} ("" takes it away) -> the same answer
+#   GET  /system/motd    {"done": true, "html": "..."}   done: checked in since the start; html: the box ("" none)
 import gc, json, os, sys, time
 import ampule, load_settings
 
@@ -39,8 +42,9 @@ URL = "https://data.t-skylt.se/checkin"
 
 _email = ""             # the address from Settings ("" none)
 _motd = ""              # the message of the day ("" none)
-_next = time.monotonic() + 75       # the first call: the board is up and has its WiFi by then
+_next = time.monotonic() + 15       # the first call: soon after the start, as soon as there is WiFi (see tick)
 _fails = 0
+_asked = False          # True once a check-in has been answered since the start
 
 
 def _load():
@@ -131,7 +135,7 @@ def _send():
 
 def tick():
     """Called after every ampule.listen() (patches.py): costs nothing until a call is due."""
-    global _next, _fails
+    global _next, _fails, _asked
     mono = time.monotonic()
     if mono < _next: return
     _next = mono + 3600                              # whatever happens below: not again within the hour
@@ -139,16 +143,21 @@ def tick():
         import wifi
         up = sys.modules.get("updater")
         if not wifi.radio.connected or (up and up.busy()):     # no WiFi yet, or in the middle of an update:
-            _next = mono + 120                                 # look again in two minutes
+            # look again in two minutes; before the first check-in of this start, every ten seconds for WiFi
+            _next = mono + (120 if _asked or wifi.radio.connected else 10)
             return
         j = _send()
-        if j is None: _fails += 1
+        if j is None:
+            _fails += 1
+            if not _asked: _next = mono + 60         # the first one failed (WiFi only just up?): again in a minute
         else:
             _fails = 0
+            _asked = True
             _next = mono + min(max(int(j["next"]), 3600), 7 * 86400)
             if "motd" in j: _set_motd(j["motd"])     # after the connection is closed: this may write a file
     except Exception as e:                           # never into the app's loop
         _fails += 1
+        if not _asked: _next = mono + 60
         print("checkin:", e)
     if _fails > 3: _next = mono + 6 * 3600           # the server is away: ask less often
 
@@ -206,11 +215,30 @@ def card():
     return _CARD.replace("@EMAIL@", _esc(_email))
 
 
-def motd_card():
-    """The box on the start page: our message of the day. "" when there is none."""
+def _motd_box():
     if not _motd: return ""
     return ('<div class="card"><div class="section-title">Message of the day</div>'
             '<div class="motd-text">' + _esc(_motd) + '</div></div>')
+
+
+# Until the first check-in of this start: the page asks every 8 seconds (at most 15 times) and then
+# puts the box in place. It stops when the start page is left.
+_MOTD_JS = """<script>(function(){var n=0;clearTimeout(window._motdT);
+function again(){if(++n<15)window._motdT=setTimeout(ask,8000)}
+function ask(){if(!document.getElementById('motd'))return;
+fetch('/system/motd').then(function(r){return r.json()}).then(function(j){var b=document.getElementById('motd');
+if(!b)return;if(j.done)b.innerHTML=j.html;else again()}).catch(again)}
+window._motdT=setTimeout(ask,5000)})();</script>"""
+
+
+def motd_card():
+    """The place of the box on the start page: our message of the day, or nothing when there is none."""
+    return '<div id="motd">' + _motd_box() + '</div>' + ("" if _asked else _MOTD_JS)
+
+
+@ampule.route("/system/motd")
+def _motd_route(request):
+    return (200, {"Content-Type": "application/json"}, json.dumps({"done": _asked, "html": _motd_box()}))
 
 
 _load()
