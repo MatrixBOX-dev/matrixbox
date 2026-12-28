@@ -19,27 +19,25 @@ _bit_depth = 4  # current color bit depth; pass bit_depth=N to init_display() to
 # Switching depth rebuilds the panel buffer, and after a depth 4 display has run the 2X often
 # cannot get the 40 KB a depth 5 buffer needs: the rebuild failed and the board restarted.
 # The depth is 4: the panel then draws its rows about twice as often (fewer rolling bands on
-# camera). Only a 2X that the power check found short of power (lib/power_guard.py) runs at
-# 5: its screens are dimmed, and at 4 a dimmed colour has too few levels left (Departures'
-# orange and amber became one colour, and the dimmest list was still too bright for a weak
-# supply). At 5 the lowest level is half as bright and colours keep their tone when dimmed.
-_limited = None
+# camera). A 2X with an S3-Zero always runs at 5: its LEDs may get their power through the
+# controller (lib/power_guard.py), and its screens are then dimmed. At 4 a dimmed colour has
+# too few levels left (Departures' orange and amber became one colour, and the dimmest list
+# was still too bright for a weak supply). At 5 the lowest level is half as bright and
+# colours keep their tone when dimmed. The bands only ever mattered in photographs.
+_zero = None
 
-def _power_limited():
-    global _limited
-    if _limited is None:
-        _limited = False
+def _s3_zero():
+    global _zero
+    if _zero is None:
+        _zero = False
         try:
             import power_guard
-            if power_guard.applies():
-                st = power_guard.read_state() or {}
-                # ("testing" at start: the check lost power, main.py makes it "limited" in a moment)
-                _limited = st.get("status") in ("limited", "testing")
+            _zero = power_guard.applies()
         except Exception as e: print("power state:", e)
-    return _limited
+    return _zero
 
 def _depth(want):
-    if int(settings["width"]) * int(settings["height"]) >= 128 * 64: return 5 if _power_limited() else 4
+    if int(settings["width"]) * int(settings["height"]) >= 128 * 64: return 5 if _s3_zero() else 4
     return want
 
 
