@@ -154,40 +154,6 @@ def __read_request(client):
 
  return request
 
-
-
-
-
-
-
-BLANK_OVER = 8192
-BLANK_AFTER_S = 0.3
-
-def _panel_off(size):
-
-
- if size <= BLANK_OVER: return None
- try:
-  import sys
-  ls = sys.modules.get("load_screen")
-  if not ls or not ls._power_budget: return None
-  d = ls.display
-  was = d.brightness
-  if not was: return None
-  d.brightness = 0
-  return (d, was)
- except Exception as e:
-  print("ampule: panel off:", e)
-  return None
-
-def _panel_on(dark):
- if not dark: return
- try:
-  time.sleep(BLANK_AFTER_S)
-  dark[0].brightness = dark[1]
- except Exception as e:
-  print("ampule: panel on:", e)
-
 def __send_response(client, code, headers, data):
  headers['Access-Control-Allow-Origin'] = '*'
  if "Content-Type" not in headers: headers["Content-Type"] = "text/html; charset=utf-8"
@@ -205,13 +171,9 @@ def __send_response(client, code, headers, data):
  head = ("HTTP/1.0 %i OK\r\n" % code) + "".join("%s: %s\r\n" % (k, v) for k, v in headers.items()) + "\r\n"
 
 
- dark = _panel_off(len(data))
- try:
-  sent = __send_all(client, memoryview(head.encode()))
-  sent += __send_all(client, memoryview(data))
-  return sent + __send_all(client, memoryview(b"\r\n"))
- finally:
-  _panel_on(dark)
+ sent = __send_all(client, memoryview(head.encode()))
+ sent += __send_all(client, memoryview(data))
+ return sent + __send_all(client, memoryview(b"\r\n"))
 
 def __send_all(client, response_view):
 
