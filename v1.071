@@ -65,4 +65,6 @@
 ,
 "v1.069" : ["On a board that gets the LEDs' power through the controller, the display stays on while a big web page is sent (since 1.066 it went off for those seconds). The dimming and the 32 brightness steps of 1.067 and 1.068 keep the power steady, so it is no longer needed"],
 "v1.070" : ["Installing an app or a system update runs at the board's normal processor speed (160 MHz), not at 240. A board on a weak power supply (an XS on a computer's USB port) lost power during the install and restarted, every time, with \"Safe mode: BROWNOUT\" in the error log", "Every write to the storage is done at normal processor speed, also in apps that run faster (Flights, Text, the screensavers). A power loss in the middle of a write can cost the whole drive"]
+,
+"v1.071" : ["On a board that gets the LEDs' power through the controller, the display is again off for the seconds it takes to send a big web page, as it was from 1.066 to 1.068 (1.069 had left it on)"]
 }
