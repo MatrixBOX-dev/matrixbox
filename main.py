@@ -12,11 +12,13 @@ import mxdraw
 
 
 
+
 try:
  import power_guard
  _power = power_guard.startup(load_screen, load_settings.log_error)
- if _power and _power.get("status") == "limited":
-  load_screen.set_power_budget(power_guard.budget(_power, load_screen.matrix.width, load_screen.matrix.height))
+ _budget = power_guard.start_budget(_power, load_screen.matrix.width, load_screen.matrix.height)
+ if _budget:
+  load_screen.set_power_budget(_budget)
   display = load_screen.display
 except Exception as e:
  print("power_guard:", e)

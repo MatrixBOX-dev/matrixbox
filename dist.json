@@ -18,22 +18,22 @@
   "lib/font_small.py": 15309,
   "lib/installer.py": 25496,
   "lib/js_code.py": 20271,
-  "lib/load_screen.py": 16460,
+  "lib/load_screen.py": 16339,
   "lib/load_settings.py": 5916,
   "lib/mxdraw.py": 3384,
   "lib/patches.py": 3970,
-  "lib/power_guard.py": 9482,
+  "lib/power_guard.py": 9829,
   "lib/screen_schedule.py": 9921,
   "lib/system_css.py": 18986,
   "lib/updater.py": 4128,
   "lib/web_components.py": 3717,
-  "lib/web_interface.py": 66502,
-  "lib/wlan.py": 19732,
-  "main.py": 14281,
+  "lib/web_interface.py": 66773,
+  "lib/wlan.py": 19793,
+  "main.py": 14270,
   "repository.txt": 575,
   "safemode.py": 887,
   "system_prompt.md": 12161,
-  "v1.067": 21909
+  "v1.068": 22660
  },
- "source": "853cb723b88b6c387343ef24616c2ae4ca7223a5"
+ "source": "f319faa905b5f7de791831bf536bc22090af30af"
 }
