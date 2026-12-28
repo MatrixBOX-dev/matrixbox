@@ -41,6 +41,11 @@
 
 
 
+
+
+
+
+
 import os, sys, time, json
 
 STATE = "/power.json"
@@ -359,9 +364,31 @@ class Guarded:
   b = self._measure(1)
   return (a[0] + b[0]) / 2
 
+ def _app(self):
+  ls = self._ls
+  return ls is not None and bool(ls.app_running)
+
+ def _enter_app(self):
+
+
+  if self._dim:
+
+   global _empty
+   import displayio
+   if _empty is None: _empty = displayio.Group()
+   g = self._r.root_group
+   self._r.root_group = _empty
+   self._r.root_group = g
+   self._dim = 0
+  self._held = 0
+  self._hold = True
+  self._pk = 0
+  self._down = 0
+
  def hold(self, on):
 
   on = bool(on)
+  if not on and self._app(): return
   if on == self._hold: return
   self._hold = on
   self._down = 0
@@ -376,7 +403,9 @@ class Guarded:
 
 
 
-  if not self._hold: return
+  if not self._hold:
+   if not self._app(): return
+   self._enter_app()
   try:
    self._dim_palettes(0)
    full = self._both()
@@ -406,9 +435,11 @@ class Guarded:
    print("power guard: measure", e)
 
  def refresh(self, *args, **kwargs):
+  if self._app():
+   if not self._hold: self._enter_app()
+   return self._r.refresh(*args, **kwargs)
   if self._hold:
-   ls = self._ls
-   if ls is None or ls.app_running: return self._r.refresh(*args, **kwargs)
+   if self._ls is None: return self._r.refresh(*args, **kwargs)
    self.hold(False)
   load, low = self.load()
   self.last_load = load

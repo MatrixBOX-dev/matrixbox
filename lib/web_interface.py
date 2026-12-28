@@ -184,10 +184,10 @@ def _power_item():
  if status == "full":
   text = "Checked: the LEDs have their own power, the whole screen can light up."
  elif status == "limited":
-  text = ("Checked: the LEDs get their power through the controller (older wiring). Bright screens are dimmed "
-"so the board does not restart.")
+  text = ("Checked: the LEDs get their power through the controller (older wiring). The board's own bright screens "
+"are dimmed so the board does not restart. Apps are not dimmed.")
  elif getattr(__main__.load_screen, "_power_budget", None):
-  text = ("Not checked. Until then bright screens are dimmed, so the board does not restart if its LEDs get "
+  text = ("Not checked. Until then the board's own bright screens are dimmed, so the board does not restart if its LEDs get "
 "their power through the controller. Run the power check to find out how bright this board can be.")
  else:
   text = "Not checked. If the board restarts on bright screens, run the power check."
