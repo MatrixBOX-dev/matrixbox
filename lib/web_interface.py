@@ -340,7 +340,8 @@ def _ver_detail_html(data, ver, since=""):
     if desc:
         html += '<div style="font-size:.75rem;color:var(--muted);margin-top:3px">' + desc + '</div>'
     versions = _ver_changes(data, ver)
-    notes = ["<div class=\"ver-notes\"><span class=\"ver-label\">v" + _v + "</span><ul>" + "".join(["<li>" + c + "</li>" for c in changes]) + "</ul></div>"
+    # Each version is folded: a click on its number opens what changed in it.
+    notes = ['<details class="ver-notes"><summary class="ver-label" title="What changed">v' + _v + '<span class="caret">&#x25BE;</span></summary><ul>' + "".join(["<li>" + c + "</li>" for c in changes]) + "</ul></details>"
              for _v, changes in versions]
     # Shown: every version an update waiting brings (newer than `since`), else only the newest.
     # The older ones fold away so a long history stays short.
