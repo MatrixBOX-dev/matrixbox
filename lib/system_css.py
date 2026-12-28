@@ -83,7 +83,9 @@ body{background:var(--bg);color:var(--text);font-family:'Segoe UI',system-ui,-ap
 .logo{text-align:center;padding:26px 0 18px}
 .logo h1{font-size:1.8rem;font-weight:800;color:var(--text);letter-spacing:-.5px}
 .logo .mxlogo{width:230px;max-width:80%;margin:0 auto}
-.motd-text{font-size:.92rem;line-height:1.45;overflow-wrap:anywhere}
+.card.motd{padding:0;overflow:hidden;border:2px solid var(--accent);box-shadow:0 4px 18px rgba(255,138,31,.35)}
+.motd-title{background:var(--accent);color:#000;font-size:.74rem;font-weight:800;letter-spacing:1.4px;padding:8px 14px}
+.motd-text{padding:12px 14px;font-size:.95rem;font-weight:600;line-height:1.45;overflow-wrap:anywhere}
 .logo p{color:var(--muted);font-size:.82rem;margin-top:6px}
 .app-title{padding:22px 16px 6px}
 .card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);padding:16px;margin-bottom:10px;box-shadow:var(--shadow)}
