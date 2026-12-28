@@ -199,6 +199,31 @@ def _power_item():
 '{var z=function(){};fetch(\'/system/power_check\',{method:\'POST\'}).then(function(){fetch(\'/system/reset\',{method:\'POST\'}).then(z,z);_waitRestart()},z)}">'
 + label + '</button>')
 
+def _brightness():
+
+ try:
+  br = sys.modules["brightness"]
+  return min(br.step, br.cap), br.cap
+ except Exception:
+  return 5, 5
+
+def _brightness_slider(ident):
+ cur, top = _brightness()
+ return ('<span class="range-wrap bright-wrap"><input type="range" id="' + ident + '" min="1" max="' + str(top) + '" step="1" value="' + str(cur) + '" '
+'aria-label="Brightness" oninput="this.nextElementSibling.textContent=this.value" '
+'onchange="var v=this.value;document.querySelectorAll(\'.bright-wrap input\').forEach(function(e){e.value=v;e.nextElementSibling.textContent=v});'
+'fetch(\'/system/brightness?v=\'+v,{method:\'POST\'})">'
+'<span class="range-val">' + str(cur) + '</span></span>')
+
+def _brightness_item():
+
+ cur, top = _brightness()
+ text = "How bright the display is, in every app and on the start screen. Also in the menu at the top of every page."
+ if top < 5:
+  text += (" This board's LEDs get their power through the controller, so the bar ends at " + str(top) +
+" of 5: brighter than that and the board can lose power and restart.")
+ return '<label>Brightness</label>' + _brightness_slider("bright_set") + '<div class="field-help">' + text + '</div>'
+
 def textbox(settings):
 
 
@@ -225,6 +250,7 @@ def textbox(settings):
   if setting in config_card_keys: continue
   if setting == "rotation": continue
   if setting in explained: continue
+  if setting == "brightness": continue
   print("Setting: ", setting)
   val = settings[setting]
   is_adv = setting in advanced_keys
@@ -274,6 +300,7 @@ def textbox(settings):
   else:
    main_html += chunk
  app_html = "".join(app_group)
+ main_html = _brightness_item() + main_html
  if "color_correct" not in adv_items:
   _cv = settings.get("color_correct", False)
   _on = str(_cv).lower() not in ("false", "0", "", "none")
@@ -623,6 +650,7 @@ f'<span class="ti ti-sun">{_nav_icon("sun")} Bright</span><span class="ti ti-moo
 {home_item}
 <a class="nav-menu-item" href="/system/settings">{_nav_icon("settings")} Settings</a>
 {theme_item}
+<div class="nav-menu-item nav-bright" title="Brightness of the display" onclick="event.stopPropagation()">{_nav_icon("bulb")} {_brightness_slider("bright_nav")}</div>
 <a class="nav-menu-item" href="/system/fm">{_nav_icon("folder")} File Manager</a>
 <a class="nav-menu-item" href="/system/cmd">{_nav_icon("terminal")} Terminal</a>
 <a class="nav-menu-item" href="/chat">{_nav_icon("sparkle")} Agent</a>
@@ -955,6 +983,19 @@ def power_check(request):
   power_guard.request()
  except Exception as e:
   return (500, {}, str(e))
+ return (200, {}, "")
+
+@ampule.route("/system/brightness", method='POST')
+def set_brightness(request):
+
+ try:
+  br = sys.modules["brightness"]
+  v = max(1, min(br.cap, int(request.params["v"])))
+  br.set_step(v)
+  if settings.get("brightness") != v:
+   settings["brightness"] = v
+   _save_or_warn()
+ except Exception as e: print("brightness:", e)
  return (200, {}, "")
 
 @ampule.route("/system/color_correct", method='POST')
