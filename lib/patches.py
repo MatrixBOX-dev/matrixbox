@@ -57,6 +57,7 @@ _real_open = open
 
 schedule = None      # lib/screen_schedule.py, set by main.py: the display on/off schedule
 checkin = None       # lib/checkin.py, set by main.py: the daily check-in with MatrixBOX
+brightness = None    # lib/brightness.py, set by main.py: the brightness setting looks at the colours
 
 _depth = 0
 _was_hidden = False
@@ -289,6 +290,7 @@ def _listen(*args, **kwargs):
         else: release()
         if schedule: schedule.tick()      # the display on/off schedule looks at the clock
         if checkin: checkin.tick()        # the daily check-in, when it is due
+        if brightness: brightness.tick()  # the brightness setting: colours an app has set
     # The button, also in an app that does not read it (check_button.py). It ends an app that does
     # not leave on a hold with SystemExit, so that is let through.
     _button = getattr(sys.modules.get("check_button"), "poll", None)

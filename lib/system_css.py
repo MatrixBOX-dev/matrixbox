@@ -36,6 +36,9 @@ html:not(.dark) .nav-theme .ti-sun,html.dark .nav-theme .ti-moon{display:none}
 .nav-menu{position:relative;flex-shrink:0}
 .nav-menu-list{display:none;position:absolute;top:46px;right:0;background:var(--surface2);border:1px solid var(--border);border-radius:var(--r);box-shadow:var(--shadow);min-width:170px;padding:6px;flex-direction:column;gap:2px;z-index:101}
 .nav-menu-list.open{display:flex}
+.nav-menu-item.nav-bright{cursor:default}
+.nav-bright .range-wrap{flex:1;margin-top:0;min-width:0}
+.nav-bright .range-val{background:var(--surface3);min-width:26px}
 .nav-menu-item{color:var(--text);text-decoration:none;font-size:.8rem;padding:8px 10px;border-radius:7px;display:flex;align-items:center;gap:8px;background:none;border:none;width:100%;text-align:left;cursor:pointer;font-family:inherit}
 .nav-menu-item:hover{background:var(--surface3)}
 .ro-badge{display:inline-block;color:#ff4b4b;font-size:.62rem;font-weight:800;letter-spacing:.8px;padding:2px 6px;border:1px solid rgba(255,75,75,.5);border-radius:5px;background:rgba(255,75,75,.1);margin-right:6px;vertical-align:middle;flex-shrink:0}

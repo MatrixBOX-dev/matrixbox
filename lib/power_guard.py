@@ -25,23 +25,19 @@
 #
 # While an app runs nothing is measured (since system 1.077): its frames go straight to the
 # panel. Measuring each frame took 6 ms and more on a 128x32 board, and every animation
-# stuttered (Departures' scroll view, Text, News). So an app is not dimmed, unless it asks
-# for it with display.measure() (see below).
+# stuttered (Departures' scroll view, Text, News).
 #
-# What cuts the power, measured on a 2X (2026-12-27): the amount of light, whatever the
-# pattern. White pixels added a few at a time cut the power at about the same number as
-# every 4th, 3rd or 2nd pixel and as solid rows (392 to 448 on one supply), and WiFi power
-# 8 or 18 made no difference. The number depends on the power supply (the same board:
-# about 420 on a PC's USB port, 260 and 150 on two wall adapters), so the check belongs
-# to the supply it ran on: check again after changing it.
+# What keeps an app under the budget instead (since 1.078) is the board's brightness
+# setting (lib/brightness.py): its top step on such a board is top_step() below, and every
+# colour of every palette is multiplied by the step. Measured on two boards with Stocks'
+# list, the brightest screen any app has: an X with a budget of 289 held step 3 and lost
+# power at 4; a 2X with a budget of 96 lost power at 2.
 #
-# An app that wants its picture kept under the budget calls display.measure() at a moment
-# when a pause does not show (Departures: when it fetches data). The dimming is then in the
-# colours: measure() multiplies the palettes of everything on the display by the dimming
-# level it finds. Pictures drawn without a palette are not dimmed. display.hold(True), which
-# apps called from 1.067 to 1.076 to turn the measuring of each frame off, is still there
-# and changes nothing while an app runs. (Both calls exist only on a board with a budget:
-# apps look them up with getattr.)
+# An app can also have its own picture measured, with display.measure(), at a moment when a
+# pause does not show (Departures: when it fetches data). Its colours are then as bright as
+# that picture allows, not held to the top step. display.hold(), which apps called from
+# 1.067 to 1.076, is still there and changes nothing while an app runs. (Both calls exist
+# only on a board with a budget: apps look them up with getattr.)
 #
 # The load of a frame is counted in white pixels: each colour of a pixel counts by the
 # level the panel shows (the top bits of the colour, as many as the display's bit depth),
@@ -52,7 +48,6 @@ STATE = "/power.json"
 PAIR_STEP = 4               # every 4th row is measured, starting 2 rows later every other
                             # frame; in the lower half the row below (see Guarded.__init__)
 HOLD = 12                   # frames a dimming level is kept before it may go down a step
-HOLD_MEASURES = 3           # the same in hold mode, counted in calls of measure()
 STEP_MIN = 8                # the check adds this many pixels at a time, and more (1/16 of
 STEP_PART = 16              # what is lit) once many are lit
 STEP_S = 0.5                # seconds each step stays lit
@@ -69,6 +64,8 @@ UNCHECKED_HELD = 384        # a 2X that was never checked is taken for one that 
 STRIDE = 5063               # the check's pixels: every 5063rd position, so they are scattered
 MODEL = 3                   # 3: white pixels (2: costs per row pair, 1: lit pixels)
 SCALES = (1, 0.75, 0.5, 0.375, 0.25, 0.1875, 0.125, 0.09, 0.0625, 0.03)   # dimming levels
+CAP_PART = 10               # the top brightness step of a board with a budget: the budget
+                            # against a tenth of the screen in white, in fifths (top_step())
 BLANK_OVER = 1.6            # a frame whose pixels at the lowest level are still this many
                             # times the budget is not shown at all
 
@@ -117,6 +114,12 @@ def start_budget(st, W, H):
     if status != "full" and applies() and W * H >= 128 * 64:    # a 2X without a result
         return max(1, int(UNCHECKED_HELD * MARGIN))
     return None
+
+
+def top_step(budget, W, H):
+    """The highest brightness step (1-5, lib/brightness.py) a board with this budget can power."""
+    if not budget: return 5
+    return max(1, min(5, int(5 * budget * CAP_PART / (W * H))))
 
 
 def _run(ls):
@@ -243,9 +246,6 @@ class Guarded:
         self._luts = {}
         self._dim = 0               # dimming level now (index in SCALES; len(SCALES): not shown)
         self._hold = False          # hold mode: frames are not measured, the palettes are dimmed
-        self._pk = 0                # dimming level of the palettes in hold mode
-        self._down = 0              # measure() calls in a row that found a lower level
-        self._pals = []             # (palette, {index: (the app's colour, the dimmed colour)})
         self._ls = sys.modules.get("load_settings")
         self._held = 0              # frames at this level
         self.last_load = 0
@@ -305,60 +305,6 @@ class Guarded:
         if b is None or was is None or a[0] > was[0] * 1.1: b = self._measure(1 - t)
         return ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
 
-    # ---- hold mode: no work per frame, the dimming is in the palettes -------------------
-
-    def _tree_palettes(self):
-        import displayio
-        found = []
-        def walk(g):
-            for it in g:
-                if isinstance(it, displayio.Group): walk(it)
-                else:
-                    p = getattr(it, "pixel_shader", None)
-                    if isinstance(p, displayio.Palette) and not any(p is q for q in found): found.append(p)
-        root = self._r.root_group
-        if root is not None: walk(root)
-        return found
-
-    def _dim_colour(self, c, s):
-        """A palette colour (0xRRGGBB) at dimming scale s: each colour's level on the panel
-        times s, but a level the panel shows stays at least the lowest one."""
-        D = self._depth
-        out = 0
-        for shift, bits in ((16, 5), (8, 6), (0, 5)):
-            v = (c >> shift) & 0xFF
-            sh = 8 - min(D, bits)
-            lvl = v >> sh
-            if lvl:
-                d = int(lvl * s)
-                if d < 1: d = 1
-                v = d << sh
-            out |= v << shift
-        return out
-
-    def _restore_palettes(self):
-        for pal, rec in self._pals:
-            try:
-                for i, (orig, dimmed) in rec.items():
-                    if pal[i] == dimmed: pal[i] = orig      # (a colour the app set meanwhile stays)
-            except Exception as e: print("power guard: palette", e)
-        self._pals = []
-
-    def _dim_palettes(self, k):
-        """The palettes of everything on the display at dimming level k, from the app's own colours."""
-        self._restore_palettes()
-        if not k: return
-        s = SCALES[k]
-        for pal in self._tree_palettes():
-            rec = {}
-            for i in range(len(pal)):
-                orig = pal[i]
-                new = self._dim_colour(orig, s)
-                if new != orig:
-                    pal[i] = new
-                    rec[i] = (orig, new)
-            if rec: self._pals.append((pal, rec))
-
     def _both(self):
         a = self._measure(0)
         b = self._measure(1)
@@ -369,8 +315,8 @@ class Guarded:
         return ls is not None and bool(ls.app_running)
 
     def _enter_app(self):
-        """An app has started: from here its frames go straight to the panel, nothing is
-        measured and nothing is dimmed (until the app calls measure())."""
+        """An app has started: from here its frames go straight to the panel and nothing is
+        measured (its colours are dimmed by the brightness setting, lib/brightness.py)."""
         if self._dim:
             # The buffer still holds dimmed pixels where nothing changes: draw it all again.
             global _empty
@@ -382,55 +328,27 @@ class Guarded:
             self._dim = 0
         self._held = 0
         self._hold = True
-        self._pk = 0
-        self._down = 0
 
     def hold(self, on):
-        """Hold mode on or off (see the top of this file). While an app runs it is always on."""
+        """Kept for apps that call it (1.067 to 1.076). While an app runs it is always on."""
         on = bool(on)
         if not on and self._app(): return
-        if on == self._hold: return
         self._hold = on
-        self._down = 0
-        if on:
-            self._pk = 0
-            self.measure()
-        else:
-            self._restore_palettes()
-            self._pk = 0
 
     def measure(self):
-        """Hold mode: measures what is on the display and sets the palettes' dimming level.
-        Up at once; down a step only after HOLD_MEASURES calls in a row that found less.
-        (About 0.15 s on a 2X: rendering a row to measure it takes 2 ms.)"""
-        if not self._hold:
-            if not self._app(): return
-            self._enter_app()
+        """An app asks for its picture to be measured (at a moment when a pause does not show:
+        about 0.15 s on a 2X). The brightness setting then lets its colours be as bright as
+        this picture allows (lib/brightness.py, set_limit())."""
+        if not self._app(): return
+        if not self._hold: self._enter_app()
         try:
-            self._dim_palettes(0)
-            full = self._both()
-            self.last_load = full
-            k = at = 0                          # (at: the level the palettes are at now)
-            if full > self.budget:
-                part = self._last[0][0] or 1    # the rows measured again with dimmed colours
-                last = len(SCALES) - 1
-                while k < last:
-                    k += 1
-                    if full * SCALES[k] > self.budget and k < last: continue
-                    self._dim_palettes(k)
-                    at = k
-                    # with the dimmed colours: what the panel will show
-                    if full * self._measure(0)[0] / part <= self.budget: break
-            if k < self._pk:
-                self._down += 1
-                if self._down < HOLD_MEASURES: k = self._pk
-                else:
-                    k = self._pk - 1
-                    self._down = 0
-            else: self._down = 0
-            if k != at: self._dim_palettes(k)
-            if k: self.dimmed += 1
-            self._pk = k
+            br = sys.modules.get("brightness")
+            if br is None: return
+            f = br._f                           # what the colours are multiplied by now
+            load = self._both()
+            self.last_load = load
+            full = load / f if f > 0 else load  # the picture in the app's own colours
+            br.set_limit(1.0 if full <= self.budget else self.budget / full)
         except Exception as e:
             print("power guard: measure", e)
 
