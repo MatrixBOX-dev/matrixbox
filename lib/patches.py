@@ -1,5 +1,6 @@
 from __main__ import *
 import builtins
+import microcontroller
 import os
 import sys
 import time
@@ -43,6 +44,14 @@ SETTLE_S = 0.1  # pause after the last flash write before the LEDs come back
 # in pieces) still leaves the LEDs off for the next request.
 HOLD_S = 0.5    # tested on a 2X with a bright picture: uploads, Smooth shades, Delete
 
+# Every write also runs at the board's normal processor speed (1.070). The installer, and apps
+# such as Flights and Text, raise the speed to 240 MHz. An S3-Zero on a weak supply (an XS on
+# a computer's USB port) lost power the moment it wrote to the flash at that speed, with WiFi
+# on: it restarted with BROWNOUT in the log, and a cut in the middle of a write can cost the
+# whole drive (the first block of the drive is written again with every file). At 160 MHz the
+# same board wrote 90 KB in one go, so a write lowers the speed and raises it again after.
+WRITE_HZ = 160000000
+
 _real_os = os
 _real_open = open
 
@@ -55,6 +64,31 @@ _led_at_entry = False
 _running = False     # ampule.listen() has been called: the board is up
 _restore_at = None   # time.monotonic() when held-off LEDs come back on
 _burst = False       # an upload in pieces is going on (burst()); over when the LEDs come back on
+_speed = None        # the processor speed to return to after the write (None: not lowered)
+
+
+def _slow():
+    global _speed
+    try:
+        _hz = microcontroller.cpu.frequency
+        if _hz > WRITE_HZ:
+            microcontroller.cpu.frequency = WRITE_HZ
+            _speed = _hz
+    except Exception as e:
+        print("diskguard: speed", e)
+
+
+def _fast():
+    global _speed
+    if _speed is None:
+        return
+    _hz, _speed = _speed, None
+    try:
+        # Only when nobody set another speed meanwhile (a file can stay open for a while)
+        if microcontroller.cpu.frequency == WRITE_HZ:
+            microcontroller.cpu.frequency = _hz
+    except Exception as e:
+        print("diskguard: speed", e)
 
 
 def _root():
@@ -76,6 +110,7 @@ def _panel(on):
 def _enter():
     global _depth, _was_hidden, _led_at_entry, _restore_at
     if _depth == 0:
+        _slow()
         _panel(False)
         try:
             if _restore_at is None:      # LEDs not already held off by an earlier write
@@ -110,6 +145,7 @@ def _leave():
         return
     _depth -= 1
     if _depth == 0:
+        _fast()      # the file is closed, so the flash is written
         if _running:
             _restore_at = time.monotonic() + HOLD_S
         else:
