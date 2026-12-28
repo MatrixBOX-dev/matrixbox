@@ -26,7 +26,8 @@
 #
 # An app that has its picture measured (display.measure(), Departures) is not held to the
 # board's top step: the power guard tells here how bright that picture can be (limit), and
-# the setting takes its share of that.
+# the setting takes its share of that. The picture is measured in the app's own colours
+# (own_colours(), since 1.082), and the new limit shows at once (look()).
 #
 # tick() is called after every ampule.listen() (lib/patches.py).
 import sys, supervisor
@@ -94,6 +95,55 @@ def set_limit(x):
     if limit is None or x < limit or x > limit * 1.2 or (x >= 1.0 and limit < 1.0):
         limit = x
         _update()
+
+
+def _look_all(now):
+    """Every colour on the display, now: one the app has set is dimmed, and all of them are made
+    anew when the factor changed."""
+    global _all, _redo, _pass, _lastfull, _next, _seen
+    _sync()
+    redo = _redo
+    for rec in _seen: _look(rec, 0, len(rec[1]), redo)
+    _all = _redo = False
+    _pass = None
+    _lastfull = now
+    _next = (now + CHECK_MS) & _MASK
+    if _f >= 1.0: _seen = []        # every colour is the app's own again: nothing to watch
+
+
+def look():
+    """Looks at every colour now, without waiting for tick() (the power guard, after it has set
+    a new limit: the picture is darker before it is shown)."""
+    global _off
+    if _off or _ls is None: return
+    if _f >= 1.0 and not _seen and not _redo: return
+    try: _look_all(supervisor.ticks_ms())
+    except Exception as e:
+        print("brightness:", e)
+        _off = True
+
+
+def own_colours(fn):
+    """fn() with every colour on the display as the app made it; returns what fn returns.
+
+    For the power guard: it measures the picture off the panel (nothing is shown in between),
+    and what counts is the picture in the app's own colours. Measured in the dimmed colours
+    and divided by the factor (1.078 to 1.081) the answer was wrong twice: a colour the app
+    had just set again was not dimmed yet, and a colour at the panel's lowest level does not
+    get darker. Each measuring then found the picture too bright and lowered the limit again.
+    """
+    look()
+    back = []
+    try:
+        for pal, own, shown, first in _seen:
+            for i in range(len(own)):
+                o, c = own[i], shown[i]
+                if o is not None and c != o and pal[i] == c:
+                    pal[i] = o
+                    back.append((pal, i, c))
+        return fn()
+    finally:
+        for pal, i, c in back: pal[i] = c
 
 
 def _dim(c, s, D):
@@ -195,7 +245,7 @@ def _sync():
 
 
 def tick():
-    global _last, _lastfull, _pass, _next, _all, _redo, _app, limit, _off, _seen
+    global _last, _pass, _next, _all, _app, limit, _off
     if _off or _ls is None: return
     a = _ls.app_running
     if a != _app:
@@ -210,14 +260,7 @@ def tick():
         late = ((now - _last) & _MASK) > STALL_MS
         _last = now
         if _all or (late and ((now - _lastfull) & _MASK) > FULL_MS):
-            _sync()
-            redo = _redo
-            for rec in _seen: _look(rec, 0, len(rec[1]), redo)
-            _all = _redo = False
-            _pass = None
-            _lastfull = now
-            _next = (now + CHECK_MS) & _MASK
-            if _f >= 1.0: _seen = []        # every colour is the app's own again: nothing to watch
+            _look_all(now)
             return
         if _pass is None:
             if ((now - _next) & _MASK) >= 0x10000000: return     # not yet

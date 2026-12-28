@@ -338,17 +338,18 @@ class Guarded:
     def measure(self):
         """An app asks for its picture to be measured (at a moment when a pause does not show:
         about 0.15 s on a 2X). The brightness setting then lets its colours be as bright as
-        this picture allows (lib/brightness.py, set_limit())."""
+        this picture allows (lib/brightness.py, set_limit()). The picture is what the display
+        would draw now, shown or not: an app that measures after drawing and before
+        refresh() gets its new picture dimmed before it is seen."""
         if not self._app(): return
         if not self._hold: self._enter_app()
         try:
             br = sys.modules.get("brightness")
             if br is None: return
-            f = br._f                           # what the colours are multiplied by now
-            load = self._both()
-            self.last_load = load
-            full = load / f if f > 0 else load  # the picture in the app's own colours
+            full = br.own_colours(self._both)   # the picture in the app's own colours
+            self.last_load = full
             br.set_limit(1.0 if full <= self.budget else self.budget / full)
+            br.look()                           # a new limit: the colours at once
         except Exception as e:
             print("power guard: measure", e)
 
