@@ -31,6 +31,9 @@
 
 
 
+
+
+
 import gc, json, os, sys, time
 import ampule, load_settings
 
@@ -39,8 +42,9 @@ URL = "https://data.t-skylt.se/checkin"
 
 _email = ""
 _motd = ""
-_next = time.monotonic() + 75
+_next = time.monotonic() + 15
 _fails = 0
+_asked = False
 
 
 def _load():
@@ -131,7 +135,7 @@ def _send():
 
 def tick():
 
- global _next, _fails
+ global _next, _fails, _asked
  mono = time.monotonic()
  if mono < _next: return
  _next = mono + 3600
@@ -139,16 +143,21 @@ def tick():
   import wifi
   up = sys.modules.get("updater")
   if not wifi.radio.connected or (up and up.busy()):
-   _next = mono + 120
+
+   _next = mono + (120 if _asked or wifi.radio.connected else 10)
    return
   j = _send()
-  if j is None: _fails += 1
+  if j is None:
+   _fails += 1
+   if not _asked: _next = mono + 60
   else:
    _fails = 0
+   _asked = True
    _next = mono + min(max(int(j["next"]), 3600), 7 * 86400)
    if "motd" in j: _set_motd(j["motd"])
  except Exception as e:
   _fails += 1
+  if not _asked: _next = mono + 60
   print("checkin:", e)
  if _fails > 3: _next = mono + 6 * 3600
 
@@ -206,11 +215,30 @@ def card():
  return _CARD.replace("@EMAIL@", _esc(_email))
 
 
-def motd_card():
-
+def _motd_box():
  if not _motd: return ""
  return ('<div class="card"><div class="section-title">Message of the day</div>'
 '<div class="motd-text">' + _esc(_motd) + '</div></div>')
+
+
+
+
+_MOTD_JS = """<script>(function(){var n=0;clearTimeout(window._motdT);
+function again(){if(++n<15)window._motdT=setTimeout(ask,8000)}
+function ask(){if(!document.getElementById('motd'))return;
+fetch('/system/motd').then(function(r){return r.json()}).then(function(j){var b=document.getElementById('motd');
+if(!b)return;if(j.done)b.innerHTML=j.html;else again()}).catch(again)}
+window._motdT=setTimeout(ask,5000)})();</script>"""
+
+
+def motd_card():
+
+ return '<div id="motd">' + _motd_box() + '</div>' + ("" if _asked else _MOTD_JS)
+
+
+@ampule.route("/system/motd")
+def _motd_route(request):
+ return (200, {"Content-Type": "application/json"}, json.dumps({"done": _asked, "html": _motd_box()}))
 
 
 _load()
