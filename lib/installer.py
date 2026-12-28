@@ -178,7 +178,10 @@ def _download(app, third_party=False, _retried=False, _slim=True):
   try: os.chdir(app_path)
   except: pass
  from load_screen import window
- try: microcontroller.cpu.frequency = 240000000
+
+
+
+ try: microcontroller.cpu.frequency = 160000000
  except: pass
  clearscreen(False)
  downloads = []
@@ -465,7 +468,7 @@ def _write(st):
  error_color = "green"
  from load_screen import window
  try:
-  try: microcontroller.cpu.frequency = 240000000
+  try: microcontroller.cpu.frequency = 160000000
   except: pass
   os.chdir("/")
   if app != "/":
