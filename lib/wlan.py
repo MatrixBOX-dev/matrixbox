@@ -454,7 +454,10 @@ _page_since = -60          # when that last changed
 
 
 def _code_side():
-    # The QR code with its light margin is a square of 32 pixels, or 64 on the 2X
+    # The QR code with its light margin is a square of 32 pixels, or 64 on the 2X. A board
+    # with a power budget (lib/power_guard.py) keeps it at 32: the large one has four times
+    # the light, more than a weak supply gives even at the lowest level.
+    if getattr(load_screen, "_power_budget", None): return 32
     return 32 * max(1, min(load_screen.display.width, load_screen.display.height) // 32)
 
 

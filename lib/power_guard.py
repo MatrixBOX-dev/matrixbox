@@ -10,7 +10,13 @@
 # how many it is about to light and how many it held. If the board loses power, the next
 # start finds the note: the number it held is the most the board can light. The result
 # stays in /power.json ("full" or "limited" + "budget"); without the file nothing is
-# checked and nothing is dimmed.
+# checked, and nothing is dimmed except on a 2X.
+#
+# A 2X with an S3-Zero that has no result is dimmed all the same, to the budget of a
+# board on an ordinary supply (UNCHECKED_HELD). Such a board, flashed again, lost its
+# result with the rest of the drive, and its setup screen (a large light QR code, WiFi at
+# high power) took more than the board had: it restarted again and again and never got as
+# far as Settings, where the check is asked for. A check that says "full" ends the dimming.
 #
 # The guard: on a "limited" board, every display.refresh() first measures the next frame
 # (rows rendered without showing them). A frame over the budget is drawn dimmed and only
@@ -52,6 +58,9 @@ MARGIN = 0.25               # budget = a quarter of what the board held in the c
                             # (fetching over WiFi) cut it within a minute, three times; dimmed
                             # to about 80 it ran. (A supply that weak wants a better one; the
                             # same board held about 420 on a PC's USB port.)
+UNCHECKED_HELD = 384        # a 2X that was never checked is taken for one that held this
+                            # many (a 2X held 370 to 420 on a PC's USB port and a good wall
+                            # adapter; with 144, the least one held, the screen was too dim)
 STRIDE = 5063               # the check's pixels: every 5063rd position, so they are scattered
 MODEL = 3                   # 3: white pixels (2: costs per row pair, 1: lit pixels)
 SCALES = (1, 0.75, 0.5, 0.375, 0.25, 0.1875, 0.125, 0.09, 0.0625, 0.03)   # dimming levels
@@ -94,6 +103,15 @@ def budget(st, W, H):
     """The budget of a "limited" result, in white pixels: a part of what the board held
     (results of earlier versions say how many white pixels the board held too)."""
     return max(1, int(int(st.get("held", 64)) * MARGIN))
+
+
+def start_budget(st, W, H):
+    """The budget a board starts with, in white pixels (None: no limit). st: what startup() gave."""
+    status = (st or {}).get("status")
+    if status == "limited": return budget(st, W, H)
+    if status != "full" and applies() and W * H >= 128 * 64:    # a 2X without a result
+        return max(1, int(UNCHECKED_HELD * MARGIN))
+    return None
 
 
 def _run(ls):
@@ -192,6 +210,7 @@ class Guarded:
         self.budget = budget
         W, H = matrix.width, matrix.height
         self._W, self._H = W, H
+        self._jump = W * H >= 128 * 64               # 2X only: see refresh()
         half = H // 2
         try: depth = int(sys.modules["load_screen"]._bit_depth)
         except Exception: depth = 4
@@ -397,13 +416,17 @@ class Guarded:
         while k < len(SCALES) - 1 and load * SCALES[k] > self.budget: k += 1
         if k and low > self.budget * BLANK_OVER: k = len(SCALES)    # too bright even at the lowest level
         # Up at once; down one step only after HOLD frames (no flicker, both row sets seen).
+        # On a 2X, a frame that needs far less dimming (another page: the start page after the setup
+        # screen) goes at once to one step darker than it needs. A page that is seldom
+        # drawn again stayed at the level of the page before it.
         if k >= self._dim: self._held = 0
         else:
             self._held += 1
-            if self._held < HOLD: k = self._dim
-            else:
+            if self._held >= HOLD:
                 k = self._dim - 1
                 self._held = 0
+            elif self._jump and k + 1 < self._dim: k += 1
+            else: k = self._dim
         if k == 0:
             if self._dim:
                 # The buffer still holds dimmed pixels where nothing changed: draw it all again.

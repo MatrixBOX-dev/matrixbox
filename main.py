@@ -11,12 +11,14 @@ import storage
 import mxdraw
 
 # Power check (lib/power_guard.py): when asked for in Settings, an S3-Zero board finds out whether
-# its LEDs have their own power. If not, bright frames are dimmed from now on.
+# its LEDs have their own power. If not, bright frames are dimmed from now on. A 2X with an
+# S3-Zero is dimmed until a check has found that its LEDs have their own power.
 try:
     import power_guard
     _power = power_guard.startup(load_screen, load_settings.log_error)
-    if _power and _power.get("status") == "limited":
-        load_screen.set_power_budget(power_guard.budget(_power, load_screen.matrix.width, load_screen.matrix.height))
+    _budget = power_guard.start_budget(_power, load_screen.matrix.width, load_screen.matrix.height)
+    if _budget:
+        load_screen.set_power_budget(_budget)
         display = load_screen.display   # (this file's copy; web_interface takes it from here)
 except Exception as e:
     print("power_guard:", e)
