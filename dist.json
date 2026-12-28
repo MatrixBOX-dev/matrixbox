@@ -22,18 +22,18 @@
   "lib/load_settings.py": 5916,
   "lib/mxdraw.py": 3384,
   "lib/patches.py": 4501,
-  "lib/power_guard.py": 9829,
+  "lib/power_guard.py": 10367,
   "lib/screen_schedule.py": 9921,
   "lib/system_css.py": 19566,
   "lib/updater.py": 4128,
   "lib/web_components.py": 5487,
-  "lib/web_interface.py": 66895,
+  "lib/web_interface.py": 66948,
   "lib/wlan.py": 19793,
   "main.py": 14270,
   "repository.txt": 575,
   "safemode.py": 887,
   "system_prompt.md": 12880,
-  "v1.076": 25483
+  "v1.077": 25992
  },
- "source": "6a3a0a3dc064284d69e2a07dce1b624eff0a42fc"
+ "source": "0576b67eac8e887ac119e889059b1f6e19fb9347"
 }
