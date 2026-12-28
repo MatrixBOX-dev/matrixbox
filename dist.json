@@ -9,7 +9,7 @@
   "lib/ampule.py": 8268,
   "lib/app_settings.py": 20373,
   "lib/ble_setup.py": 7572,
-  "lib/brightness.py": 3621,
+  "lib/brightness.py": 4376,
   "lib/check_button.py": 5212,
   "lib/checkin.py": 6635,
   "lib/cmd.py": 6128,
@@ -34,7 +34,7 @@
   "repository.txt": 575,
   "safemode.py": 887,
   "system_prompt.md": 12880,
-  "v1.078": 26559
+  "v1.079": 26960
  },
- "source": "e88fade6acdbd49d068f74dd48ab654fb6a1f25f"
+ "source": "63247e36ed7ae7ef4e3186c6f28fc4df2337edce"
 }

@@ -21,6 +21,14 @@
 
 
 
+
+
+
+
+
+
+
+
 import sys, supervisor
 
 CHECK_MS = 2000
@@ -35,6 +43,7 @@ limit = None
 
 _f = 1.0
 _seen = []
+_used = []
 _pass = None
 _next = 0
 _last = 0
@@ -88,16 +97,26 @@ def set_limit(x):
 
 
 def _dim(c, s, D):
- out = 0
+
+ lv, dm, sh = [], [], []
  for shift, bits in ((16, 5), (8, 6), (0, 5)):
-  v = (c >> shift) & 0xFF
-  sh = 8 - (D if D < bits else bits)
-  lvl = v >> sh
-  if lvl:
-   d = int(lvl * s)
-   if d < 1: d = 1
-   v = d << sh
-  out |= v << shift
+  h = 8 - (D if D < bits else bits)
+  l = ((c >> shift) & 0xFF) >> h
+  d = int(l * s + 0.5)
+  if l and d < 1: d = 1
+  lv.append(l); dm.append(d); sh.append(h)
+
+ order = sorted((0, 1, 2), key=lambda k: lv[k])
+ for n in (1, 2):
+  k, j = order[n], order[n - 1]
+  if lv[k] > lv[j] and dm[k] <= dm[j]: dm[k] = dm[j] + 1
+  elif lv[k] == lv[j]: dm[k] = dm[j]
+ out = 0
+ for k, shift in ((0, 16), (1, 8), (2, 0)):
+  d, top = dm[k], 0xFF >> sh[k]
+  if d > top: d = top
+  if lv[k]: out |= (d << sh[k]) << shift
+  else: out |= (c >> shift & 0xFF) << shift
  return out
 
 
@@ -109,13 +128,20 @@ def _depth():
 def _look(rec, start, n, redo):
 
 
- pal, own, shown = rec
+ pal, own, shown, first = rec
  end = start + n
  if end > len(own): end = len(own)
  s, D = _f, _depth()
+ if s < 1.0 and (s, D) not in _used:
+  _used.append((s, D))
+  if len(_used) > 6: _used.pop(0)
  for i in range(start, end):
   cur = pal[i]
-  if cur != shown[i]: own[i] = cur
+  if cur != shown[i]:
+   b = first[i]
+   if b is None: own[i] = first[i] = cur
+   elif cur != b and _was(b, cur): own[i] = b
+   else: own[i] = cur
   elif not redo: continue
   new = _dim(own[i], s, D) if s < 1.0 else own[i]
   shown[i] = new
@@ -123,8 +149,15 @@ def _look(rec, start, n, redo):
  return end
 
 
+def _was(c, cur):
+
+ for s, D in _used:
+  if _dim(c, s, D) == cur: return True
+ return False
+
+
 def _restore(rec):
- pal, own, shown = rec
+ pal, own, shown = rec[0], rec[1], rec[2]
  try:
   for i in range(len(own)):
    if own[i] is not None and shown[i] != own[i] and pal[i] == shown[i]: pal[i] = own[i]
@@ -154,7 +187,7 @@ def _sync():
   else: rec = None
   if rec is None:
    n = len(p)
-   rec = [p, [None] * n, [-1] * n]
+   rec = [p, [None] * n, [-1] * n, [None] * n]
   new.append(rec)
  for rec in _seen:
   if not any(rec is r for r in new): _restore(rec)
