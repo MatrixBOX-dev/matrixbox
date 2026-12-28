@@ -6,7 +6,7 @@
   "lib/adafruit_requests.py": 16533,
   "lib/ai_agent.py": 21355,
   "lib/ai_chat.py": 15199,
-  "lib/ampule.py": 7653,
+  "lib/ampule.py": 8268,
   "lib/app_settings.py": 20373,
   "lib/ble_setup.py": 7572,
   "lib/check_button.py": 5212,
@@ -16,12 +16,12 @@
   "lib/font_large.py": 29275,
   "lib/font_mini.py": 8708,
   "lib/font_small.py": 15309,
-  "lib/installer.py": 25496,
+  "lib/installer.py": 25499,
   "lib/js_code.py": 20271,
   "lib/load_screen.py": 16339,
   "lib/load_settings.py": 5916,
   "lib/mxdraw.py": 3384,
-  "lib/patches.py": 3970,
+  "lib/patches.py": 4501,
   "lib/power_guard.py": 9829,
   "lib/screen_schedule.py": 9921,
   "lib/system_css.py": 18986,
@@ -33,7 +33,7 @@
   "repository.txt": 575,
   "safemode.py": 887,
   "system_prompt.md": 12161,
-  "v1.069": 22941
+  "v1.069": 23138
  },
- "source": "788721d5e3040e2275dfee6bd6a42cc827c28ce7"
+ "source": "47602f33164942abc8f3be3e94f1d6097b2aa5a0"
 }

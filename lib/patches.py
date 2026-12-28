@@ -1,5 +1,6 @@
 from __main__ import *
 import builtins
+import microcontroller
 import os
 import sys
 import time
@@ -43,6 +44,14 @@ SETTLE_S = 0.1
 
 HOLD_S = 0.5
 
+
+
+
+
+
+
+WRITE_HZ = 160000000
+
 _real_os = os
 _real_open = open
 
@@ -55,6 +64,31 @@ _led_at_entry = False
 _running = False
 _restore_at = None
 _burst = False
+_speed = None
+
+
+def _slow():
+ global _speed
+ try:
+  _hz = microcontroller.cpu.frequency
+  if _hz > WRITE_HZ:
+   microcontroller.cpu.frequency = WRITE_HZ
+   _speed = _hz
+ except Exception as e:
+  print("diskguard: speed", e)
+
+
+def _fast():
+ global _speed
+ if _speed is None:
+  return
+ _hz, _speed = _speed, None
+ try:
+
+  if microcontroller.cpu.frequency == WRITE_HZ:
+   microcontroller.cpu.frequency = _hz
+ except Exception as e:
+  print("diskguard: speed", e)
 
 
 def _root():
@@ -76,6 +110,7 @@ def _panel(on):
 def _enter():
  global _depth, _was_hidden, _led_at_entry, _restore_at
  if _depth == 0:
+  _slow()
   _panel(False)
   try:
    if _restore_at is None:
@@ -110,6 +145,7 @@ def _leave():
   return
  _depth -= 1
  if _depth == 0:
+  _fast()
   if _running:
    _restore_at = time.monotonic() + HOLD_S
   else:
