@@ -313,8 +313,9 @@ def listen(socket):
 _ERROR_PAGE = ('<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
 '%s<title>MatrixBOX</title><style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;'
 'background:#141414;color:#eee;font:16px/1.5 system-ui,-apple-system,sans-serif}div{max-width:420px;padding:24px}'
-'h1{font-size:20px;margin:0 0 8px}p{margin:0 0 10px;color:#bbb}a{color:#f39200}small{color:#777}</style></head>'
-'<body><div><h1>%s</h1>%s</div></body></html>')
+'h1{font-size:20px;margin:0 0 8px}p{margin:0 0 10px;color:#bbb}a{color:#f39200}small{color:#777}a.b{display:inline-block;margin-top:14px;padding:10px 22px;border-radius:10px;background:#f39200;color:#141414;font-weight:700;text-decoration:none}</style></head>'
+
+'<body><div><h1>%s</h1>%s<p><a class="b" href="/exit">Return to main page</a></p></div></body></html>')
 
 def _error_page(e, retry):
 
