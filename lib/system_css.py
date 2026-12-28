@@ -131,7 +131,8 @@ details[open]>summary{margin-bottom:8px;color:var(--text)}
 details[open]>summary .caret{transform:rotate(180deg)}
 .ver-notes{font-size:.71rem;color:#888;margin-top:4px;line-height:1.6}
 .ver-notes ul{margin:0;padding-left:16px}
-.ver-label{font-weight:700;color:var(--text)}
+.ver-notes>summary.ver-label{display:inline-flex;font-size:.71rem;text-transform:none;letter-spacing:0;font-weight:700;color:var(--text);padding:1px 0;gap:4px}
+.ver-notes[open]>summary.ver-label{margin-bottom:0}
 .ver-more>summary{font-size:.68rem;text-transform:none;letter-spacing:0;font-weight:600;padding:2px 0;margin-top:2px}
 .ver-more[open]>summary{margin-bottom:0}
 .swatch-row{display:flex;align-items:center;gap:8px;margin-top:6px;flex-wrap:wrap}

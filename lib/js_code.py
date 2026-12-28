@@ -115,8 +115,10 @@ function _sdApply(a,v){
     }
     for(j=0;j<list.length;j++){
         c=list[j][2];
-        p=document.createElement('div');p.className='ver-notes';
-        s=document.createElement('span');s.className='ver-label';s.textContent='v'+list[j][1];p.appendChild(s);
+        // each version is folded: a click on its number opens what changed in it
+        p=document.createElement('details');p.className='ver-notes';
+        s=document.createElement('summary');s.className='ver-label';s.title='What changed';s.textContent='v'+list[j][1];
+        s.insertAdjacentHTML('beforeend','<span class="caret">&#x25BE;</span>');p.appendChild(s);
         ul=document.createElement('ul');
         for(k=0;k<c.length;k++){li=document.createElement('li');li.textContent=c[k];ul.appendChild(li);}
         p.appendChild(ul);
