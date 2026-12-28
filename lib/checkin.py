@@ -217,7 +217,7 @@ def card():
 
 def _motd_box():
     if not _motd: return ""
-    return ('<div class="card"><div class="section-title">Message of the day</div>'
+    return ('<div class="card motd"><div class="motd-title">SYSTEM INFORMATION:</div>'
             '<div class="motd-text">' + _esc(_motd) + '</div></div>')
 
 
