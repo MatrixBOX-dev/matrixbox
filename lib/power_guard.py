@@ -339,16 +339,17 @@ class Guarded:
 
 
 
+
+
   if not self._app(): return
   if not self._hold: self._enter_app()
   try:
    br = sys.modules.get("brightness")
    if br is None: return
-   f = br._f
-   load = self._both()
-   self.last_load = load
-   full = load / f if f > 0 else load
+   full = br.own_colours(self._both)
+   self.last_load = full
    br.set_limit(1.0 if full <= self.budget else self.budget / full)
+   br.look()
   except Exception as e:
    print("power guard: measure", e)
 
