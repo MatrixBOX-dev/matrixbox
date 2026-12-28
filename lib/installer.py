@@ -178,7 +178,10 @@ def _download(app, third_party=False, _retried=False, _slim=True):
         try: os.chdir(app_path)
         except: pass
     from load_screen import window
-    try: microcontroller.cpu.frequency = 240000000
+    # The whole install runs at the board's normal speed (160 MHz). Until 1.069 it ran at 240:
+    # an XS on a computer's USB port lost power (BROWNOUT) during the download and at the
+    # first write, every time, and could not install anything.
+    try: microcontroller.cpu.frequency = 160000000
     except: pass
     clearscreen(False)
     downloads = []
@@ -465,7 +468,7 @@ def _write(st):
     error_color = "green"
     from load_screen import window
     try:
-        try: microcontroller.cpu.frequency = 240000000
+        try: microcontroller.cpu.frequency = 160000000
         except: pass
         os.chdir("/")
         if app != "/":
