@@ -10,7 +10,7 @@
   "lib/app_settings.py": 20373,
   "lib/ble_setup.py": 7572,
   "lib/check_button.py": 5212,
-  "lib/checkin.py": 5775,
+  "lib/checkin.py": 6632,
   "lib/cmd.py": 6128,
   "lib/filemanager.py": 28006,
   "lib/font_large.py": 29275,
@@ -33,7 +33,7 @@
   "repository.txt": 575,
   "safemode.py": 887,
   "system_prompt.md": 12880,
-  "v1.074": 25047
+  "v1.075": 25243
  },
- "source": "143226598768349f19b2585493976df2f2de93be"
+ "source": "9ba648002e1b1bb40a73c3fe7cc1b4a2da582544"
 }
