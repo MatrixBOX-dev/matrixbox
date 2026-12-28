@@ -13,8 +13,16 @@
 # A colour an app has just set therefore shows as the app made it for up to 2 seconds.
 # Pictures drawn without a palette (full-colour bitmaps) are not dimmed.
 #
-# A colour is never dimmed to black: each of its red, green and blue that the panel shows
-# keeps at least the lowest level the panel can show.
+# A colour keeps its tone (since 1.079). Each of its red, green and blue is rounded to the
+# nearest level the panel shows; one that is lit stays lit, and one that was stronger than
+# another stays stronger. So orange (red 3, green 1 at 16 levels) is red 2, green 1 at its
+# dimmest, not red 1, green 1, which is yellow. (1.078 only kept each lit one at the lowest
+# level, and the start screen's orange was yellow at step 3 of a board with a low top step.)
+#
+# An app may read a colour here and put it back later (Stocks, News and Dashboard save the
+# start screen's colours and restore them when they close). What it read was the dimmed
+# colour. A colour that comes back like that is known again and not dimmed a second time
+# (in 1.078 the start screen got darker every time such an app closed).
 #
 # An app that has its picture measured (display.measure(), Departures) is not held to the
 # board's top step: the power guard tells here how bright that picture can be (limit), and
@@ -34,7 +42,8 @@ cap = 5                 # the highest step this board can power
 limit = None            # how bright the running app's picture can be (0-1), when it is measured
 
 _f = 1.0                # what every colour is multiplied by now
-_seen = []              # [palette, the app's colours, the colours as shown]
+_seen = []              # [palette, the app's colours, the colours as shown, the first colours]
+_used = []              # the last (factor, bit depth) pairs colours were dimmed with
 _pass = None            # the look in progress: [index in _seen, index in the palette]
 _next = 0
 _last = 0
@@ -88,16 +97,26 @@ def set_limit(x):
 
 
 def _dim(c, s, D):
-    out = 0
+    """Colour c (0xRRGGBB) at s of its brightness, in the levels a panel of bit depth D shows."""
+    lv, dm, sh = [], [], []
     for shift, bits in ((16, 5), (8, 6), (0, 5)):
-        v = (c >> shift) & 0xFF
-        sh = 8 - (D if D < bits else bits)
-        lvl = v >> sh
-        if lvl:
-            d = int(lvl * s)
-            if d < 1: d = 1
-            v = d << sh
-        out |= v << shift
+        h = 8 - (D if D < bits else bits)
+        l = ((c >> shift) & 0xFF) >> h
+        d = int(l * s + 0.5)
+        if l and d < 1: d = 1
+        lv.append(l); dm.append(d); sh.append(h)
+    # one that was stronger than another stays stronger (weakest first)
+    order = sorted((0, 1, 2), key=lambda k: lv[k])
+    for n in (1, 2):
+        k, j = order[n], order[n - 1]
+        if lv[k] > lv[j] and dm[k] <= dm[j]: dm[k] = dm[j] + 1
+        elif lv[k] == lv[j]: dm[k] = dm[j]
+    out = 0
+    for k, shift in ((0, 16), (1, 8), (2, 0)):
+        d, top = dm[k], 0xFF >> sh[k]
+        if d > top: d = top
+        if lv[k]: out |= (d << sh[k]) << shift
+        else: out |= (c >> shift & 0xFF) << shift     # under the panel's lowest level: as it was
     return out
 
 
@@ -109,13 +128,20 @@ def _depth():
 def _look(rec, start, n, redo):
     """Colours start to start + n of one palette: a colour the app has set since the last look
     is taken as its own and dimmed. Returns where the next look goes on."""
-    pal, own, shown = rec
+    pal, own, shown, first = rec
     end = start + n
     if end > len(own): end = len(own)
     s, D = _f, _depth()
+    if s < 1.0 and (s, D) not in _used:
+        _used.append((s, D))
+        if len(_used) > 6: _used.pop(0)
     for i in range(start, end):
         cur = pal[i]
-        if cur != shown[i]: own[i] = cur
+        if cur != shown[i]:
+            b = first[i]
+            if b is None: own[i] = first[i] = cur
+            elif cur != b and _was(b, cur): own[i] = b      # put back by an app that had read it here
+            else: own[i] = cur
         elif not redo: continue
         new = _dim(own[i], s, D) if s < 1.0 else own[i]
         shown[i] = new
@@ -123,8 +149,15 @@ def _look(rec, start, n, redo):
     return end
 
 
+def _was(c, cur):
+    """Is cur what colour c was shown as, at one of the last dimmings?"""
+    for s, D in _used:
+        if _dim(c, s, D) == cur: return True
+    return False
+
+
 def _restore(rec):
-    pal, own, shown = rec
+    pal, own, shown = rec[0], rec[1], rec[2]
     try:
         for i in range(len(own)):
             if own[i] is not None and shown[i] != own[i] and pal[i] == shown[i]: pal[i] = own[i]
@@ -154,7 +187,7 @@ def _sync():
         else: rec = None
         if rec is None:
             n = len(p)
-            rec = [p, [None] * n, [-1] * n]
+            rec = [p, [None] * n, [-1] * n, [None] * n]
         new.append(rec)
     for rec in _seen:
         if not any(rec is r for r in new): _restore(rec)
