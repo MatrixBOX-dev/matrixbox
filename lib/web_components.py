@@ -10,6 +10,17 @@
 
 
 
+
+
+
+_LOGO_OPEN = '<svg class="mxlogo" viewBox="-0.53 -1.61 55.66 10.63" role="img" aria-label="MatrixBOX">'
+LOGO = (_LOGO_OPEN + '<g id="mxl" fill="none" stroke-width=".86" stroke-linecap="round">'
+'<path d="M0 1h0M4 1h0M13 1h0M23 1h0M0 2h0M1 2h0M3 2h0M4 2h0M13 2h0M0 3h0M2 3h0M4 3h0M7 3h0M8 3h0M9 3h0M12 3h0M13 3h0M14 3h0M15 3h0M17 3h0M19 3h0M20 3h0M22 3h0M23 3h0M26 3h0M30 3h0M0 4h0M2 4h0M4 4h0M10 4h0M13 4h0M17 4h0M18 4h0M23 4h0M27 4h0M29 4h0M0 5h0M4 5h0M7 5h0M8 5h0M9 5h0M10 5h0M13 5h0M17 5h0M23 5h0M28 5h0M0 6h0M4 6h0M6 6h0M10 6h0M13 6h0M17 6h0M23 6h0M27 6h0M29 6h0M0 7h0M4 7h0M7 7h0M8 7h0M9 7h0M10 7h0M14 7h0M15 7h0M17 7h0M22 7h0M23 7h0M24 7h0M26 7h0M30 7h0" stroke="currentColor"/><g transform="translate(33.09)"><path d="M17.67 -0.92v-0.22a0.39 0.39 0 0 1 0.39 -0.39h0.95a0.39 0.39 0 0 1 0.39 0.39v0.22" fill="#141414" stroke="#3a3a3a" stroke-width="0.17"/><rect x="-0.92" y="-0.92" width="22.82" height="9.88" rx="1.17" fill="#141414" stroke="#3a3a3a" stroke-width="0.17"/><path d="M0 0h21M0 1h21M0 2h21M0 3h21M0 4h21M0 5h21M0 6h21M0 7h21M0 8h21" stroke="#2b2b2b" stroke-width=".71" stroke-dasharray="0 1"/><path d="M1 1h0M2 1h0M3 1h0M4 1h0M5 1h0M9 1h0M10 1h0M11 1h0M12 1h0M15 1h0M16 1h0M19 1h0M20 1h0M1 2h0M2 2h0M5 2h0M6 2h0M8 2h0M9 2h0M12 2h0M13 2h0M15 2h0M16 2h0M19 2h0M20 2h0M1 3h0M2 3h0M5 3h0M6 3h0M8 3h0M9 3h0M12 3h0M13 3h0M16 3h0M17 3h0M18 3h0M19 3h0M1 4h0M2 4h0M3 4h0M4 4h0M5 4h0M8 4h0M9 4h0M12 4h0M13 4h0M17 4h0M18 4h0M1 5h0M2 5h0M5 5h0M6 5h0M8 5h0M9 5h0M12 5h0M13 5h0M16 5h0M17 5h0M18 5h0M19 5h0M1 6h0M2 6h0M5 6h0M6 6h0M8 6h0M9 6h0M12 6h0M13 6h0M15 6h0M16 6h0M19 6h0M20 6h0M1 7h0M2 7h0M3 7h0M4 7h0M5 7h0M9 7h0M10 7h0M11 7h0M12 7h0M15 7h0M16 7h0M19 7h0M20 7h0" stroke="#ff8a1f"/></g></g></svg>')
+LOGO_AGAIN = _LOGO_OPEN + '<use href="#mxl"/></svg>'
+
+
+
+
 ICONS = {
 "run": '<path d="M5 3v10l8.5-5z" fill="currentColor" stroke="none"/>',
 "run_online": '<path d="M4.6 12.8a3.1 3.1 0 0 1-.4-6.2 4.1 4.1 0 0 1 7.8-.9 3.3 3.3 0 0 1 .6 7.1z"/><path d="M7 7.4v3.6l3-1.8z" fill="currentColor" stroke="none"/>',
