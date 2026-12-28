@@ -193,7 +193,8 @@ def settings():
                 "enable_button":1,
                 "dark_mode":-1,              # -1: not chosen yet (uses /dark_mode.txt from before)
                 "keep_setup_network":1,      # the device's own network stays on after WiFi connect
-                "ble_setup":0}               # Bluetooth setup (draft): 1 = also while WiFi is connected
+                "ble_setup":0,               # Bluetooth setup (draft): 1 = also while WiFi is connected
+                "brightness":5}              # 1-5, every colour on the display (lib/brightness.py)
 
      try: #iteration
             defaults = set(settings)
