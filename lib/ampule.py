@@ -154,40 +154,6 @@ def __read_request(client):
 
     return request
 
-# A board whose LEDs take their power through the controller (the power check found it
-# "limited", lib/power_guard.py) loses power when it sends a big page with the LEDs lit:
-# measured on a 2X, Departures' settings page (84 KB, 4 to 5 seconds of sending) cut the
-# power at WiFi power 17 and 18, with the screen dimmed by the power guard; with the panel
-# off the same page went through. So on those boards only, the panel is off while a big
-# answer is sent. Small answers (the terminal, the status polls) never cut the power.
-BLANK_OVER = 8192       # answers over this many bytes are sent with the panel off
-BLANK_AFTER_S = 0.3     # the radio still sends what is buffered when send() returns
-
-def _panel_off(size):
-    """Turns the LED panel off for a big answer on a power-limited board. Returns what to
-    hand to _panel_on(), or None when nothing was turned off."""
-    if size <= BLANK_OVER: return None
-    try:
-        import sys
-        ls = sys.modules.get("load_screen")
-        if not ls or not ls._power_budget: return None      # not a power-limited board
-        d = ls.display
-        was = d.brightness
-        if not was: return None                             # off already (a write, the schedule)
-        d.brightness = 0
-        return (d, was)
-    except Exception as e:
-        print("ampule: panel off:", e)
-        return None
-
-def _panel_on(dark):
-    if not dark: return
-    try:
-        time.sleep(BLANK_AFTER_S)
-        dark[0].brightness = dark[1]
-    except Exception as e:
-        print("ampule: panel on:", e)
-
 def __send_response(client, code, headers, data):
     headers['Access-Control-Allow-Origin'] = '*'
     if "Content-Type" not in headers: headers["Content-Type"] = "text/html; charset=utf-8"   # a route may set its own (the favicon is an SVG image)
@@ -205,13 +171,9 @@ def __send_response(client, code, headers, data):
     head = ("HTTP/1.0 %i OK\r\n" % code) + "".join("%s: %s\r\n" % (k, v) for k, v in headers.items()) + "\r\n"
     # The head and the page go out one after the other: joined, the page would need a second
     # copy of its size in memory at the same moment.
-    dark = _panel_off(len(data))
-    try:
-        sent = __send_all(client, memoryview(head.encode()))
-        sent += __send_all(client, memoryview(data))   # slicing a memoryview does not copy the rest of the page
-        return sent + __send_all(client, memoryview(b"\r\n"))
-    finally:
-        _panel_on(dark)
+    sent = __send_all(client, memoryview(head.encode()))
+    sent += __send_all(client, memoryview(data))   # slicing a memoryview does not copy the rest of the page
+    return sent + __send_all(client, memoryview(b"\r\n"))
 
 def __send_all(client, response_view):
     # unreliable sockets on ESP32-S2: see https://github.com/adafruit/circuitpython/issues/4420#issuecomment-814695753
