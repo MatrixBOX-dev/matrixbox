@@ -709,6 +709,23 @@ def darkmode_toggle(request):
   return (200, {"Content-Type": "text/plain"}, "ok")
  return (302, {"Location": "/system/settings"}, "")
 
+_css_ver = None
+
+def css_link():
+
+
+
+
+
+
+ global _css_ver
+ if _css_ver is None: _css_ver = _app_ver("/") or _app_ver("lib") or "0"
+ return '<link rel="stylesheet" href="/system/style.css?v=' + _css_ver + '">'
+
+@ampule.route("/system/style.css", method="GET")
+def _style_css(request):
+ return (200, {"Content-Type": "text/css; charset=utf-8", "Cache-Control": "public, max-age=31536000, immutable"}, css())
+
 def header(title="Settings", app=False):
  nav = navbar(title, app)
  return f"""<!DOCTYPE html>
@@ -718,7 +735,7 @@ def header(title="Settings", app=False):
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
     <link rel="icon" type="image/svg+xml" href="/system/favicon.svg?v=4">
     <title>{tab_title()}</title>
-    <style>{css()}</style>
+    {css_link()}
 </head>
 <body>{nav}<div class="page">"""
 
@@ -739,7 +756,7 @@ def _shell(content, title="MatrixBox", frag="/f/apps", app=False):
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
 <link rel="icon" type="image/svg+xml" href="/system/favicon.svg?v=4">
 <title>{tab_title()}</title>
-<style>{css()}</style>
+{css_link()}
 </head>
 <body>{nav}<div class="page" id="content">{content}</div>
 <script>{_shell_js}</script></body></html>"""
