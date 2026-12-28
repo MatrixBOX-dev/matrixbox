@@ -25,6 +25,12 @@
 
 
 
+
+
+
+
+
+
 import gc, json, os, sys, time
 import ampule, load_settings
 
@@ -32,14 +38,33 @@ FILE = "/checkin.json"
 URL = "https://data.t-skylt.se/checkin"
 
 _email = ""
+_motd = ""
 _next = time.monotonic() + 75
 _fails = 0
 
 
 def _load():
- global _email
+ global _email, _motd
  try:
-  with open(FILE) as f: _email = str(json.loads(f.read()).get("email", ""))
+  with open(FILE) as f: j = json.loads(f.read())
+  _email, _motd = str(j.get("email", "")), str(j.get("motd", ""))
+ except Exception: pass
+
+
+def _save():
+
+ j = {"email": _email}
+ if _motd: j["motd"] = _motd
+ with open(FILE, "w") as f: f.write(json.dumps(j))
+
+
+def _set_motd(text):
+
+ global _motd
+ text = str(text or "").strip()[:300]
+ if text == _motd: return
+ _motd = text
+ try: _save()
  except Exception: pass
 
 
@@ -85,13 +110,14 @@ def _report():
 
 def _send():
 
+
  import __main__
  gc.collect()
  r = None
  try:
   r = __main__.requests.post(URL, data=json.dumps(_report()), headers={"Content-Type": "application/json"}, timeout=8)
   j = r.json() if r.status_code == 200 else {}
-  return int(j["next"]) if j.get("ok") else None
+  return j if j.get("ok") else None
  finally:
 
   try:
@@ -115,11 +141,12 @@ def tick():
   if not wifi.radio.connected or (up and up.busy()):
    _next = mono + 120
    return
-  nxt = _send()
-  if nxt is None: _fails += 1
+  j = _send()
+  if j is None: _fails += 1
   else:
    _fails = 0
-   _next = mono + min(max(nxt, 3600), 7 * 86400)
+   _next = mono + min(max(int(j["next"]), 3600), 7 * 86400)
+   if "motd" in j: _set_motd(j["motd"])
  except Exception as e:
   _fails += 1
   print("checkin:", e)
@@ -145,11 +172,11 @@ def _set(request):
  if e and (len(e) > 254 or " " in e or "@" not in e[1:-1]):
   return _answer(400, "That does not look like an e-mail address")
  if e != _email:
-  try:
-   with open(FILE, "w") as f: f.write(json.dumps({"email": e}))
+  was, _email = _email, e
+  try: _save()
   except OSError:
+   _email = was
    return _answer(500, "Could not save: the drive is read-only (unlocked over USB?)")
-  _email = e
   _next = time.monotonic() + 5
  return _answer()
 
@@ -170,9 +197,20 @@ else if(window._toast)_toast(j.error||'Could not save','error')}).catch(function
 f.addEventListener('change',save);f.addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();f.blur()}})})();</script></div>"""
 
 
+def _esc(s):
+ return s.replace("&", "&amp;").replace('"', "&quot;").replace("<", "&lt;").replace(">", "&gt;")
+
+
 def card():
 
- return _CARD.replace("@EMAIL@", _email.replace("&", "&amp;").replace('"', "&quot;").replace("<", "&lt;").replace(">", "&gt;"))
+ return _CARD.replace("@EMAIL@", _esc(_email))
+
+
+def motd_card():
+
+ if not _motd: return ""
+ return ('<div class="card"><div class="section-title">Message of the day</div>'
+'<div class="motd-text">' + _esc(_motd) + '</div></div>')
 
 
 _load()
