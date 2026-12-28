@@ -6,7 +6,7 @@
   "lib/adafruit_requests.py": 16533,
   "lib/ai_agent.py": 21355,
   "lib/ai_chat.py": 15199,
-  "lib/ampule.py": 7653,
+  "lib/ampule.py": 8268,
   "lib/app_settings.py": 20373,
   "lib/ble_setup.py": 7572,
   "lib/check_button.py": 5212,
@@ -33,7 +33,7 @@
   "repository.txt": 575,
   "safemode.py": 887,
   "system_prompt.md": 12161,
-  "v1.070": 23419
+  "v1.071": 23624
  },
- "source": "6612e6a330d5daf041125fa6c80fe0865ce71478"
+ "source": "df8b01e36258d9b50efc6ae8fd0292bc0be797fb"
 }
