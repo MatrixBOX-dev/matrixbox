@@ -2,7 +2,7 @@
 #from load_settings import savesettings
 from __main__ import *
 import __main__
-from web_components import checkbox, save_button, password_field, icon
+from web_components import checkbox, save_button, password_field, icon, LOGO, LOGO_AGAIN
 import storage
 from system_css import css
 import installer
@@ -607,7 +607,7 @@ def navbar(title=None, app=False, page=False):
     theme_item = (f'<button class="nav-menu-item nav-theme" id="themebtn" title="Switch to the {_to} skin" aria-label="Switch to the {_to} skin" onclick="_theme()">'
                   f'<span class="ti ti-sun">{_nav_icon("sun")} Bright</span><span class="ti ti-moon">{_nav_icon("moon")} Dark</span></button>')
     # Plain link, not SPA nav() -- that only swaps #content, leaving this navbar stale.
-    logo = '<a class="nav-brand" href="/">Matrix<span style="color:#ff8a1f;font-weight:900">BOX</span></a>' + _size_box()
+    logo = '<a class="nav-brand" href="/" title="MatrixBOX">' + LOGO + '</a>' + _size_box()
     left = logo      # no page or app name in the bar: the page itself says what it is
     return f"""<nav class="navbar">
 {left}
@@ -758,15 +758,17 @@ def _apps_content():
             installed_apps += f'<div class="app-item"><div><span class="app-name">{app}</span>{ver_html}</div>' + _run_button_html(app) + """</div>"""
     if not installed_apps:
         installed_apps = '<p style="color:var(--muted);text-align:center;padding:16px 0 8px;font-size:.9rem">No apps installed yet</p><div style="text-align:center;padding-bottom:8px"><button class="btn btn-sm btn-success" style="animation:store-pulse 2.5s ease-in-out infinite" onclick="nav(\'/f/download\')">Visit the Store</button></div>'
+    # Our message of the day, when there is one (it comes with the daily check-in, lib/checkin.py).
     return top_html + """<div class="logo">
-    <h1><span>Matrix</span><span style="color:#ff8a1f;font-weight:900">BOX</span></h1>
+    <h1>""" + LOGO_AGAIN + """</h1>
     <p>Select an app to launch</p>
 </div>
-<div class="card">
+""" + (_checkin.motd_card() if _checkin else "") + """<div class="card">
     <div class="section-title">Installed Apps</div>
     """ + installed_apps + """
 </div>
 <button class="btn btn-full btn-success" onclick="nav('/f/download')"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v8M4.5 6.5 8 10l3.5-3.5M2.5 11v2.5h11V11"/></svg>Download Apps</button>
+<div style="margin-top:10px">""" + _storage_card() + """</div>
 """
 
 def select_app():
@@ -1045,7 +1047,7 @@ def _save(request):
     return (200, {}, '{"ok":true}')
 
 def _storage_card():
-    # The Storage bar of the Apps page. Also answered alone (/f/storage): the page puts it in
+    # The Storage bar of the Apps page and the start page. Also answered alone (/f/storage): the page puts it in
     # place after a delete, where only the app's row is loaded again.
     free = _free_space()
     total = _total_space()

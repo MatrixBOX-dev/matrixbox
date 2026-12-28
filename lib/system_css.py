@@ -7,7 +7,8 @@ NAV_CSS = """
 .toast{pointer-events:auto;max-width:440px;width:100%;background:#000;color:#fff;border-left:5px solid #ff8a1f;border-radius:10px;padding:12px 14px;font-size:.86rem;font-weight:600;line-height:1.35;box-shadow:0 6px 24px rgba(0,0,0,.35);cursor:pointer}
 .toast-error{border-left-color:#e03c3c}
 .navbar{--text:#fff;--muted:#a8a8a8;--border:rgba(255,255,255,.2);--surface:#0c0c0c;--surface2:#161616;--surface3:#2a2a2a;--shadow:0 4px 24px rgba(0,0,0,.5);position:sticky;top:0;z-index:100;background:#000;padding:0 16px;display:flex;align-items:center;height:52px;gap:6px;backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
-.nav-brand{font-weight:800;font-size:.9rem;color:#fff;margin-right:6px;text-decoration:none;letter-spacing:-.2px;flex-shrink:0}
+.nav-brand{color:#fff;margin-right:6px;text-decoration:none;flex-shrink:0}
+.mxlogo{display:block;width:94px;height:auto}
 .nav-size{background:#fff;color:#000;font-size:.62rem;font-weight:800;letter-spacing:.6px;line-height:1;padding:5px 7px;border-radius:6px;text-decoration:none;margin-right:8px;flex-shrink:0}
 .nav-size:hover{opacity:.85}
 .nav-sep{color:var(--muted);opacity:.5;margin-right:6px;font-size:.85rem;flex-shrink:0}
@@ -47,6 +48,7 @@ html:not(.dark) .nav-theme .ti-sun,html.dark .nav-theme .ti-moon{display:none}
 .navbar .nav-x{margin-left:0}
 .sig-menu{margin:0 3px}
 .nav-brand{margin-right:2px}
+.nav-brand .mxlogo{width:84px}
 }
 .wifi-nav{position:relative;flex-shrink:0}
 .wifi-nav>summary{width:32px;height:32px;display:flex;align-items:center;justify-content:center;border:1px solid var(--border);border-radius:8px;color:var(--muted);list-style:none;cursor:pointer;transition:color .15s,border-color .15s,background .15s}
@@ -80,6 +82,8 @@ body{background:var(--bg);color:var(--text);font-family:'Segoe UI',system-ui,-ap
 .page{max-width:480px;margin:0 auto;padding:16px 14px}
 .logo{text-align:center;padding:26px 0 18px}
 .logo h1{font-size:1.8rem;font-weight:800;color:var(--text);letter-spacing:-.5px}
+.logo .mxlogo{width:230px;max-width:80%;margin:0 auto}
+.motd-text{font-size:.92rem;line-height:1.45;overflow-wrap:anywhere}
 .logo p{color:var(--muted);font-size:.82rem;margin-top:6px}
 .app-title{padding:22px 16px 6px}
 .card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);padding:16px;margin-bottom:10px;box-shadow:var(--shadow)}
