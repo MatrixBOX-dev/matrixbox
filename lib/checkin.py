@@ -16,11 +16,17 @@
 #    "email": "name@example.com"}      only when an address is filled in (see below)
 #
 # Nothing else is sent: not the WiFi network's name, not what an app shows. The answer says when
-# to call next: {"ok": true, "next": 86400}. A call that fails is tried again in an hour.
+# to call next: {"ok": true, "next": 86400, "motd": "..."}. A call that fails is tried again in an hour.
+#
+# The message of the day ("motd", since system 1.073): a short message from MatrixBOX to every
+# board, such as "Server work tonight". The start page of the web interface shows it in a box of
+# its own; an empty message means no box. It is kept in /checkin.json too, so it is there right
+# after a restart, and that file is written only when the message has changed.
 #
 # The e-mail address: Settings, "Your e-mail address". It links a subscription (Departures
 # Premium) to this board. It is kept in /checkin.json: {"email": "name@example.com"}. While that
 # field is empty, the address filled in on the Departures app's page is sent instead.
+# /checkin.json with both: {"email": "name@example.com", "motd": "Server work tonight"}
 #
 # Routes (they answer while an app runs too):
 #   GET  /system/email   {"ok": true, "email": "..."}
@@ -32,15 +38,34 @@ FILE = "/checkin.json"
 URL = "https://data.t-skylt.se/checkin"
 
 _email = ""             # the address from Settings ("" none)
+_motd = ""              # the message of the day ("" none)
 _next = time.monotonic() + 75       # the first call: the board is up and has its WiFi by then
 _fails = 0
 
 
 def _load():
-    global _email
+    global _email, _motd
     try:
-        with open(FILE) as f: _email = str(json.loads(f.read()).get("email", ""))
+        with open(FILE) as f: j = json.loads(f.read())
+        _email, _motd = str(j.get("email", "")), str(j.get("motd", ""))
     except Exception: pass         # no file yet
+
+
+def _save():
+    # Raises OSError while the drive cannot be written (unlocked over USB).
+    j = {"email": _email}
+    if _motd: j["motd"] = _motd
+    with open(FILE, "w") as f: f.write(json.dumps(j))
+
+
+def _set_motd(text):
+    # The message as the server gave it: kept, and written to the drive only when it is new.
+    global _motd
+    text = str(text or "").strip()[:300]
+    if text == _motd: return
+    _motd = text
+    try: _save()
+    except Exception: pass         # read-only drive: it is shown until the next restart all the same
 
 
 def _departures_email():
@@ -84,14 +109,15 @@ def _report():
 
 
 def _send():
-    # One https call. Returns the seconds until the next one (the server says), or None when it failed.
+    # One https call. Returns the server's answer ({"ok": true, "next": seconds until the next call,
+    # "motd": the message of the day}), or None when it failed.
     import __main__
     gc.collect()
     r = None
     try:
         r = __main__.requests.post(URL, data=json.dumps(_report()), headers={"Content-Type": "application/json"}, timeout=8)
         j = r.json() if r.status_code == 200 else {}
-        return int(j["next"]) if j.get("ok") else None
+        return j if j.get("ok") else None
     finally:
         # The connection is closed, not kept: an open https connection takes memory the app needs.
         try:
@@ -115,11 +141,12 @@ def tick():
         if not wifi.radio.connected or (up and up.busy()):     # no WiFi yet, or in the middle of an update:
             _next = mono + 120                                 # look again in two minutes
             return
-        nxt = _send()
-        if nxt is None: _fails += 1
+        j = _send()
+        if j is None: _fails += 1
         else:
             _fails = 0
-            _next = mono + min(max(nxt, 3600), 7 * 86400)
+            _next = mono + min(max(int(j["next"]), 3600), 7 * 86400)
+            if "motd" in j: _set_motd(j["motd"])     # after the connection is closed: this may write a file
     except Exception as e:                           # never into the app's loop
         _fails += 1
         print("checkin:", e)
@@ -145,11 +172,11 @@ def _set(request):
     if e and (len(e) > 254 or " " in e or "@" not in e[1:-1]):
         return _answer(400, "That does not look like an e-mail address")
     if e != _email:
-        try:
-            with open(FILE, "w") as f: f.write(json.dumps({"email": e}))
+        was, _email = _email, e
+        try: _save()
         except OSError:
+            _email = was
             return _answer(500, "Could not save: the drive is read-only (unlocked over USB?)")
-        _email = e
         _next = time.monotonic() + 5                 # tell the server now, so a subscription links at once
     return _answer()
 
@@ -170,9 +197,20 @@ else if(window._toast)_toast(j.error||'Could not save','error')}).catch(function
 f.addEventListener('change',save);f.addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();f.blur()}})})();</script></div>"""
 
 
+def _esc(s):
+    return s.replace("&", "&amp;").replace('"', "&quot;").replace("<", "&lt;").replace(">", "&gt;")
+
+
 def card():
     """The card on the Settings page."""
-    return _CARD.replace("@EMAIL@", _email.replace("&", "&amp;").replace('"', "&quot;").replace("<", "&lt;").replace(">", "&gt;"))
+    return _CARD.replace("@EMAIL@", _esc(_email))
+
+
+def motd_card():
+    """The box on the start page: our message of the day. "" when there is none."""
+    if not _motd: return ""
+    return ('<div class="card"><div class="section-title">Message of the day</div>'
+            '<div class="motd-text">' + _esc(_motd) + '</div></div>')
 
 
 _load()
