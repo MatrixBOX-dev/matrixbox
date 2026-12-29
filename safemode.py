@@ -14,6 +14,11 @@ LOG_MAX = 5
 
 def _note():
  import supervisor
+
+
+
+ try: microcontroller.cpu.frequency = 160000000
+ except Exception: pass
  reason = str(supervisor.runtime.safe_mode_reason).split(".")[-1]
  try: reset = str(microcontroller.cpu.reset_reason).split(".")[-1]
  except Exception: reset = "?"

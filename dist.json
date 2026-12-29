@@ -13,12 +13,12 @@
   "lib/check_button.py": 5212,
   "lib/checkin.py": 6635,
   "lib/cmd.py": 6128,
-  "lib/filemanager.py": 28006,
+  "lib/filemanager.py": 28207,
   "lib/font_large.py": 29275,
   "lib/font_mini.py": 8708,
   "lib/font_small.py": 15309,
-  "lib/installer.py": 25499,
-  "lib/js_code.py": 20464,
+  "lib/installer.py": 26251,
+  "lib/js_code.py": 20504,
   "lib/load_screen.py": 16339,
   "lib/load_settings.py": 5932,
   "lib/mxdraw.py": 3384,
@@ -28,13 +28,13 @@
   "lib/system_css.py": 19731,
   "lib/updater.py": 4128,
   "lib/web_components.py": 5487,
-  "lib/web_interface.py": 69095,
-  "lib/wlan.py": 19793,
-  "main.py": 14577,
+  "lib/web_interface.py": 69285,
+  "lib/wlan.py": 20034,
+  "main.py": 14725,
   "repository.txt": 575,
-  "safemode.py": 887,
+  "safemode.py": 962,
   "system_prompt.md": 12880,
-  "v1.082": 27630
+  "v1.083": 29126
  },
- "source": "221ec3fb020e18a1c359eaa22cccf0b70491a80a"
+ "source": "066f61e10e15228b31839b7cc00b55db4989f140"
 }

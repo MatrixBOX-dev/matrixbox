@@ -457,6 +457,25 @@ def _drop_empty_folder(app, app_path):
  except OSError: pass
 
 
+def _is_version_file(fname):
+ n = str(fname)
+ return "/" not in n and n[0:1] == "v" and n[1:2].isdigit()
+
+
+def _write_order(downloads):
+
+
+
+
+
+ def _rank(d):
+  n = str(d[0])
+  if _is_version_file(n): return 3
+  if n in ("main.py", "boot.py"): return 2
+  return 0 if "/" in n else 1
+ return sorted(downloads, key=_rank)
+
+
 def _write(st):
 
 
@@ -497,7 +516,11 @@ def _write(st):
    try: load_settings.make_dirs(load_settings.FONTS_DIR)
    except Exception as e: print("fonts folder:", e)
   gc.collect()
+  downloads = _write_order(downloads)
   for fname, data in downloads:
+
+
+   if error_color == "red" and _is_version_file(fname): continue
    if str(fname).startswith(load_settings.FONTS_DIR + "/") and _same_file(str(fname), data): continue
    try:
     with open(str(fname), "wb") as f:
@@ -583,8 +606,32 @@ def stage_install(app, third_party=False):
  _staged.pop(_key(app), None)
  if st is None:
   return False
+ st["at"] = time.monotonic()
  _staged[_key(app)] = st
  return True
+
+
+STAGED_S = 180
+
+
+def staged_busy():
+
+
+
+ if not _staged: return False
+ now = time.monotonic()
+ for k in list(_staged):
+  if now - _staged[k].get("at", now) > STAGED_S:
+   _staged.pop(k, None)
+   gc.collect()
+ return bool(_staged)
+
+
+def drop_staged():
+
+ if _staged:
+  _staged.clear()
+  gc.collect()
 
 
 def commit_install(app):
