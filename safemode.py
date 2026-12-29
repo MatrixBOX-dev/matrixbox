@@ -14,6 +14,11 @@ LOG_MAX = 5
 
 def _note():
     import supervisor
+    # The board's normal speed before the write: this file runs instead of boot.py, at the
+    # chip's start speed (240 MHz), and often right after the power dipped (BROWNOUT). A power
+    # loss in the middle of a write can cost the whole drive.
+    try: microcontroller.cpu.frequency = 160000000
+    except Exception: pass
     reason = str(supervisor.runtime.safe_mode_reason).split(".")[-1]
     try: reset = str(microcontroller.cpu.reset_reason).split(".")[-1]
     except Exception: reset = "?"
