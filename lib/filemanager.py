@@ -60,6 +60,13 @@ def _fm_read(request):
 @ampule.route("/system/fm/write", method="POST")
 def _fm_write(request):
  path = _norm(request.headers.get("x-path", ""))
+
+ if request.params and request.params.get("new"):
+  try:
+   os.stat(path)
+   return (200, {}, json.dumps({"error": "A file or folder with that name already exists."}))
+  except OSError:
+   pass
  try:
   _hide_display()
 
@@ -455,7 +462,7 @@ function closeModal(){document.getElementById("modal-bg").style.display="none"}
 function newFile(){
  showModal("New file name:",function(name){
   var fp=cwd.replace(/\\/$/,"")+"/"+name;
-  api("/system/fm/write",fp,"").then(function(d){
+  api("/system/fm/write?new=1",fp,"").then(function(d){
    if(d.error)alert(d.error);
    else{edit(fp);}
   });

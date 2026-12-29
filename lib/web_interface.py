@@ -666,6 +666,7 @@ function _toast(t,k){{var b=document.getElementById('toasts');if(!b){{b=document
 function _notes(a){{if(!a||!a.length)return;var s=[];try{{s=JSON.parse(sessionStorage.getItem('mbx_notes')||'[]')}}catch(e){{}}a.forEach(function(n){{if(s.indexOf(n[0])<0){{s.push(n[0]);_toast(n[1],n[2])}}}});try{{sessionStorage.setItem('mbx_notes',JSON.stringify(s.slice(-30)))}}catch(e){{}}}}
 var _pfT=0;function _pf(){{fetch('/system/perf').then(function(r){{return r.json()}}).then(function(j){{_notes(j.notes);var l=document.getElementById('perf-loop'),m=document.getElementById('perf-mem');if(l)l.textContent=j.loop_ms+'ms';if(m)m.textContent=j.mem_pct+'%';}}).catch(function(){{}});}}
 function _navToggle(){{var b=document.getElementById('navinfo'),on=!b.classList.contains('perf');b.classList.toggle('perf',on);clearInterval(_pfT);_pfT=0;if(on){{_pf();_pfT=setInterval(_pf,3000);}}}}
+setTimeout(function(){{if(!_pfT)_pf()}},1500);
 document.addEventListener('click',function(){{document.querySelectorAll('.nav-menu-list.open').forEach(function(e){{e.classList.remove('open')}})}});
 var _BOOT='{_BOOT_ID}';
 function _state(){{var c=window.AbortController?new AbortController():null,t=setTimeout(function(){{if(c)c.abort()}},2500);return fetch('/system/state',c?{{cache:'no-store',signal:c.signal}}:{{cache:'no-store'}}).then(function(r){{clearTimeout(t);if(!r.ok||r.redirected)throw 0;return r.json()}},function(e){{clearTimeout(t);throw e}})}}
@@ -871,17 +872,20 @@ def webinterface_post(request):
        val = int(val)
       settings[setting] = val
      except: pass
-   clearscreen(True)
+
+
+   _home = not load_settings.app_running
+   if _home: clearscreen(True)
    _saved = savesettings(settings)
    if not _saved:
     wlan.STATUS = "Couldn't save settings (read-only filesystem)"
     if not _auto: load_settings.notify(wlan.STATUS, "error")
-   clearscreen(False)
+   if _home: clearscreen(False)
    __main__.autostart = settings.get("autostart", False)
    __main__.screensaver_app = settings.get("screensaver", "")
    try: apply_display_settings()
    except Exception as e: print("apply_display_settings:", e)
-   render_home_screen()
+   if _home: render_home_screen()
    if _auto: return (200, {}, "ok" if _saved else "failed")
    return (200, {}, """<meta http-equiv="refresh" content="0; url=../" />""")
   except: pass
@@ -893,7 +897,10 @@ def webinterface_post(request):
    except OSError as e:
     print("Unlock failed:", e)
     return (500, {}, "Couldn't unlock filesystem: couldn't write /unlock")
-   import safemode
+
+
+   import microcontroller
+   microcontroller.reset()
   if "delete" in request.params:
    dir = request.params["delete"]
    error_color = "white"
@@ -1022,7 +1029,7 @@ def color_correct(request):
   _save_or_warn()
   try: apply_display_settings()
   except Exception as e: print("apply_display_settings:", e)
-  render_home_screen()
+  if not load_settings.app_running: render_home_screen()
  return (200, {}, "")
 
 @ampule.route("/system/rotate", method='POST')

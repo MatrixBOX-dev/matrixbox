@@ -568,11 +568,16 @@ def setup_tick(setup_open):
  show_status_on_led()
 
 
+def _esc(text):
+
+ return str(text).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("'", "&#39;").replace('"', "&quot;")
+
+
 def _current_options(current_ssid=""):
 
  if current_ssid:
   return (
-f"<option value='{current_ssid}' selected>{current_ssid}</option>"
+f"<option value='{_esc(current_ssid)}' selected>{_esc(current_ssid)}</option>"
 "<option value='__manual__'>Enter manually&hellip;</option>"
 )
  return "<option value='__manual__' selected>Enter manually&hellip;</option>"
@@ -588,12 +593,12 @@ def _scan_options(current_ssid=""):
   if network.ssid == current_ssid:
    selected = "selected"
    matched_current = True
-  networks += f"<option value='{network.ssid}' data-ch='{network.channel}' {selected}>{network.ssid} (ch {network.channel})</option>"
+  networks += f"<option value='{_esc(network.ssid)}' data-ch='{network.channel}' {selected}>{_esc(network.ssid)} (ch {network.channel})</option>"
  wifi.radio.stop_scanning_networks()
 
  if current_ssid and not matched_current:
   networks = (
-f"<option value='{current_ssid}' selected>{current_ssid} (not found)</option>"
+f"<option value='{_esc(current_ssid)}' selected>{_esc(current_ssid)} (not found)</option>"
 + networks
 )
 
@@ -623,8 +628,7 @@ else _current_options(current_ssid)
     var _manual = document.getElementById("ssid_manual");
     var _rescanBtn = document.getElementById("ssid_rescan");
     function _sendSSID(v, ch) {{
-        v = v.replace(/#/g, "%23");
-        fetch("/system/wifi/ssid?v=" + v + "&channel=" + (ch || ""), {{ method: "POST" }});
+        fetch("/system/wifi/ssid?v=" + encodeURIComponent(v) + "&channel=" + (ch || ""), {{ method: "POST" }});
     }}
     function _applySelection(focusManual) {{
         var opt = _ssid.options[_ssid.selectedIndex];
@@ -665,7 +669,8 @@ else _current_options(current_ssid)
 {web_components.password_field("password", "password", "Enter password")}
 <script>
 document.getElementById("password").addEventListener("blur", function(e) {{
-    var p = e.target.value.replace(/#/g, "%23");
+    var p = e.target.value;
+    if (!p) return;   // left empty: the stored password stays (an empty one was stored before)
     fetch("/system/wifi/password?v=" + encodeURIComponent(p), {{ method: "POST" }});
 }});
 </script>"""

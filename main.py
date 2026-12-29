@@ -299,6 +299,8 @@ def initialize_app():
   clearscreen(lines=True)
   pcenter([(f"{load_settings.app_running}...", "brightwhite")])
   os.chdir(_app_dir(load_settings.app_running))
+  try: sys.modules["installer"].drop_staged()
+  except Exception: pass
 
   try: sys.modules["ble_setup"].stop()
   except Exception: pass
@@ -562,7 +564,10 @@ while 1:
    wlan.setup_tick(setup_open)
    wlan.close_setup_network(setup_open)
 
-   if load_settings.led_off or (_updater and _updater.busy()) or (screen_schedule and screen_schedule.dark()):
+   _inst = sys.modules.get("installer")
+   if load_settings.led_off or (_updater and _updater.busy()) or (screen_schedule and screen_schedule.dark()) or (_inst and _inst.staged_busy()):
+
+
     screensaver = time.monotonic()
    if screensaver_app and time.monotonic() > screensaver + 60:
     try: load_settings.app_running = screensaver_app
