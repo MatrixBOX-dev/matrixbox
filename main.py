@@ -299,6 +299,8 @@ def initialize_app():
         clearscreen(lines=True)
         pcenter([(f"{load_settings.app_running}...", "brightwhite")])
         os.chdir(_app_dir(load_settings.app_running))
+        try: sys.modules["installer"].drop_staged()   # a download that still waits for its write
+        except Exception: pass
         # Bluetooth setup is only answered from the home screen
         try: sys.modules["ble_setup"].stop()
         except Exception: pass
@@ -562,8 +564,11 @@ while 1:
             wlan.setup_tick(setup_open)
             wlan.close_setup_network(setup_open)   # after setup on a new network (wlan.connect_to_network)
 
-            if load_settings.led_off or (_updater and _updater.busy()) or (screen_schedule and screen_schedule.dark()):
-                screensaver = time.monotonic()  # screen off or updating: no screensaver
+            _inst = sys.modules.get("installer")
+            if load_settings.led_off or (_updater and _updater.busy()) or (screen_schedule and screen_schedule.dark()) or (_inst and _inst.staged_busy()):
+                # Screen off, updating, or an install between its download and its write (the
+                # screensaver took the write request and nothing was installed): no screensaver
+                screensaver = time.monotonic()
             if screensaver_app and time.monotonic() > screensaver + 60:
                 try: load_settings.app_running = screensaver_app
                 except Exception as e: pprint(e)

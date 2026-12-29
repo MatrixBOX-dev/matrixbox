@@ -457,6 +457,25 @@ def _drop_empty_folder(app, app_path):
     except OSError: pass
 
 
+def _is_version_file(fname):
+    n = str(fname)
+    return "/" not in n and n[0:1] == "v" and n[1:2].isdigit()
+
+
+def _write_order(downloads):
+    """The order of the writes, so that an install cut off half-way (power lost) does not look
+    finished and still starts: files in folders first (the system's lib, shared fonts), then the
+    other files, main.py and boot.py after them, and the version file last. Until 1.082 the
+    system's version file was file 6 of 34 and main.py file 2, before all of lib: a cut after
+    that left a new main.py with old lib files, marked as the new version."""
+    def _rank(d):
+        n = str(d[0])
+        if _is_version_file(n): return 3
+        if n in ("main.py", "boot.py"): return 2
+        return 0 if "/" in n else 1
+    return sorted(downloads, key=_rank)
+
+
 def _write(st):
     """Step 2 of an install: write the downloaded files, then finish the install.
     True when everything was written; False when it stopped (too little storage, or a file
@@ -497,7 +516,11 @@ def _write(st):
             try: load_settings.make_dirs(load_settings.FONTS_DIR)
             except Exception as e: print("fonts folder:", e)
         gc.collect()   # room for the writes
+        downloads = _write_order(downloads)
         for fname, data in downloads:
+            # A file could not be written: the new version file is not written either, so the
+            # old one stays and the Apps page still offers the update.
+            if error_color == "red" and _is_version_file(fname): continue
             if str(fname).startswith(load_settings.FONTS_DIR + "/") and _same_file(str(fname), data): continue
             try:
                 with open(str(fname), "wb") as f:
@@ -583,8 +606,32 @@ def stage_install(app, third_party=False):
     _staged.pop(_key(app), None)
     if st is None:
         return False
+    st["at"] = time.monotonic()
     _staged[_key(app)] = st
     return True
+
+
+STAGED_S = 180   # a download waits this long for its write request, then it is dropped
+
+
+def staged_busy():
+    """True while a download waits for its write request. One that has waited longer than
+    STAGED_S is dropped first (the page was closed, the phone went to sleep): until 1.082 it
+    stayed in memory until the next restart, up to the whole system, about 600 KB."""
+    if not _staged: return False
+    now = time.monotonic()
+    for k in list(_staged):
+        if now - _staged[k].get("at", now) > STAGED_S:
+            _staged.pop(k, None)
+            gc.collect()
+    return bool(_staged)
+
+
+def drop_staged():
+    """An app starts: nothing waits any longer, the memory is the app's."""
+    if _staged:
+        _staged.clear()
+        gc.collect()
 
 
 def commit_install(app):
