@@ -1,14 +1,30 @@
-import sys, wifi, socketpool, time, os, json, microcontroller, ampule, gc
-import load_settings
-import digitalio, board
-import adafruit_connection_manager, adafruit_requests
-settings =  load_settings.settings()
-import load_screen
-from load_screen import *
-from check_button import *
-import patches
-import storage
-import mxdraw
+# An update started by a system before 1.038 can run out of room and leave files in lib cut off.
+# finish_update.py (in the top folder, so it arrives whole) fetches what is not whole.
+try: import finish_update
+except Exception as e:
+    finish_update = None
+    print("finish_update:", e)
+
+try:
+    import sys, wifi, socketpool, time, os, json, microcontroller, ampule, gc
+    import load_settings
+    import digitalio, board
+    import adafruit_connection_manager, adafruit_requests
+    settings =  load_settings.settings()
+    import load_screen
+    from load_screen import *
+    from check_button import *
+    import patches
+    import storage
+    import mxdraw
+except Exception as _cut:
+    # A file the board needs to start is cut off: finish the update without the display
+    if finish_update: finish_update.run("the system does not load (" + str(_cut) + ")")
+    raise
+# lib loads, but the last update looks half done: finish it, with text on the display
+try:
+    if finish_update and finish_update.needed(): finish_update.run()
+except Exception as e: print("finish_update:", e)
 
 # Power check (lib/power_guard.py): when asked for in Settings, an S3-Zero board finds out whether
 # its LEDs have their own power. If not, bright frames are dimmed from now on. A 2X with an
@@ -505,8 +521,15 @@ try:
     patches.checkin = checkin
 except Exception as e: print("checkin:", e)
 
-from web_interface import *
-import wlan
+try:
+    from web_interface import *
+    import wlan
+except Exception as _cut:
+    # A file that was cut off in a way finish_update.needed() does not see: fetch what is not whole
+    try:
+        if finish_update: finish_update.run("the web pages do not load (" + str(_cut) + ")")
+    except Exception as e: print("finish_update:", e)
+    raise
 _pair_poll = None
 try:
     import app_settings       # apps and their settings as data, for the phone app (lib/app_settings.py)
