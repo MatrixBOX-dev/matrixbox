@@ -246,6 +246,7 @@ def unpair_all():
 def open_setup():
     global setup_open
     setup_open = True
+    wlan.setup_opened()     # someone is about to join: the WiFi retries wait (setup opened by itself at start does not)
     if not wifi.radio.ap_active: wlan.start_hotspot()      # draws the screen too
     else: render_home_screen()
 
@@ -539,7 +540,7 @@ while 1:
             print(ampule.listen(socket))
             load_settings.app_running = autostart
         check_for_button_next_program()
-        if time.monotonic() > check_network_again_timer + 10 and not (ble_setup and ble_setup.connected()):
+        if time.monotonic() > check_network_again_timer + 10 and not (ble_setup and ble_setup.connected()) and not wlan.retries_paused(setup_open):
             print("Attempting... " + str(wifi.radio.tx_power))
             wifi.radio.tx_power += 1
             if wifi.radio.tx_power == 21: wifi.radio.tx_power = 18
