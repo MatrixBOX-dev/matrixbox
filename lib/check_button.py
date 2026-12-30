@@ -208,7 +208,9 @@ _keys = None
 if not button.value: _edge(True, supervisor.ticks_ms())     # down already (boot.py: unlocks the drive)
 try: import keypad
 except ImportError: keypad = None       # (the simulator) the pin is read at every look instead
-if keypad:
+# Not on the XL (192 wide): the panel glitches while keypad scans, at any scan interval
+# (seen on two boards on 1.083). There the pin is read at every look, as up to 1.060.
+if keypad and settings["width"] != 192:
     button.deinit()
     _keys = keypad.Keys((use_pin,), value_when_pressed=False, pull=True)
     button = _Button()
