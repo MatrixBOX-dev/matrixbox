@@ -209,7 +209,7 @@ def _brightness():
 
 def _brightness_slider(ident):
     cur, top = _brightness()
-    return ('<span class="range-wrap bright-wrap"><input type="range" id="' + ident + '" min="1" max="' + str(top) + '" step="1" value="' + str(cur) + '" '
+    return ('<span class="range-wrap bright-wrap"><input type="range" id="' + ident + '" autocomplete="off" min="1" max="' + str(top) + '" step="1" value="' + str(cur) + '" '
             'aria-label="Brightness" oninput="this.nextElementSibling.textContent=this.value" '
             'onchange="var v=this.value;document.querySelectorAll(\'.bright-wrap input\').forEach(function(e){e.value=v;e.nextElementSibling.textContent=v});'
             'fetch(\'/system/brightness?v=\'+v,{method:\'POST\'})">'
@@ -218,7 +218,7 @@ def _brightness_slider(ident):
 def _brightness_item():
     """Settings: the brightness of the display, in every app."""
     cur, top = _brightness()
-    text = "How bright the display is, in every app and on the start screen. Also in the menu at the top of every page."
+    text = "How bright the display is, in every app and on the start screen. Also under the bulb at the top of every page."
     if top < 5:
         text += (" This board's LEDs get their power through the controller, so the bar ends at " + str(top) +
                  " of 5: brighter than that and the board can lose power and restart.")
@@ -536,6 +536,7 @@ _NAV_ICON_PATHS = {
     "download": '<path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M5 21h14"/>',
     "sun": '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
     "moon": '<path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z"/>',
+    "x": '<path d="M6 6l12 12M18 6L6 18"/>',
     "sparkle": '<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 17v4M17 19h4"/>',
 }
 
@@ -550,10 +551,10 @@ def _wifi_nav(rssi=-100):
     # rescan button scans on demand (scanning while connected can drop the AP).
     import wlan
     ssid = str(settings.get("ssid", ""))
-    return ('<details class="wifi-nav">'
+    return ('<details class="nav-pop">'
             + _wifi_summary(rssi) +
-            '<div class="wifi-nav-panel">'
-            '<div class="wifi-nav-row"><label for="nav-ssid">Network</label>'
+            '<div class="nav-pop-panel">'
+            '<div class="nav-pop-row"><label for="nav-ssid">Network</label>'
             '<button type="button" class="wifi-nav-rescan" id="nav-rescan" title="Rescan for networks">&#x21bb;</button></div>'
             '<select id="nav-ssid">' + wlan._current_options(ssid) + '</select>'
             '<input type="text" id="nav-ssid-manual" placeholder="Network name" style="display:none">'
@@ -591,8 +592,15 @@ def navbar(title=None, app=False, page=False):
     rssi = _rssi()
     perf = _perf()
     ro_badge = '<span class="ro-badge" title="Filesystem is read-only">READ-ONLY</span>' if storage.getmount("/").readonly else ""
-    # LED on/off: always in sight on the navbar (red while the LEDs are off).
-    led_btn = f'<button class="nav-x nav-led{" led-off" if _led_is_off() else ""}" id="ledbtn" title="LED on/off" aria-label="LED on/off" onclick="fetch(\'/system/led\',{{method:\'POST\'}}).then(function(r){{return r.json()}}).then(function(j){{var b=document.getElementById(\'ledbtn\');if(j.off){{b.classList.add(\'led-off\')}}else{{b.classList.remove(\'led-off\')}}}})">{_nav_icon("bulb")}</button>'
+    # The board's LEDs: the bulb in the navbar (red while they are off) opens a panel with the
+    # on/off switch and the brightness, apart from the menu, which is about the web pages.
+    # The route toggles and answers with the state it ended in (it can wake instead of
+    # switching off), so the switch is set from the answer.
+    _off = _led_is_off()
+    led_nav = ('<details class="nav-pop led-nav"><summary id="ledbtn"' + (' class="led-off"' if _off else '') + ' title="LEDs" aria-label="LEDs">' + _nav_icon("bulb") + '</summary>'
+               '<div class="nav-pop-panel"><div class="nav-pop-row"><label for="ledsw">LEDs on</label>'
+               '<label class="switch"><input type="checkbox" id="ledsw" autocomplete="off"' + ('' if _off else ' checked') + ' onchange="_led(this)"><span class="slider"></span></label></div>'
+               '<label for="bright_nav">Brightness</label>' + _brightness_slider("bright_nav") + '</div></details>')
     try:
         with open("/reboot_required"): _reboot_cls = " reboot-needed"
     except OSError: _reboot_cls = ""
@@ -609,9 +617,9 @@ def navbar(title=None, app=False, page=False):
     #   an app's own page -> stops the app and shows the start page
     #   the start page -> no x
     if page:
-        exit_btn = '<a class="nav-x nav-exit" href="/" title="Close" aria-label="Close">&times;</a>'
+        exit_btn = '<a class="nav-x nav-exit" href="/" title="Close" aria-label="Close">' + _nav_icon("x") + '</a>'
     elif app:
-        exit_btn = '<a class="nav-x nav-exit" href="/exit" title="Exit app" aria-label="Exit app">&times;</a>'
+        exit_btn = '<a class="nav-x nav-exit" href="/exit" title="Exit app" aria-label="Exit app">' + _nav_icon("x") + '</a>'
     else:
         exit_btn = ""
     _running = load_settings.app_running if isinstance(load_settings.app_running, str) else ""
@@ -637,14 +645,13 @@ def navbar(title=None, app=False, page=False):
     # The Apps page also answers while an app runs (its addresses are system routes, see the
     # end of this file). Its buttons close the app first, see _whenHome below.
     download_item = f'<a class="nav-menu-item" href="/download">{_nav_icon("download")} Apps</a>'
-    # Light/dark skin of the web pages, on every page and app: an entry in the menu. It names
-    # the skin a click switches to ("Bright" in the dark skin, "Dark" in the bright one).
-    # (The route answers with a redirect to the settings page, which the board should not
-    # have to build here: "manual" leaves it unfollowed.)
-    # Both labels are in the button; html.dark decides which one shows. _theme() (below) flips the skin in place.
-    _to = "light" if _dark_enabled() else "dark"
-    theme_item = (f'<button class="nav-menu-item nav-theme" id="themebtn" title="Switch to the {_to} skin" aria-label="Switch to the {_to} skin" onclick="_theme()">'
-                  f'<span class="ti ti-sun">{_nav_icon("sun")} Bright</span><span class="ti ti-moon">{_nav_icon("moon")} Dark</span></button>')
+    # Light/dark skin of the web pages, on every page and app: two buttons under "Theme" in the
+    # menu. html.dark marks the chosen one, so the markup is the same in both skins; _theme()
+    # (below) switches the skin in place. Clicks there leave the menu open, so the change shows.
+    theme_item = ('<div class="nav-menu-set" onclick="event.stopPropagation()">'
+                  '<div class="nav-menu-lbl">Theme</div><div class="nav-seg">'
+                  f'<button class="seg-l" onclick="_theme(0)">{_nav_icon("sun")} Light</button>'
+                  f'<button class="seg-d" onclick="_theme(1)">{_nav_icon("moon")} Dark</button></div></div>')
     # Plain link, not SPA nav() -- that only swaps #content, leaving this navbar stale.
     logo = '<a class="nav-brand" href="/" title="MatrixBOX">' + LOGO + '</a>' + _size_box()
     # Which board this is, as the firmware names it: a small line at the top of the menu.
@@ -655,19 +662,20 @@ def navbar(title=None, app=False, page=False):
 <div class="nav-spacer"></div>
 {navinfo}
 {_wifi_nav(rssi)}
-{led_btn}
+{led_nav}
 <div class="nav-menu">
 <button class="nav-x{burger_cls}" onclick="var m=this.nextElementSibling;var willOpen=!m.classList.contains('open');document.querySelectorAll('.nav-menu-list.open').forEach(function(e){{e.classList.remove('open')}});if(willOpen)m.classList.add('open');event.stopPropagation();" title="Menu">{_nav_icon("menu")}</button>
 <div class="nav-menu-list">
 {machine_item}
 {home_item}
+{download_item}
 <a class="nav-menu-item" href="/system/settings">{_nav_icon("settings")} Settings</a>
-{theme_item}
-<div class="nav-menu-item nav-bright" title="Brightness of the display" onclick="event.stopPropagation()">{_nav_icon("bulb")} {_brightness_slider("bright_nav")}</div>
 <a class="nav-menu-item" href="/system/fm">{_nav_icon("folder")} File Manager</a>
 <a class="nav-menu-item" href="/system/cmd">{_nav_icon("terminal")} Terminal</a>
 <a class="nav-menu-item" href="/chat">{_nav_icon("sparkle")} Agent</a>
-{download_item}
+<hr>
+{theme_item}
+<hr>
 {action_item}
 </div>
 </div>
@@ -681,6 +689,8 @@ var _pfT=0;function _pf(){{fetch('/system/perf').then(function(r){{return r.json
 function _navToggle(){{var b=document.getElementById('navinfo'),on=!b.classList.contains('perf');b.classList.toggle('perf',on);clearInterval(_pfT);_pfT=0;if(on){{_pf();_pfT=setInterval(_pf,3000);}}}}
 setTimeout(function(){{if(!_pfT)_pf()}},1500);
 document.addEventListener('click',function(){{document.querySelectorAll('.nav-menu-list.open').forEach(function(e){{e.classList.remove('open')}})}});
+document.addEventListener('click',function(e){{document.querySelectorAll('details.nav-pop[open]').forEach(function(d){{if(!d.contains(e.target))d.open=false}})}},true);
+function _led(c){{fetch('/system/led',{{method:'POST'}}).then(function(r){{return r.json()}}).then(function(j){{c.checked=!j.off;document.getElementById('ledbtn').classList.toggle('led-off',j.off)}}).catch(function(){{c.checked=!c.checked}})}}
 var _BOOT='{_BOOT_ID}';
 function _state(){{var c=window.AbortController?new AbortController():null,t=setTimeout(function(){{if(c)c.abort()}},2500);return fetch('/system/state',c?{{cache:'no-store',signal:c.signal}}:{{cache:'no-store'}}).then(function(r){{clearTimeout(t);if(!r.ok||r.redirected)throw 0;return r.json()}},function(e){{clearTimeout(t);throw e}})}}
 function _whenHome(cb,fail,say){{_state().then(function(s){{if(!s.app){{cb('');return}}var n=0;if(say)say(s.app);function w(){{_state().then(function(t){{if(!t.app)cb(s.rerun||'');else if(++n<40)setTimeout(w,500);else fail()}},function(){{if(++n<40)setTimeout(w,500);else fail()}})}}fetch('/exit').then(w,w)}},function(){{cb('')}})}}
@@ -792,7 +802,7 @@ def _quick_actions_card():
     # duplicated with different headings ("Screen Size" vs "Quick
     # Actions") and home missing the rotate button entirely.
     rotate_btn = '<button class="btn btn-sm" title="Rotate 90 degrees" onclick="fetch(\'/system/rotate\',{method:\'POST\'}).then(()=>{{var v=document.getElementById(\'v_rotation\');if(v){{var c=parseInt(v.textContent)||0;c=(c+90)%360;v.textContent=c;var s=document.getElementById(\'rotation\');if(s)s.value=c;}}}});"><svg width="20" height="16" viewBox="0 0 20 16"><path d="M14 4.5A5 5 0 1 0 15 9" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M15 1.5v3.5h-3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg><br><span style="font-size:.6rem">90&deg;</span></button>'
-    # Light/dark: the Dark/Bright entry in the navbar menu. The setup network keeps its saved
+    # Light/dark: Theme in the navbar menu. The setup network keeps its saved
     # value (settings "keep_setup_network"); its switch is in Device settings.
     return ('<div class="card"><div class="section-title">Quick Actions</div>'
             '<div class="action-row action-row-fill">' + _preset_buttons() + rotate_btn + '</div></div>')
