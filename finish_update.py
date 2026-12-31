@@ -13,7 +13,7 @@
 
 
 
-import os
+import os, microcontroller
 
 _ROOT = "/"
 _HOST = "raw.githubusercontent.com"
@@ -144,7 +144,14 @@ def _fetch(pool, ctx, base, path, size):
  staged = _free() >= size + 4096
  if not staged and _free() + have < size + 1024:
   raise OSError("no room for " + path)
- data = _get(pool, ctx, base + path)
+
+
+ try: microcontroller.cpu.frequency = 240000000
+ except: pass
+ try: data = _get(pool, ctx, base + path)
+ finally:
+  try: microcontroller.cpu.frequency = 160000000
+  except: pass
  if len(data) != size: raise OSError(path + ": " + str(len(data)) + " of " + str(size) + " bytes")
  target = path + ".new" if staged else path
  try:
@@ -217,5 +224,4 @@ if ("/" not in p or p[:4] == "lib/") and p not in ("README.md", "LICENSE.md")}
   if n not in files: _remove(n)
  _close()
  _say("Update done", "Restarting")
- import microcontroller
  microcontroller.reset()

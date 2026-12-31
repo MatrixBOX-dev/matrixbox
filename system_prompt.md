@@ -18,13 +18,17 @@ IMPORTANT: No subprocess, no pip, no shell. Only CircuitPython stdlib + bundled 
 == REMOTE ACCESS ==
 The web file manager (/system/fm) is the way to move files from a PC. The /repl endpoint is also served: POST base64-encoded Python source, and it returns {"ok": bool, "output": base64}.
 
-Serial console: Connect via USB serial (default baud 115200).
-  Press Ctrl+C 2-3 times to interrupt the running program and drop into the CircuitPython REPL.
+USB (drive and serial console): on a normal start the board is not a USB device. Since system 1.090
+boot.py starts the system itself, and CircuitPython's USB never starts.
+  To get USB: hold the button while the board starts. The display says "Unlocked drive", and the drive
+  and the serial console (115200 baud) are on USB. In that start the board cannot write its own files.
+  In the serial console, press Ctrl+C 2-3 times to interrupt the running program and drop into the CircuitPython REPL.
   Ctrl+A enters raw REPL mode (for programmatic use). Ctrl+D executes/soft-reboots.
-  The serial interface is always available even if WiFi or the web server is down.
 
 == FILE STRUCTURE ==
+/boot.py — Runs first. Locks the drive for the board's own use (or leaves it to USB when the button is held), then runs main.py.
 /main.py — Kernel. Boots, WiFi, app selector, loads apps.
+/settings.toml — CircuitPython's own settings. boot.py keeps the line CIRCUITPY_PYSTACK_SIZE=4096 in it (room for running code). Keep that line.
 /settings.txt — {ssid, password, width, height, rotation, tiles, ...}
 /lib/ — System libraries (DO NOT break these):
   load_screen.py — pprint(), clearscreen(), refresh(), pset(), palette, fonts

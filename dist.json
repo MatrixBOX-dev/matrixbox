@@ -1,8 +1,8 @@
 {
  "files": {
   ".claude/CLAUDE.md": 1827,
-  "boot.py": 1201,
-  "finish_update.py": 5515,
+  "boot.py": 2753,
+  "finish_update.py": 5651,
   "lib/adafruit_connection_manager.py": 7772,
   "lib/adafruit_requests.py": 16533,
   "lib/ai_agent.py": 27824,
@@ -34,8 +34,8 @@
   "main.py": 15330,
   "repository.txt": 575,
   "safemode.py": 962,
-  "system_prompt.md": 12880,
-  "v1.089": 31053
+  "system_prompt.md": 13414,
+  "v1.091": 31952
  },
- "source": "762944b9a78ecf2c162a18dd47bf632e09ac7529"
+ "source": "93470e96d8f104c6b1ec16a012e7de565511d30e"
 }
