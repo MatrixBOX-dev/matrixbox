@@ -593,8 +593,10 @@ while 1:
                 # Screen off, updating, or an install between its download and its write (the
                 # screensaver took the write request and nothing was installed): no screensaver
                 screensaver = time.monotonic()
-            if screensaver_app and time.monotonic() > screensaver + 60:
-                try: load_settings.app_running = screensaver_app
+            # A schedule's app for the hours now comes back in place of the screensaver
+            _saver = (screen_schedule and screen_schedule.app()) or screensaver_app
+            if _saver and time.monotonic() > screensaver + 60:
+                try: load_settings.app_running = _saver
                 except Exception as e: pprint(e)
                 screensaver = time.monotonic()
         # WiFi was lost. Back to the top, to the loop that answers the setup network and
