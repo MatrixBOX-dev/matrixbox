@@ -366,7 +366,8 @@ _CARD = """<div class="card"><div class="section-title">Display on/off schedule<
 <style>#sch-tabs{margin-right:30px}#sch-tabs button{padding:7px 0}#sch-tabs .sch-same:not(.on){opacity:.45}#sch-sr{padding-bottom:0}
 .sch-g{display:grid;grid-template-columns:1fr 1fr 1.5fr 22px;gap:10px 8px;padding:12px 0 4px}.sch-g>select{grid-column:1/4}.sch-add{grid-column:1/3;justify-self:start}#sch-save{grid-column:3;justify-self:end}#sch-save:disabled{opacity:.35;cursor:default}
 .sch-p{display:contents}.sch-p input:first-child{grid-column:1}.sch-off .sch-p{display:none}.sch-g select{min-width:0}
-.sch-g input{width:100%;min-width:0;background:var(--surface2);border:1.5px solid var(--border);border-radius:var(--r);padding:10px 8px;color:var(--text);font-size:.93rem;font-family:inherit}
+.sch-g input{width:100%;min-width:0;background:var(--surface2);border:1.5px solid var(--border);border-radius:var(--r);padding:10px 8px;color:var(--text);font-size:.93rem;font-family:inherit;-webkit-appearance:none;appearance:none;display:block;line-height:1.2;text-align:center}
+.sch-g input::-webkit-date-and-time-value{text-align:center;margin:0}
 .sch-x{background:none;border:0;color:var(--muted);font-size:1.3rem;cursor:pointer;padding:0}
 @media(max-width:420px){.sch-g{grid-template-columns:1fr 1fr 22px}.sch-g>select,.sch-p select{grid-column:1/3}.sch-add{grid-column:1}#sch-save{grid-column:2}}</style>
 <div class="toggle-row"><label for="sch-on" class="toggle-label">Follow a schedule</label>
