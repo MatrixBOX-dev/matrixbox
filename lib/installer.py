@@ -181,7 +181,8 @@ def _download(app, third_party=False, _retried=False, _slim=True):
 
 
 
- try: microcontroller.cpu.frequency = 160000000
+
+ try: microcontroller.cpu.frequency = 240000000
  except: pass
  clearscreen(False)
  downloads = []
@@ -295,6 +296,7 @@ def _download(app, third_party=False, _retried=False, _slim=True):
    _draw_progress(x + 1, len(fonts), fname, label="fonts")
  else:
   fonts = []
+ _leave_download()
  return {"app": app, "downloads": downloads, "ext_raw": _ext_raw, "dir": app_path, "fonts": fonts}
 
 
