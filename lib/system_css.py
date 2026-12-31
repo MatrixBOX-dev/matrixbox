@@ -21,10 +21,9 @@ NAV_CSS = """
 .nav-info .ni-perf{display:none}
 .nav-info.perf .ni-perf{display:block}
 .nav-info.perf .ni-time{display:none}
-.sig{display:flex;flex-direction:column-reverse;align-items:center;justify-content:center;gap:3px;width:17px;height:32px;flex-shrink:0;background:none;border:0;padding:0}
-.sig-menu{margin:0 8px}
-.sig i{display:block;width:5px;height:5px;background:rgba(255,255,255,.25);border-radius:1px}
-.sig i.on{background:#00c853}
+.wsig path{stroke:rgba(255,255,255,.3)}
+.wsig path.on{stroke:#00c853}
+.off .wsig path{stroke:#ff4b4b}
 .nav-x{color:var(--muted);font-size:1rem;font-weight:700;text-decoration:none;width:32px;height:32px;display:flex;align-items:center;justify-content:center;border-radius:8px;border:1px solid var(--border);background:none;cursor:pointer;transition:color .15s,border-color .15s,background .15s;margin-left:4px;flex-shrink:0}
 .nav-x:hover{color:#ff6060;border-color:rgba(255,96,96,.4);background:rgba(255,96,96,.08)}
 .nav-exit{color:var(--text);font-size:1.3rem;font-weight:400;line-height:1}
@@ -44,15 +43,16 @@ html:not(.dark) .nav-theme .ti-sun,html.dark .nav-theme .ti-moon{display:none}
 .ro-badge{display:inline-block;color:#ff4b4b;font-size:.62rem;font-weight:800;letter-spacing:.8px;padding:2px 6px;border:1px solid rgba(255,75,75,.5);border-radius:5px;background:rgba(255,75,75,.1);margin-right:6px;vertical-align:middle;flex-shrink:0}
 .nav-menu-item.reboot-needed{animation:reboot-blink 1s ease-in-out infinite}
 .nav-icon{width:18px;height:18px;flex-shrink:0;display:block}
-.nav-menu-info{padding:6px 10px 10px;margin-bottom:4px;border-bottom:1px solid var(--border);color:var(--muted);font-size:.68rem;letter-spacing:.2px;line-height:1.6}
-.nav-menu-info>span{display:block}
+.nav-menu-info{padding:4px 10px 8px;margin-bottom:4px;border-bottom:1px solid var(--border);color:var(--muted);font-size:.68rem;letter-spacing:.2px;line-height:1.4;max-width:220px}
 @media (max-width:480px){
 .navbar{padding:0 8px;gap:4px}
 .navbar .nav-x{margin-left:0}
-.sig-menu{margin:0 3px}
 .nav-brand{margin-right:2px}
 .nav-brand .mxlogo{width:84px}
+.nav-spacer{display:none}
+.nav-info{position:static;transform:none;flex:1;min-width:0;overflow:hidden;padding:0 2px;font-size:.64rem}
 }
+@media (max-width:350px){.nav-size{display:none}}
 .wifi-nav{position:relative;flex-shrink:0}
 .wifi-nav>summary{width:32px;height:32px;display:flex;align-items:center;justify-content:center;border:1px solid var(--border);border-radius:8px;color:var(--muted);list-style:none;cursor:pointer;transition:color .15s,border-color .15s,background .15s}
 .wifi-nav>summary:hover{color:#fff;border-color:rgba(255,255,255,.5);background:rgba(255,255,255,.08)}

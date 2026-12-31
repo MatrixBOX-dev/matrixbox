@@ -26,16 +26,16 @@
   "lib/patches.py": 4554,
   "lib/power_guard.py": 8641,
   "lib/screen_schedule.py": 9921,
-  "lib/system_css.py": 19731,
+  "lib/system_css.py": 19654,
   "lib/updater.py": 4128,
   "lib/web_components.py": 5487,
-  "lib/web_interface.py": 69285,
+  "lib/web_interface.py": 69965,
   "lib/wlan.py": 21142,
   "main.py": 15330,
   "repository.txt": 575,
   "safemode.py": 962,
   "system_prompt.md": 12880,
-  "v1.086": 30225
+  "v1.087": 30665
  },
- "source": "ea05323ddea1c9348a51b4a780574e2e0153fe55"
+ "source": "2acd34aad232d32faf2b849acc7e1e4be088c2d0"
 }
