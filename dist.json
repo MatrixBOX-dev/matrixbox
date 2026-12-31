@@ -25,7 +25,7 @@
   "lib/mxdraw.py": 3384,
   "lib/patches.py": 4554,
   "lib/power_guard.py": 8641,
-  "lib/screen_schedule.py": 14632,
+  "lib/screen_schedule.py": 14790,
   "lib/system_css.py": 19990,
   "lib/updater.py": 4128,
   "lib/web_components.py": 5487,
@@ -35,7 +35,7 @@
   "repository.txt": 575,
   "safemode.py": 962,
   "system_prompt.md": 13414,
-  "v1.093": 32834
+  "v1.094": 32917
  },
- "source": "0c43d3e6df08a2160cafda2cf3183225b216a8fe"
+ "source": "592a96577c93c5bde2fa716c9ee8a06ee240e8be"
 }
