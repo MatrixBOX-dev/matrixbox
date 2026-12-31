@@ -29,13 +29,13 @@
   "lib/system_css.py": 19654,
   "lib/updater.py": 4128,
   "lib/web_components.py": 5487,
-  "lib/web_interface.py": 69965,
+  "lib/web_interface.py": 70469,
   "lib/wlan.py": 21142,
   "main.py": 15330,
   "repository.txt": 575,
   "safemode.py": 962,
   "system_prompt.md": 12880,
-  "v1.087": 30665
+  "v1.088": 30867
  },
- "source": "2acd34aad232d32faf2b849acc7e1e4be088c2d0"
+ "source": "c40eeada4b89d10bd832b48947e35de331f78030"
 }
