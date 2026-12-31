@@ -31,10 +31,20 @@
 
 
 
+
+
+
+
+
+
+
+
+
 import json, sys, time
 import ampule, load_settings
 
 FILE = "/schedule.json"
+HOME = ".home"
 HOST = "data.t-skylt.se"
 PORT = 89
 
@@ -53,6 +63,7 @@ _next = 0.0
 _sched_on = True
 _woken = False
 _dark = False
+_part = True
 
 
 def dark():
@@ -61,13 +72,24 @@ def dark():
 
 
 def _span(text):
- if text == "off": return ()
  try:
   a, b = text.split("-")
   s, e = int(a[:2]) * 60 + int(a[3:5]), int(b[:2]) * 60 + int(b[3:5])
   if len(a) == 5 and len(b) == 5 and a[2] == ":" and b[2] == ":" and 0 <= s < 1440 and 0 <= e < 1440: return (s, e)
  except Exception: pass
  return None
+
+
+def _day(text):
+ if text == "off": return ()
+ if not text: return None
+ r = []
+ for p in text.split(","):
+  p = p.strip()
+  sp, a = _span(p[:11]), p[11:].strip()
+  if not sp or (a and a != HOME and not load_settings._valid_app_name(a)): return None
+  r.append(sp + (a,))
+ return r
 
 
 def _load():
@@ -77,7 +99,7 @@ def _load():
   _cfg.update(on=1 if d.get("on") else 0, tz=str(d.get("tz", ""))[:40], offset=int(d.get("offset", 0)),
 days=days + [""] * (7 - len(days)))
  except Exception: pass
- _spans[:] = [_span(x) for x in _cfg["days"]]
+ _spans[:] = [_day(x) for x in _cfg["days"]]
 
 
 def now():
@@ -90,15 +112,47 @@ def now():
  return (loc // 86400 + 3) % 7, (loc % 86400) // 60
 
 
-def _on_at(wd, m):
+def _part_at(wd, m):
+
  sp = _spans[wd]
- if sp is None: return True
- if sp:
-  if sp[0] < sp[1]:
-   if sp[0] <= m < sp[1]: return True
-  elif m >= sp[0]: return True
- y = _spans[(wd - 1) % 7]
- return bool(y) and y[1] <= y[0] and m < y[1]
+ if sp is None: return (wd, -1, "")
+ for s, e, a in sp:
+  if s <= m < e or e <= s <= m: return (wd, s, a)
+ for s, e, a in _spans[(wd - 1) % 7] or ():
+  if e <= s and m < e: return ((wd - 1) % 7, s, a)
+ return None
+
+
+def _start(a):
+
+ if not a or (a != HOME and not load_settings.is_installed(a)): return True
+ try:
+  import __main__, app_settings
+  u, i = sys.modules.get("updater"), sys.modules.get("installer")
+  if (u and u.busy()) or (i and i.staged_busy()) or app_settings._pair["code"] or getattr(__main__, "setup_open", 0): return False
+  r = app_settings._running()
+  if a == HOME:
+   __main__.autostart = False
+   if r:
+    print("Schedule: start screen")
+    load_settings.run_next = None
+    app_settings._close_running()
+   return True
+  if r == a: return True
+  print("Schedule: app", a)
+  if r:
+   load_settings.run_next = a
+   app_settings._close_running()
+  else:
+   load_settings.app_running = a
+   if getattr(__main__, "autostart", 0): __main__.autostart = a
+ except Exception as e: print("schedule app:", e)
+ return True
+
+
+def app():
+
+ return _part[2] if isinstance(_part, tuple) and _part[2] != HOME else ""
 
 
 def panel():
@@ -132,9 +186,11 @@ def _manual_on():
 
 
 def _evaluate():
- global _sched_on, _woken, _dark
+ global _sched_on, _woken, _dark, _part
  t = now() if _cfg["on"] else None
- s = True if t is None else _on_at(t[0], t[1])
+ k = True if t is None else _part_at(t[0], t[1])
+ s = k is not None
+ if k != _part and (not isinstance(k, tuple) or _start(k[2])): _part = k
  if s != _sched_on:
   _sched_on = s
   _woken = False
@@ -237,11 +293,14 @@ def tick():
  except Exception as e: print("schedule:", e)
 
 
-def _answer():
+def _state():
  t = now()
- return (200, {"Content-Type": "application/json"},
-json.dumps({"ok": True, "on": _cfg["on"], "tz": _cfg["tz"], "offset": _cfg["offset"], "days": _cfg["days"],
-"now": [t[0], t[1]] if t else None, "dark": _dark}))
+ return {"ok": True, "on": _cfg["on"], "tz": _cfg["tz"], "offset": _cfg["offset"], "days": _cfg["days"],
+"now": [t[0], t[1]] if t else None, "dark": _dark, "app": app()}
+
+
+def _answer():
+ return (200, {"Content-Type": "application/json"}, json.dumps(_state()))
 
 
 @ampule.route("/system/schedule")
@@ -261,7 +320,8 @@ def update(b):
    days = b["days"]
    if not isinstance(days, list) or len(days) != 7: raise ValueError("days: seven entries, Monday first")
    for x in days:
-    if x not in ("", "off") and _span(x) is None: raise ValueError("a day is 07:00-22:00, off or empty")
+    if not isinstance(x, str) or len(x) > 300 or (x not in ("", "off") and _day(x) is None):
+     raise ValueError("a day is 07:00-22:00, 07:00-12:00 app,12:00-22:00 app, off or empty")
    new["days"] = list(days)
   if "tz" in b:
    tz = str(b["tz"])[:40]
@@ -280,7 +340,7 @@ def update(b):
   return "The board could not save (its drive is read-only)"
  zone = (new["tz"], new["offset"]) != (_cfg["tz"], _cfg["offset"])
  _cfg.update(new)
- _spans[:] = [_span(x) for x in _cfg["days"]]
+ _spans[:] = [_day(x) for x in _cfg["days"]]
  if zone: _off, _until = None, 0
  if _cfg["on"] and (zone or not _utc): _sync(time.monotonic())
  _evaluate()
@@ -303,36 +363,62 @@ def _set(request):
 
 
 _CARD = """<div class="card"><div class="section-title">Display on/off schedule</div>
-<style>.sch-row{display:flex;align-items:center;gap:6px;margin:6px 0}.sch-row span{flex:0 0 2.6em;font-size:.85rem}
-.sch-row select{flex:1 1 0;min-width:0;width:auto;padding:8px 26px 8px 8px;font-size:.85rem}
-.sch-row input{flex:0 0 auto;background:var(--surface2);border:1.5px solid var(--border);border-radius:var(--r);padding:7px 4px;color:var(--text);font-size:.85rem}</style>
+<style>#sch-tabs{margin-right:30px}#sch-tabs button{padding:7px 0}#sch-tabs .sch-same:not(.on){opacity:.45}#sch-sr{padding-bottom:0}
+.sch-g{display:grid;grid-template-columns:1fr 1fr 1.5fr 22px;gap:10px 8px;padding:12px 0 4px}.sch-g>select{grid-column:1/4}.sch-add{grid-column:1/3;justify-self:start}#sch-save{grid-column:3;justify-self:end}#sch-save:disabled{opacity:.35;cursor:default}
+.sch-p{display:contents}.sch-p input:first-child{grid-column:1}.sch-off .sch-p{display:none}.sch-g select{min-width:0}
+.sch-g input{width:100%;min-width:0;background:var(--surface2);border:1.5px solid var(--border);border-radius:var(--r);padding:10px 8px;color:var(--text);font-size:.93rem;font-family:inherit}
+.sch-x{background:none;border:0;color:var(--muted);font-size:1.3rem;cursor:pointer;padding:0}
+@media(max-width:420px){.sch-g{grid-template-columns:1fr 1fr 22px}.sch-g>select,.sch-p select{grid-column:1/3}.sch-add{grid-column:1}#sch-save{grid-column:2}}</style>
 <div class="toggle-row"><label for="sch-on" class="toggle-label">Follow a schedule</label>
 <label class="switch"><input type="checkbox" id="sch-on"><span class="slider"></span></label></div>
-<div class="field-help">The hours the display is on, for each day. Outside them the display is off in every app.
-A press on the button, or the LED switch at the top of this page, turns it on until the next off time.
-An off time earlier than the on time runs past midnight into the next day.</div>
-<div id="sch-days"></div><div class="field-help" id="sch-now"></div>
-<script>(function(){var S=@DATA@,D=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'],L=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'],
-g=function(i){return document.getElementById(i)},o=g('sch-on'),h='',tz='',i;
+<div class="field-help">The hours the display is on, and the app it shows. Outside them it is off; the button or the LED switch turns it on until the next off time.
+An app chosen by hand runs until the next hours start.</div>
+<div id="sch-days"><div class="seg" id="sch-tabs"></div>
+<div class="sch-g" id="sch-sr"><select id="sch-same" aria-label="Same as"></select></div>
+<div class="sch-g" id="sch-ed"><select aria-label="Hours"><option value="">On all day</option><option value="h">Hours</option><option value="off">Off all day</option></select></div>
+<div class="sch-g"><button type="button" class="btn btn-ghost btn-sm sch-add" id="sch-add">+ Add hours</button><button type="button" class="btn btn-sm" id="sch-save" disabled>Save</button></div></div><div class="field-help" id="sch-now"></div>
+<script>(function(){var S=@DATA@,A=S.apps||[],V=S.days.slice(),W=[],c=0,D=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'],L=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'],
+g=function(i){return document.getElementById(i)},o=g('sch-on'),T=g('sch-tabs'),X=g('sch-same'),P=g('sch-ed'),M=P.querySelector('select'),Y=g('sch-save'),N=g('sch-add'),tz='',i,h='';
 try{tz=Intl.DateTimeFormat().resolvedOptions().timeZone||''}catch(e){}
-for(i=0;i<7;i++)h+='<div class="sch-row"><span>'+D[i]+'</span><select id="sm'+i+'" aria-label="'+L[i]+'"><option value="">On all day</option><option value="h">Hours</option><option value="off">Off all day</option></select><input type="time" id="sa'+i+'" aria-label="On"><input type="time" id="sz'+i+'" aria-label="Off"></div>';
-g('sch-days').innerHTML=h;
-function vis(i){var s=g('sm'+i).value==='h'?'':'none';g('sa'+i).style.display=s;g('sz'+i).style.display=s}
-function show(j){if(!j.ok){if(window._toast)_toast(j.error||'Could not save','error');return}
-o.checked=!!j.on;g('sch-days').style.display=j.on?'':'none';
-for(var i=0;i<7;i++){var v=j.days[i],m=v.indexOf('-')>0;g('sm'+i).value=m?'h':v;if(m){g('sa'+i).value=v.slice(0,5);g('sz'+i).value=v.slice(6)}vis(i)}
+for(i=0;i<7;i++){h+='<button type="button" data-d="'+i+'" aria-label="'+L[i]+'">'+D[i]+'</button>';W[i]=-1;for(c=0;c<i;c++)if(W[c]<0&&V[c]===V[i]){W[i]=c;break}}T.innerHTML=h;c=0;
+function q(x){return String(x).replace(/[&<"]/g,function(c){return'&#'+c.charCodeAt(0)+';'})}
+function F(m){if(window._toast)_toast(m||'Could not save','error')}
+function part(a,z,v){var r=document.createElement('div'),s='<option value="">Last used view</option><option value=".home"'+(v==='.home'?' selected':'')+'>Start screen</option>',l=A.indexOf(v)<0&&v&&v!=='.home'?A.concat([v]):A;
+l.forEach(function(x){s+='<option value="'+q(x)+'"'+(x===v?' selected':'')+'>'+q(x)+'</option>'});
+r.className='sch-p';r.innerHTML='<input type="time" aria-label="On" value="'+a+'"><input type="time" aria-label="Off" value="'+z+'"><select aria-label="App">'+s+'</select><button type="button" class="sch-x" aria-label="Remove">&times;</button>';
+P.appendChild(r)}
+function set(v){var m=v.indexOf('-')>0;[].forEach.call(P.querySelectorAll('.sch-p'),function(r){P.removeChild(r)});M.value=m?'h':v;P.className='sch-g'+(m?'':' sch-off');
+if(m)v.split(',').forEach(function(x){x=x.trim();part(x.slice(0,5),x.slice(6,11),x.slice(11).trim())});U()}
+function U(){N.style.visibility=W[c]<0&&M.value==='h'?'':'hidden'}
+function draw(){var s='<option value="-1">Own hours</option>',j;[].forEach.call(T.children,function(b,i){b.className=(i===c?'on':'')+(W[i]<0?'':' sch-same')});
+for(j=0;j<c;j++)if(W[j]<0)s+='<option value="'+j+'">Same as '+L[j]+'</option>';X.innerHTML=s;X.value=W[c];
+g('sch-sr').style.display=c?'':'none';P.style.display=W[c]<0?'':'none';set(V[c])}
+function val(){var r=[],k=P.querySelectorAll('.sch-p'),j,f;if(M.value!=='h')return M.value;
+for(j=0;j<k.length;j++){f=k[j].querySelectorAll('input,select');if(!f[0].value||!f[1].value)return null;r.push(f[0].value+'-'+f[1].value+(f[2].value?' '+f[2].value:''))}
+return r.length?r.join(','):'off'}
+function show(j){if(!j.ok)return F(j.error);o.checked=!!j.on;g('sch-days').style.display=j.on?'':'none';
 var n=j.now,p=function(x){return(x<10?'0':'')+x};
 g('sch-now').textContent=!j.on?'':n?"The board's clock: "+L[n[0]]+' '+p(Math.floor(n[1]/60))+':'+p(n[1]%60)+(j.tz?' ('+j.tz+')':''):'The board has not got the time yet. Until it has, the display stays on.'}
-function send(){var d=[];for(var i=0;i<7;i++){var m=g('sm'+i).value;if(m==='h'){var a=g('sa'+i).value,z=g('sz'+i).value;if(!a||!z)return;m=a+'-'+z}d.push(m)}
-fetch('/system/schedule',{method:'POST',body:JSON.stringify({on:o.checked?1:0,days:d,tz:tz,offset:-new Date().getTimezoneOffset()})}).then(function(r){return r.json()}).then(show).catch(function(){if(window._toast)_toast('Could not save','error')})}
-show(S);o.addEventListener('change',send);if(S.on&&!S.tz&&tz)send();
-for(i=0;i<7;i++)(function(i){g('sm'+i).addEventListener('change',function(){if(this.value==='h'&&!g('sa'+i).value){g('sa'+i).value='07:00';g('sz'+i).value='22:00'}vis(i);send()});
-g('sa'+i).addEventListener('change',send);g('sz'+i).addEventListener('change',send)})(i)})();</script></div>"""
+function go(b,k){b.tz=tz;b.offset=-new Date().getTimezoneOffset();
+fetch('/system/schedule',{method:'POST',body:JSON.stringify(b)}).then(function(r){return r.json()}).then(function(j){show(j);if(j.ok&&k)k()}).catch(function(){F()})}
+function send(){Y.disabled=false}addEventListener('beforeunload',function(e){if(!Y.disabled)e.preventDefault()});
+Y.addEventListener('click',function(){for(var i=1;i<7;i++)if(W[i]>=0)V[i]=V[W[i]];go({days:V},function(){Y.disabled=true;if(window._toast)_toast('Schedule saved','success')})});
+function keep(){var v=val();if(v!==null){V[c]=v;send()}}
+show(S);draw();o.addEventListener('change',function(){go({on:o.checked?1:0})});if(S.on&&!S.tz&&tz)go({});
+T.addEventListener('click',function(e){var d=e.target.getAttribute('data-d');if(d!==null){c=+d;draw()}});
+X.addEventListener('change',function(){var t=+X.value;W[c]=t;if(t>=0)W.forEach(function(w,i){if(w===c)W[i]=t});draw();send()});
+P.addEventListener('change',function(e){if(e.target===M){if(M.value==='h'&&!P.querySelector('.sch-p'))set('07:00-22:00');else P.className='sch-g'+(M.value==='h'?'':' sch-off');U()}keep()});
+P.addEventListener('click',function(e){var t=e.target;
+if(t.className==='sch-x'){P.removeChild(t.parentNode);if(!P.querySelector('.sch-p')){M.value='off';P.className='sch-g sch-off';U()}keep()}});
+N.addEventListener('click',function(){var k=P.querySelectorAll('.sch-p'),v=k.length?k[k.length-1].querySelector('input+input').value||'07:00':'07:00';
+part(v,((+v.slice(0,2)+1)%24+100+'').slice(1)+v.slice(2),'');keep()})})();</script></div>"""
 
 
 def card():
 
- return _CARD.replace("@DATA@", _answer()[2])
+ d = _state()
+ d["apps"] = load_settings.installed_apps()
+ return _CARD.replace("@DATA@", json.dumps(d))
 
 
 _load()
