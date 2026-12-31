@@ -30,7 +30,9 @@ _WIFI_NAV_JS = """
 })();
 """
 
-_THEME_JS = """<script>function _theme(){var h=document.documentElement,on=!h.classList.contains('dark'),b=document.getElementById('themebtn');h.classList.toggle('dark',on);var t='Switch to the '+(on?'light':'dark')+' skin';if(b){b.title=t;b.setAttribute('aria-label',t)}fetch('/system/darkmode?set='+(on?'1':'0'),{redirect:'manual'}).catch(function(){})}</script>"""
+
+
+_THEME_JS = """<script>function _theme(d){var h=document.documentElement;if(h.classList.contains('dark')==!!d)return;h.classList.toggle('dark',!!d);fetch('/system/darkmode?set='+d,{redirect:'manual'}).catch(function(){})}</script>"""
 
 DOWNLOAD_JS_0 = """
 function _rowRefresh(row,app){
