@@ -593,8 +593,10 @@ while 1:
 
 
     screensaver = time.monotonic()
-   if screensaver_app and time.monotonic() > screensaver + 60:
-    try: load_settings.app_running = screensaver_app
+
+   _saver = (screen_schedule and screen_schedule.app()) or screensaver_app
+   if _saver and time.monotonic() > screensaver + 60:
+    try: load_settings.app_running = _saver
     except Exception as e: pprint(e)
     screensaver = time.monotonic()
 

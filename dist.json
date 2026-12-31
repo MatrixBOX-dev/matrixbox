@@ -25,17 +25,17 @@
   "lib/mxdraw.py": 3384,
   "lib/patches.py": 4554,
   "lib/power_guard.py": 8641,
-  "lib/screen_schedule.py": 9921,
+  "lib/screen_schedule.py": 14632,
   "lib/system_css.py": 19654,
   "lib/updater.py": 4128,
   "lib/web_components.py": 5487,
   "lib/web_interface.py": 70469,
   "lib/wlan.py": 21142,
-  "main.py": 15330,
+  "main.py": 15388,
   "repository.txt": 575,
   "safemode.py": 962,
   "system_prompt.md": 13414,
-  "v1.091": 31952
+  "v1.092": 32664
  },
- "source": "55fcc3d2c036267bce5f9bd58acd0d50748194e4"
+ "source": "c90504709095d0da6d07d1db8a55820700cb71f0"
 }
