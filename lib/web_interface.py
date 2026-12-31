@@ -465,7 +465,8 @@ def list_available_apps(apps):
     _sys_since = sys_l if _sys_update else ""
     _sys_vd = _rvd.get("system", {}) or _app_ver_data("/")
     applist = ('<div class="download-item" style="flex-direction:column;align-items:stretch"><div style="display:flex;align-items:flex-start;justify-content:space-between">'
-               + '<div><span id="ic-system" style="display:contents"></span><span class="download-name">System</span><div style="font-size:.7rem;color:var(--accent);margin-top:2px">' + sys_ver + '</div></div>'
+               + '<div><span id="ic-system" style="display:contents"></span><span class="download-name">System</span><div style="font-size:.7rem;color:var(--accent);margin-top:2px">' + sys_ver + '</div>'
+               + ('<div style="font-size:.7rem;color:var(--muted);margin-top:2px">' + _MACHINE + '</div>' if _MACHINE else '') + '</div>'
                + '<div style="flex-shrink:0;margin-left:8px">' + sys_btn + '</div>'
                + """<script>function installsystem(e){_busyWait("/?install=system",e.currentTarget)}</script></div>"""
                + '<div id="dt-system" data-ver="' + _sys_show + '" data-from="' + _sys_since + '">' + _ver_detail_html(_sys_vd, _sys_show, _sys_since) + '</div></div>')
@@ -505,10 +506,21 @@ def _perf():
     mem_pct = int(alloc * 100 // total) if total else 0
     return {"loop_ms": ampule.loop_time_ms(), "mem_pct": mem_pct, "mem_free": _fmt_size(free)}
 
-def _sig_bars(rssi):
-    n = 5 if rssi > -45 else 4 if rssi > -55 else 3 if rssi > -65 else 2 if rssi > -75 else 1 if rssi > -85 else 0
-    bars = ''.join(f'<i class="{"on" if i < n else ""}"></i>' for i in range(5))
-    return f'<span class="sig" id="sig" title="{rssi} dBm">{bars}</span>'
+# The board named by the firmware (os.uname().machine), shown in the menu and on the Apps page.
+try: _MACHINE = os.uname().machine
+except Exception: _MACHINE = ""
+
+def _wifi_summary(rssi):
+    # The WiFi button of the navbar. Its icon shows the signal too: the dot and the three arcs light
+    # up green from the dot outwards (dot alone: weak), and all of it is red without a connection.
+    # /system/rssi keeps it up to date (see _rs in navbar()).
+    n = 4 if rssi > -55 else 3 if rssi > -65 else 2 if rssi > -75 else 1 if rssi > -100 else 0
+    tip = f'WiFi, {rssi} dBm' if n else 'WiFi, not connected'
+    arcs = ''.join('<path' + (' class="on"' if i < n else '') + ' d="' + d + '"/>' for i, d in enumerate(
+        ("M8 13.3h0", "M6.3 11.3a2.6 2.6 0 0 1 3.4 0", "M3.9 8.8a6 6 0 0 1 8.2 0", "M1.5 6.2a9.5 9.5 0 0 1 13 0")))
+    return ('<summary id="sig"' + ('' if n else ' class="off"') + ' title="' + tip + '" aria-label="WiFi">'
+            '<svg class="wsig" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">'
+            + arcs + '</svg></summary>')
 
 # One matched set of outline icons (same stroke weight/size) for the navbar
 # menu, so nothing there mixes emoji glyphs with line icons -- stroke uses
@@ -531,7 +543,7 @@ def _nav_icon(name):
     return f'<svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">{_NAV_ICON_PATHS[name]}</svg>'
 
 
-def _wifi_nav():
+def _wifi_nav(rssi=-100):
     # WiFi menu in the navbar, on every page and app. Uses the same
     # /system/wifi/* routes as the settings card (wlan.py), so it writes the
     # shared settings. The picker starts with the stored network only; the
@@ -539,7 +551,7 @@ def _wifi_nav():
     import wlan
     ssid = str(settings.get("ssid", ""))
     return ('<details class="wifi-nav">'
-            '<summary title="WiFi" aria-label="WiFi">' + icon("wifi") + '</summary>'
+            + _wifi_summary(rssi) +
             '<div class="wifi-nav-panel">'
             '<div class="wifi-nav-row"><label for="nav-ssid">Network</label>'
             '<button type="button" class="wifi-nav-rescan" id="nav-rescan" title="Rescan for networks">&#x21bb;</button></div>'
@@ -609,7 +621,6 @@ def navbar(title=None, app=False, page=False):
     if app and not page:
         _hn = title if title and title not in ("MatrixBox", "Settings") else _app_name
         if _hn: app_heading = '<div class="logo app-title"><h1>' + _hn + '</h1></div>'
-    sig_menu = '<div class="sig-menu">' + _sig_bars(rssi) + '</div>'
     # The centre of the bar is a button: clock and address, or (one tap) loop time and memory.
     # Loop and memory are read from /system/perf only while that view shows (see _navToggle).
     navinfo = ('<button type="button" class="nav-info" id="navinfo" title="Tap: loop time and memory" onclick="_navToggle()">'
@@ -636,17 +647,19 @@ def navbar(title=None, app=False, page=False):
                   f'<span class="ti ti-sun">{_nav_icon("sun")} Bright</span><span class="ti ti-moon">{_nav_icon("moon")} Dark</span></button>')
     # Plain link, not SPA nav() -- that only swaps #content, leaving this navbar stale.
     logo = '<a class="nav-brand" href="/" title="MatrixBOX">' + LOGO + '</a>' + _size_box()
+    # Which board this is, as the firmware names it: a small line at the top of the menu.
+    machine_item = '<div class="nav-menu-info" title="Board">' + _MACHINE + '</div>' if _MACHINE else ""
     left = logo      # no page or app name in the bar: the page itself says what it is
     return f"""<nav class="navbar">
 {left}
 <div class="nav-spacer"></div>
 {navinfo}
-{sig_menu}
-{_wifi_nav()}
+{_wifi_nav(rssi)}
 {led_btn}
 <div class="nav-menu">
 <button class="nav-x{burger_cls}" onclick="var m=this.nextElementSibling;var willOpen=!m.classList.contains('open');document.querySelectorAll('.nav-menu-list.open').forEach(function(e){{e.classList.remove('open')}});if(willOpen)m.classList.add('open');event.stopPropagation();" title="Menu">{_nav_icon("menu")}</button>
 <div class="nav-menu-list">
+{machine_item}
 {home_item}
 <a class="nav-menu-item" href="/system/settings">{_nav_icon("settings")} Settings</a>
 {theme_item}
@@ -661,7 +674,7 @@ def navbar(title=None, app=False, page=False):
 {exit_btn}
 </nav>
 <script>function _ck(){{var d=new Date(),h=d.getHours(),m=d.getMinutes(),t=(h<10?'0':'')+h+':'+(m<10?'0':'')+m;var c=document.getElementById('clk');if(c)c.textContent=t;}}_ck();setInterval(_ck,15000);
-function _rs(){{fetch('/system/rssi').then(function(r){{return r.text()}}).then(function(v){{var s=document.getElementById('sig');if(!s)return;var r=parseInt(v),n=r>-45?5:r>-55?4:r>-65?3:r>-75?2:r>-85?1:0;s.title=r+' dBm';var b=s.querySelectorAll('i');for(var i=0;i<b.length;i++){{if(i<n)b[i].classList.add('on');else b[i].classList.remove('on');}}}}).catch(function(){{}});}}_rs();setInterval(_rs,30000);
+function _rs(){{fetch('/system/rssi').then(function(r){{return r.text()}}).then(function(v){{var s=document.getElementById('sig');if(!s)return;var r=parseInt(v),n=r>-55?4:r>-65?3:r>-75?2:r>-100?1:0;s.title=n?'WiFi, '+r+' dBm':'WiFi, not connected';if(n)s.classList.remove('off');else s.classList.add('off');var b=s.querySelectorAll('path');for(var i=0;i<b.length;i++){{if(i<n)b[i].classList.add('on');else b[i].classList.remove('on');}}}}).catch(function(){{}});}}_rs();setInterval(_rs,30000);
 function _toast(t,k){{var b=document.getElementById('toasts');if(!b){{b=document.createElement('div');b.id='toasts';document.body.appendChild(b)}}var d=document.createElement('div');d.className='toast'+(k==='error'?' toast-error':'');d.textContent=t;d.onclick=function(){{d.remove()}};b.appendChild(d);setTimeout(function(){{d.remove()}},k==='error'?12000:5000)}}
 function _notes(a){{if(!a||!a.length)return;var s=[];try{{s=JSON.parse(sessionStorage.getItem('mbx_notes')||'[]')}}catch(e){{}}a.forEach(function(n){{if(s.indexOf(n[0])<0){{s.push(n[0]);_toast(n[1],n[2])}}}});try{{sessionStorage.setItem('mbx_notes',JSON.stringify(s.slice(-30)))}}catch(e){{}}}}
 var _pfT=0;function _pf(){{fetch('/system/perf').then(function(r){{return r.json()}}).then(function(j){{_notes(j.notes);var l=document.getElementById('perf-loop'),m=document.getElementById('perf-mem');if(l)l.textContent=j.loop_ms+'ms';if(m)m.textContent=j.mem_pct+'%';}}).catch(function(){{}});}}
@@ -1119,7 +1132,7 @@ def _storage_card():
     total = _total_space()
     free_s = _fmt_size(free)
     used_pct = int((total - free) * 100 // total) if total else 0
-    bar = f'<div style="margin-top:8px;height:7px;border-radius:4px;background:var(--surface3);overflow:hidden"><div style="height:100%;width:{used_pct}%;background:var(--accent);border-radius:4px"></div></div><div style="display:flex;justify-content:space-between;font-size:.68rem;color:var(--muted);margin-top:4px"><span>{used_pct}% used</span><span>{free_s} free</span></div>'
+    bar = f'<div style="margin-top:8px;height:7px;border-radius:4px;background:var(--surface3);overflow:hidden"><div style="height:100%;width:{used_pct}%;background:var(--accent);border-radius:4px"></div></div><div style="display:flex;justify-content:space-between;font-size:.68rem;color:var(--muted);margin-top:4px"><span>{used_pct}% used</span><span>{free_s} free of {_fmt_size(total)}</span></div>'
     return '<div class="card" id="storage-free" data-free=\'' + str(free) + '\' style="padding:12px"><span style="font-size:.8rem;color:var(--muted)">Storage</span>' + bar + '</div>'
 
 def _download_content(force=False):
