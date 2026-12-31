@@ -1133,6 +1133,13 @@ def _storage_card():
  free_s = _fmt_size(free)
  used_pct = int((total - free) * 100 // total) if total else 0
  bar = f'<div style="margin-top:8px;height:7px;border-radius:4px;background:var(--surface3);overflow:hidden"><div style="height:100%;width:{used_pct}%;background:var(--accent);border-radius:4px"></div></div><div style="display:flex;justify-content:space-between;font-size:.68rem;color:var(--muted);margin-top:4px"><span>{used_pct}% used</span><span>{free_s} free of {_fmt_size(total)}</span></div>'
+
+
+ if "S3-Zero" in _MACHINE and 0 < total < 1500000:
+  _c = "var(--accent)" if free < 100000 else "var(--muted)"
+  bar += ('<div style="font-size:.68rem;color:' + _c + ';margin-top:8px;line-height:1.4">This board can have twice the storage (1.9 MB): '
+'flash it again at <a href="https://matrixbox.app/flash/" target="_blank" rel="noopener" style="color:inherit;font-weight:600">matrixbox.app/flash</a>. '
+'That needs a USB cable and a computer, and it erases the apps and settings on the board.</div>')
  return '<div class="card" id="storage-free" data-free=\'' + str(free) + '\' style="padding:12px"><span style="font-size:.8rem;color:var(--muted)">Storage</span>' + bar + '</div>'
 
 def _download_content(force=False):
