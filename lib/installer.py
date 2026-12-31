@@ -178,10 +178,11 @@ def _download(app, third_party=False, _retried=False, _slim=True):
         try: os.chdir(app_path)
         except: pass
     from load_screen import window
-    # The whole install runs at the board's normal speed (160 MHz). Until 1.069 it ran at 240:
-    # an XS on a computer's USB port lost power (BROWNOUT) during the download and at the
-    # first write, every time, and could not install anything.
-    try: microcontroller.cpu.frequency = 160000000
+    # The download runs at 240 MHz: at 160 (1.070 to 1.088) it was painfully slow. The write
+    # runs at the board's normal speed, 160 MHz (_write(), and the disk-write guard in
+    # patches.py for a folder made here). 1.070 had lowered both, because an XS on a
+    # computer's USB port lost power (BROWNOUT) during the download and at the first write.
+    try: microcontroller.cpu.frequency = 240000000
     except: pass
     clearscreen(False)
     downloads = []
@@ -295,6 +296,7 @@ def _download(app, third_party=False, _retried=False, _slim=True):
             _draw_progress(x + 1, len(fonts), fname, label="fonts")
     else:
         fonts = []
+    _leave_download()   # normal speed again: the Apps page may wait a while before the write
     return {"app": app, "downloads": downloads, "ext_raw": _ext_raw, "dir": app_path, "fonts": fonts}
 
 
