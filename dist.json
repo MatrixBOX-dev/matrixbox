@@ -18,7 +18,7 @@
   "lib/font_large.py": 29275,
   "lib/font_mini.py": 8708,
   "lib/font_small.py": 15309,
-  "lib/installer.py": 26251,
+  "lib/installer.py": 26271,
   "lib/js_code.py": 20504,
   "lib/load_screen.py": 16339,
   "lib/load_settings.py": 5932,
@@ -35,7 +35,7 @@
   "repository.txt": 575,
   "safemode.py": 962,
   "system_prompt.md": 12880,
-  "v1.088": 30867
+  "v1.089": 31053
  },
- "source": "1d4781bf84d8ecad052eb2166a157a3bde179cd4"
+ "source": "762944b9a78ecf2c162a18dd47bf632e09ac7529"
 }
