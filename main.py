@@ -1,14 +1,30 @@
-import sys, wifi, socketpool, time, os, json, microcontroller, ampule, gc
-import load_settings
-import digitalio, board
-import adafruit_connection_manager, adafruit_requests
-settings =  load_settings.settings()
-import load_screen
-from load_screen import *
-from check_button import *
-import patches
-import storage
-import mxdraw
+
+
+try: import finish_update
+except Exception as e:
+ finish_update = None
+ print("finish_update:", e)
+
+try:
+ import sys, wifi, socketpool, time, os, json, microcontroller, ampule, gc
+ import load_settings
+ import digitalio, board
+ import adafruit_connection_manager, adafruit_requests
+ settings =  load_settings.settings()
+ import load_screen
+ from load_screen import *
+ from check_button import *
+ import patches
+ import storage
+ import mxdraw
+except Exception as _cut:
+
+ if finish_update: finish_update.run("the system does not load (" + str(_cut) + ")")
+ raise
+
+try:
+ if finish_update and finish_update.needed(): finish_update.run()
+except Exception as e: print("finish_update:", e)
 
 
 
@@ -246,6 +262,7 @@ def unpair_all():
 def open_setup():
  global setup_open
  setup_open = True
+ wlan.setup_opened()
  if not wifi.radio.ap_active: wlan.start_hotspot()
  else: render_home_screen()
 
@@ -504,8 +521,15 @@ try:
  patches.checkin = checkin
 except Exception as e: print("checkin:", e)
 
-from web_interface import *
-import wlan
+try:
+ from web_interface import *
+ import wlan
+except Exception as _cut:
+
+ try:
+  if finish_update: finish_update.run("the web pages do not load (" + str(_cut) + ")")
+ except Exception as e: print("finish_update:", e)
+ raise
 _pair_poll = None
 try:
  import app_settings
@@ -539,7 +563,7 @@ while 1:
    print(ampule.listen(socket))
    load_settings.app_running = autostart
   check_for_button_next_program()
-  if time.monotonic() > check_network_again_timer + 10 and not (ble_setup and ble_setup.connected()):
+  if time.monotonic() > check_network_again_timer + 10 and not (ble_setup and ble_setup.connected()) and not wlan.retries_paused(setup_open):
    print("Attempting... " + str(wifi.radio.tx_power))
    wifi.radio.tx_power += 1
    if wifi.radio.tx_power == 21: wifi.radio.tx_power = 18

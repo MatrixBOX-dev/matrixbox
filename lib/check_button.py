@@ -208,7 +208,9 @@ _keys = None
 if not button.value: _edge(True, supervisor.ticks_ms())
 try: import keypad
 except ImportError: keypad = None
-if keypad:
+
+
+if keypad and settings["width"] != 192:
  button.deinit()
  _keys = keypad.Keys((use_pin,), value_when_pressed=False, pull=True)
  button = _Button()

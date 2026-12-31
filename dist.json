@@ -2,6 +2,7 @@
  "files": {
   ".claude/CLAUDE.md": 1827,
   "boot.py": 1201,
+  "finish_update.py": 5515,
   "lib/adafruit_connection_manager.py": 7772,
   "lib/adafruit_requests.py": 16533,
   "lib/ai_agent.py": 27824,
@@ -10,7 +11,7 @@
   "lib/app_settings.py": 20373,
   "lib/ble_setup.py": 7572,
   "lib/brightness.py": 4951,
-  "lib/check_button.py": 5212,
+  "lib/check_button.py": 5243,
   "lib/checkin.py": 6635,
   "lib/cmd.py": 6128,
   "lib/filemanager.py": 28207,
@@ -25,16 +26,16 @@
   "lib/patches.py": 4554,
   "lib/power_guard.py": 8641,
   "lib/screen_schedule.py": 9921,
-  "lib/system_css.py": 19731,
+  "lib/system_css.py": 19654,
   "lib/updater.py": 4128,
   "lib/web_components.py": 5487,
-  "lib/web_interface.py": 69285,
-  "lib/wlan.py": 20034,
-  "main.py": 14725,
+  "lib/web_interface.py": 69965,
+  "lib/wlan.py": 21142,
+  "main.py": 15330,
   "repository.txt": 575,
   "safemode.py": 962,
   "system_prompt.md": 12880,
-  "v1.083": 29126
+  "v1.087": 30665
  },
- "source": "ec62e5561181ddf6a6f747f4ef875b6d1e214fae"
+ "source": "75c4e14b75c0a25a0a6f8fe2b80e114045e5b139"
 }
