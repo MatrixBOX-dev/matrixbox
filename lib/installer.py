@@ -157,7 +157,7 @@ def _leave_download():
 
 
 BATCH = 120000
-MEM_MIN = 200000
+MEM_MIN = 65536
 LEFT_FILE = "/update_left.json"
 
 
@@ -167,13 +167,26 @@ def low_memory():
 
 
 
+
+
+
+
+
  try:
   import espidf
   gc.collect()
-  return espidf.heap_caps_get_largest_free_block() < MEM_MIN
+  if espidf.heap_caps_get_free_size() < MEM_MIN: return True
  except Exception as e:
   print("memory check:", e)
-  return False
+ try:
+  r = requests.head(repo_base() + "repository.txt", timeout=10)
+  try: r.close()
+  except Exception: pass
+ except MemoryError:
+  return True
+ except Exception as e:
+  print("memory check:", e)
+ return False
 
 
 def _stop_install(app, app_path, short, why):
@@ -196,6 +209,18 @@ def _blocks(size, bs):
 def _download(app, third_party=False, _retried=False, _slim=True):
 
 
+ try:
+  return _check(app, third_party, _retried, _slim)
+ except MemoryError:
+  gc.collect()
+  if app == "system": app = "/"
+  return _stop_install(app, None, "Restart first", "Install of " + ("system" if app == "/" else str(app))
++ " stopped: the board's memory is too full for a download. Nothing was changed. Restart the board and try again.")
+
+
+def _check(app, third_party=False, _retried=False, _slim=True):
+
+
 
 
 
@@ -215,9 +240,6 @@ def _download(app, third_party=False, _retried=False, _slim=True):
  _name = "system" if app == "/" else str(app)
  os.chdir("/")
  clearscreen(False)
- if low_memory():
-  return _stop_install(app, None, "Restart first", "Install of " + _name + " stopped: the board's memory is too full for a download. "
-"Nothing was changed. Restart the board and try again.")
  _ext_prefix = ""
  if third_party:
   _ext_raw, _ext_files, _ext_prefix = _third_party_bootstrapper_urls(app)
@@ -258,7 +280,7 @@ def _download(app, third_party=False, _retried=False, _slim=True):
    if _in_dist:
 
 
-    return _download(app, third_party, _retried, _slim=False)
+    return _check(app, third_party, _retried, _slim=False)
 
 
 
@@ -267,7 +289,7 @@ def _download(app, third_party=False, _retried=False, _slim=True):
     _fresh = get_updates(force=True)
     if _fresh and _fresh.get(app, []) != _files:
      load_settings.latest_available_apps = _fresh
-     return _download(app, third_party, _retried=True)
+     return _check(app, third_party, _retried=True)
    _draw_progress(x + 1, no_of_files, file, True, label="checking")
    return _stop_install(app, None, "Failed", "Install of " + _name + " failed: " + file + " (http " + str(_status) + ")")
   if _is_ver:
