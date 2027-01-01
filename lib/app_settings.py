@@ -67,6 +67,8 @@
 
 
 
+
+
 import json, os
 import ampule, load_settings
 
@@ -482,7 +484,8 @@ def _message(request):
   if m is None:
    import message as m, patches
    patches.message = m
-  shown, seconds, pages = m.show(text, body.get("seconds", 10), body.get("colour") or body.get("color"))
+  shown, seconds, pages = m.show(text, body.get("seconds", 10), body.get("colour") or body.get("color"),
+bool(body.get("wake")))
  except Exception as e:
   return _fail("Could not show the message: " + str(e), 500)
  return _json({"ok": True, "shown": shown, "seconds": seconds, "pages": pages})
@@ -714,10 +717,11 @@ resume=_pair["resume"] or running)
  return _json({"ok": True, "seconds": 120})
 
 
-def add_phone(name):
+def add_phone(name, kind="phone"):
 
 
  phone = {"id": _hex(4), "name": str(name or "Phone")[:40], "token": _hex(16)}
+ if kind == "service": phone["kind"] = "service"
  _save_phones((_phones() + [phone])[-_MAX_PHONES:])
  return phone
 
@@ -735,7 +739,7 @@ def _pair_finish(request):
    return _fail("Wrong code five times. Ask for a new one.", 403)
   return _fail("Wrong code", 403)
  try:
-  phone = add_phone(body.get("name"))
+  phone = add_phone(body.get("name"), body.get("kind"))
  except OSError:
   return _fail("The board could not save (its drive is read-only)", 500)
  _pair_end()
@@ -751,7 +755,8 @@ def _pair_check(request):
 def _pair_list(request):
  if not paired(request): return _not_paired()
  me = request.headers.get("x-pair-token", "")
- return _json({"ok": True, "phones": [{"id": p["id"], "name": p["name"], "me": p["token"] == me} for p in _phones()]})
+ return _json({"ok": True, "phones": [{"id": p["id"], "name": p["name"], "me": p["token"] == me,
+"kind": p.get("kind", "phone")} for p in _phones()]})
 
 
 @ampule.route("/system/pair/forget", method="POST")

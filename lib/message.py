@@ -20,6 +20,7 @@
 
 
 
+
 import time, displayio
 import load_screen, load_settings, mxdraw
 from font_mini import font_mini
@@ -42,6 +43,7 @@ _pages = []
 _font = None
 _page = 0
 _next_page = 0.0
+_woke = ""
 
 
 def showing():
@@ -123,7 +125,33 @@ def _draw():
  d.refresh()
 
 
-def show(text, seconds=10, colour=None):
+def _wake():
+
+ global _woke
+ import sys
+ sch = sys.modules.get("screen_schedule")
+ if sch and sch.wake():
+  _woke = "schedule"
+ elif load_settings.led_off:
+  sys.modules["web_interface"]._led_toggle()
+  _woke = "led"
+
+
+def _sleep_again():
+ global _woke
+ how, _woke = _woke, ""
+ if not how: return
+ try:
+  import sys
+  if how == "schedule":
+   sch = sys.modules.get("screen_schedule")
+   if sch: sch.unwake()
+  elif not load_settings.led_off:
+   sys.modules["web_interface"]._led_toggle()
+ except Exception as e: print("message:", e)
+
+
+def show(text, seconds=10, colour=None, wake=False):
 
  global _group, _bmp, _until, _pages, _font, _page, _next_page
  text = " ".join(str(text).replace("\r", "").replace("\t", " ").split(" "))[:MAX_TEXT].strip()
@@ -133,11 +161,14 @@ def show(text, seconds=10, colour=None):
   import sys
   sch = sys.modules.get("screen_schedule")
  except Exception: pass
- if load_settings.led_off or (sch and sch.dark()): return False, 0, 0
+ if load_settings.led_off or (sch and sch.dark()):
+  if not wake: return False, 0, 0
+  _wake()
+  if load_settings.led_off or (sch and sch.dark()): return False, 0, 0
  d = load_screen.display
  w, h = d.width, d.height
  if _bmp is None or _bmp.width != w or _bmp.height != h:
-  clear()
+  clear(False)
   _bmp = displayio.Bitmap(w, h, 2)
  pal = displayio.Palette(2)
  pal[0] = 0
@@ -159,9 +190,10 @@ def show(text, seconds=10, colour=None):
  return True, seconds, len(_pages)
 
 
-def clear():
+def clear(sleep=True):
 
- global _group, _saved, _pages
+
+ global _group, _saved, _pages, _woke
  if _group is None: return False
  g, back = _group, _saved
  _group = _saved = None
@@ -173,6 +205,8 @@ def clear():
    d.root_group = back if back is not None else load_screen.rf_group
    d.refresh()
  except Exception as e: print("message:", e)
+ if sleep: _sleep_again()
+ else: _woke = ""
  return True
 
 
@@ -180,7 +214,7 @@ def tick():
  global _saved, _page, _next_page
  if _group is None: return
  now = time.monotonic()
- if now >= _until or load_settings.led_off:
+ if now >= _until:
   clear()
   return
  try:

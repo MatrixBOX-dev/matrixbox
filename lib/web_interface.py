@@ -36,7 +36,7 @@ def _led_toggle():
 
  try:
   _m = sys.modules.get("message")
-  if _m: _m.clear()
+  if _m: _m.clear(False)
  except Exception as e: print("message:", e)
 
  if not load_settings.led_off and load_settings.wake_app(): return False
@@ -1384,7 +1384,8 @@ def _system_state(request):
   host = ip = bid = ""
 
 
- try: phones = len(sys.modules["app_settings"]._phones())
+
+ try: phones = len([p for p in sys.modules["app_settings"]._phones() if p.get("kind", "phone") == "phone"])
  except Exception: phones = None
  try: updating = sys.modules["updater"].busy()
  except Exception: updating = False
