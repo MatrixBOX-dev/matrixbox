@@ -34,11 +34,6 @@ def _led_toggle():
 
  if _schedule and _schedule.wake(): return False
 
- try:
-  _m = sys.modules.get("message")
-  if _m: _m.clear(False)
- except Exception as e: print("message:", e)
-
  if not load_settings.led_off and load_settings.wake_app(): return False
  load_settings.led_off = not load_settings.led_off
  load_screen.display.root_group.hidden = load_settings.led_off
@@ -366,21 +361,26 @@ def _ver_changes(data, ver):
  found.sort()
  return [(k[1:], data[k]) for f, k in reversed(found)]
 
-def _ver_detail_html(data, ver, since=""):
+def _ver_detail_html(data, ver, since="", history=True):
+
+
+
+
  html = ""
  desc = data.get("description", "")
  if desc:
   html += '<div style="font-size:.75rem;color:var(--muted);margin-top:3px">' + desc + '</div>'
  versions = _ver_changes(data, ver)
 
- notes = ['<details class="ver-notes"><summary class="ver-label" title="What changed">v' + _v + '<span class="caret">&#x25BE;</span></summary><ul>' + "".join(["<li>" + c + "</li>" for c in changes]) + "</ul></details>"
-for _v, changes in versions]
-
 
  shown = 1
  if since:
   try: shown = max(1, len([1 for _v, _c in versions if float(_v) > float(since)]))
   except ValueError: pass
+ if not history: versions = versions[:shown]
+
+ notes = ['<details class="ver-notes"><summary class="ver-label" title="What changed">v' + _v + '<span class="caret">&#x25BE;</span></summary><ul>' + "".join(["<li>" + c + "</li>" for c in changes]) + "</ul></details>"
+for _v, changes in versions]
  html += "".join(notes[:shown])
  folded = len(notes) - shown
  if folded > 0:
@@ -425,7 +425,7 @@ def _app_row(dir, remote_vers):
 
   _upd = bool(r_ver and l_ver and r_ver != l_ver)
   _show, _since = (r_ver, l_ver) if _upd else (l_ver or r_ver, "")
-  _vdh = _ver_detail_html(_vd, _show, _since)
+  _vdh = _ver_detail_html(_vd, _show, _since, False)
   _vn = f'v{l_ver}' if l_ver else ''
   _vn_span = f'<span style="font-size:.75rem;color:var(--accent);font-weight:600;margin-left:6px">{_vn}</span>' if _vn else ''
   _upd_note = f'<div style="font-size:.7rem;color:var(--accent);margin-top:1px">&#x2192; v{r_ver} available</div>' if (r_ver and l_ver and r_ver != l_ver) else ''
@@ -436,7 +436,7 @@ def _app_row(dir, remote_vers):
 function del"""+dir+"""(e){_busyWait("/?delete="""+dir+"""",e.currentTarget)}</script></div></div>""" + '<div id="dt-' + dir + '" data-ver="' + _show + '" data-from="' + _since + '">' + _vdh + '</div></div>'
  else:
   _vd = getattr(load_settings, 'remote_ver_data', {}).get(dir, {})
-  _vdh = _ver_detail_html(_vd, r_ver)
+  _vdh = _ver_detail_html(_vd, r_ver, "", False)
   _vn_span = f'<span style="font-size:.75rem;color:var(--accent);font-weight:600;margin-left:6px">v{r_ver}</span>' if r_ver else ''
   _icon_html = '<span id="ic-' + dir + '" style="display:contents">' + _app_icon_html(_vd) + '</span>'
   _vrow = f'<div><span class="download-name not-installed">{dir}</span>{_vn_span}</div>'
@@ -474,7 +474,7 @@ def list_available_apps(apps):
 + ('<div style="font-size:.7rem;color:var(--muted);margin-top:2px">' + _MACHINE + '</div>' if _MACHINE else '') + '</div>'
 + '<div style="flex-shrink:0;margin-left:8px">' + sys_btn + '</div>'
 + """<script>function installsystem(e){_busyWait("/?install=system",e.currentTarget)}</script></div>"""
-+ '<div id="dt-system" data-ver="' + _sys_show + '" data-from="' + _sys_since + '">' + _ver_detail_html(_sys_vd, _sys_show, _sys_since) + '</div></div>')
++ '<div id="dt-system" data-ver="' + _sys_show + '" data-from="' + _sys_since + '">' + _ver_detail_html(_sys_vd, _sys_show, _sys_since, False) + '</div></div>')
 
  pending = []
  if sys_r and "system" not in _rvd: pending.append(["system", sys_r])
@@ -1045,7 +1045,6 @@ def power_check(request):
 @ampule.route("/system/brightness", method='POST')
 def set_brightness(request):
 
- v = None
  try:
   br = sys.modules["brightness"]
   v = max(1, min(br.cap, int(request.params["v"])))
@@ -1054,7 +1053,7 @@ def set_brightness(request):
    settings["brightness"] = v
    _save_or_warn()
  except Exception as e: print("brightness:", e)
- return (200, {}, "" if v is None else str(v))
+ return (200, {}, "")
 
 @ampule.route("/system/color_correct", method='POST')
 def color_correct(request):
@@ -1366,9 +1365,6 @@ def _f_third_party_readme(request):
   return (503, {"Content-Type": "text/plain; charset=utf-8"}, "Notice could not be loaded.")
  return (200, {"Content-Type": "text/plain; charset=utf-8"}, readme)
 
-try: _SYSTEM_VERSION = load_settings.newest_version("/") or ""
-except Exception: _SYSTEM_VERSION = ""
-
 
 
 @ampule.route("/system/state")
@@ -1389,20 +1385,11 @@ def _system_state(request):
   host = ip = bid = ""
 
 
-
- try: phones = len([p for p in sys.modules["app_settings"]._phones() if p.get("kind", "phone") == "phone"])
+ try: phones = len(sys.modules["app_settings"]._phones())
  except Exception: phones = None
  try: updating = sys.modules["updater"].busy()
  except Exception: updating = False
-
-
- bright, bright_max = _brightness()
- try: rssi = wifi.radio.ap_info.rssi
- except Exception: rssi = None
- try: msg = sys.modules["message"].showing()
- except Exception: msg = False
  return (200, {"Content-Type": "application/json"}, json.dumps({
-"version": _SYSTEM_VERSION, "brightness": bright, "brightness_max": bright_max, "rssi": rssi, "message": msg,
 "app": a, "rerun": rerun, "boot": _BOOT_ID,
 "restart": bool(getattr(load_settings, "restart_pending", False)),
 "reboot_required": _reboot_required(),
@@ -1491,13 +1478,8 @@ def _system_reset(request):
 
 @ampule.route('/system/led', method='POST')
 def led_toggle(request):
-
-
- want = request.params.get("on") if request.params else None
- if want in ("0", "1") and _led_is_off() == (want == "0"):
-  return (200, {"Content-Type": "application/json"}, json.dumps({"off": want == "0"}))
  off = _led_toggle()
- return (200, {"Content-Type": "application/json"}, json.dumps({"off": off}))
+ return (200, {}, json.dumps({"off": off}))
 
 
 

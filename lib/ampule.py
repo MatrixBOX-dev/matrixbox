@@ -160,6 +160,7 @@ def __read_request(client):
 
 
 
+TIDY_OVER = 16384
 BLANK_OVER = 8192
 BLANK_AFTER_S = 0.3
 
@@ -294,7 +295,22 @@ def listen(socket):
     if request.method != "GET" or request.params: raise
     gc.collect()
     status, headers, body = route["func"](request, *args)
+   big = isinstance(body, (str, bytes)) and len(body) > TIDY_OVER
+   if isinstance(body, str):
+
+
+    try: body = body.encode("utf-8")
+    except MemoryError:
+     gc.collect()
+     body = body.encode("utf-8")
    __send_response(client, status, headers, body)
+   if big:
+
+
+
+
+    body = request = None
+    gc.collect()
   else:
 
 

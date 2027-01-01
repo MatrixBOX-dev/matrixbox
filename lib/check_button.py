@@ -117,11 +117,6 @@ def _event(strict):
  b = _read_button(strict)
  if b:
 
-  try:
-   m = sys.modules.get("message")
-   if m and m.clear(): return 0
-  except Exception as e: print("message:", e)
-
 
   try:
    s = sys.modules.get("screen_schedule")
