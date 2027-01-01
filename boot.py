@@ -72,19 +72,30 @@ def _tidy():
 _STACK_KEY = "CIRCUITPY_PYSTACK_SIZE"
 _STACK = 4096
 
+
+
+
+
+
+
+
+_HEAP_KEY = "CIRCUITPY_HEAP_START_SIZE"
+_HEAP = 1572864
+
 def _stack():
 
 
+ want = ((_STACK_KEY, _STACK), (_HEAP_KEY, _HEAP))
  try:
-  if int(os.getenv(_STACK_KEY) or 0) >= _STACK: return True
+  if all([int(os.getenv(k) or 0) >= v for k, v in want]): return True
  except Exception: pass
  try:
   try:
    with open("/settings.toml") as f: lines = f.read().split("\n")
   except OSError: lines = []
-  lines = [l for l in lines if not l.strip().startswith(_STACK_KEY)]
+  lines = [l for l in lines if not l.strip().startswith((_STACK_KEY, _HEAP_KEY))]
   while lines and not lines[-1].strip(): lines.pop()
-  lines.append(_STACK_KEY + "=" + str(_STACK))
+  for k, v in want: lines.append(k + "=" + str(v))
   with open("/settings.toml", "w") as f: f.write("\n".join(lines) + "\n")
  except Exception as e: print("settings.toml:", e)
  return False
