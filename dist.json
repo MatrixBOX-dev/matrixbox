@@ -1,7 +1,7 @@
 {
  "files": {
   ".claude/CLAUDE.md": 1827,
-  "boot.py": 2752,
+  "boot.py": 2894,
   "finish_update.py": 6694,
   "lib/adafruit_connection_manager.py": 7772,
   "lib/adafruit_requests.py": 16533,
@@ -20,7 +20,7 @@
   "lib/font_small.py": 15309,
   "lib/installer.py": 29164,
   "lib/js_code.py": 21482,
-  "lib/load_screen.py": 16339,
+  "lib/load_screen.py": 16443,
   "lib/load_settings.py": 5932,
   "lib/mxdraw.py": 3384,
   "lib/patches.py": 4554,
@@ -35,7 +35,7 @@
   "repository.txt": 575,
   "safemode.py": 962,
   "system_prompt.md": 13646,
-  "v1.098": 34633
+  "v1.099": 35140
  },
- "source": "47620cdc355eb2738352551a31856da3152b7c04"
+ "source": "ea3efe8b7fceb1603ad0ce7e8154e446197fa50f"
 }

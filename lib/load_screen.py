@@ -24,15 +24,21 @@ _bit_depth = 4
 
 
 
+
+
+
 _zero = None
 
 def _s3_zero():
+
  global _zero
  if _zero is None:
   _zero = False
   try:
    import power_guard
-   _zero = power_guard.applies()
+   if power_guard.applies():
+    st = power_guard.read_state()
+    _zero = not (isinstance(st, dict) and st.get("status") == "full")
   except Exception as e: print("power state:", e)
  return _zero
 
