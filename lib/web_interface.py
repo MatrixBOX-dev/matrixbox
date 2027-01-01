@@ -36,7 +36,7 @@ def _led_toggle():
     # A message on the display (lib/message.py) goes first: the switch works on the app's picture
     try:
         _m = sys.modules.get("message")
-        if _m: _m.clear()
+        if _m: _m.clear(False)
     except Exception as e: print("message:", e)
     # An app that has hidden its picture by itself: a press shows it
     if not load_settings.led_off and load_settings.wake_app(): return False
@@ -1394,7 +1394,8 @@ def _system_state(request):
         host = ip = bid = ""
     # How many phones are paired (the phone app's list of boards on the WiFi says "set up by
     # another phone"), and whether an update the board carries out by itself runs (lib/updater.py).
-    try: phones = len(sys.modules["app_settings"]._phones())
+    # (home automation that is paired counts as a service, not as a phone, since 1.096)
+    try: phones = len([p for p in sys.modules["app_settings"]._phones() if p.get("kind", "phone") == "phone"])
     except Exception: phones = None
     try: updating = sys.modules["updater"].busy()
     except Exception: updating = False

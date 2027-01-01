@@ -44,10 +44,12 @@
 #   GET  /system/pair/check   {"ok": true, "paired": true/false} for the token sent
 #   GET  /system/pair/list    the paired phones (names), POST /system/pair/forget {"id": ..}
 # "Unpair all" on the start screen (step to it with the button, hold to choose) forgets every phone.
-# Home automation (Home Assistant) pairs the same way and is one of the "phones".
+# Home automation (Home Assistant) pairs the same way. It says "kind": "service" when it hands in
+# the code (system 1.096): the list of paired senders then tells it from the phones, and the board
+# does not count it as a phone (/system/state "phones"), so it does not look set up by another phone.
 #
 # A message on the display (system 1.096), over whatever it shows, from a paired sender:
-#   POST /system/message      body {"text": .., "seconds": 10, "colour": "orange"} or {"clear": true}
+#   POST /system/message      body {"text": .., "seconds": 10, "colour": "orange", "wake": false} or {"clear": true}
 #                             -> {"ok": true, "shown": true/false, "seconds": .., "pages": ..}
 #                             (lib/message.py; "shown" is false while the display is switched off)
 # The board's own web pages are not affected: they stay open on the local network as before.
@@ -482,7 +484,8 @@ def _message(request):
         if m is None:
             import message as m, patches
             patches.message = m          # its clock is looked at after every ampule.listen()
-        shown, seconds, pages = m.show(text, body.get("seconds", 10), body.get("colour") or body.get("color"))
+        shown, seconds, pages = m.show(text, body.get("seconds", 10), body.get("colour") or body.get("color"),
+                                       bool(body.get("wake")))
     except Exception as e:
         return _fail("Could not show the message: " + str(e), 500)
     return _json({"ok": True, "shown": shown, "seconds": seconds, "pages": pages})
@@ -714,10 +717,11 @@ def _pair_start(request):
     return _json({"ok": True, "seconds": 120})
 
 
-def add_phone(name):
-    # A newly paired phone (by its code, or over Bluetooth right after setup: lib/ble_setup.py).
-    # Raises OSError when the drive is read-only.
+def add_phone(name, kind="phone"):
+    # A newly paired phone (by its code, or over Bluetooth right after setup: lib/ble_setup.py),
+    # or a service such as Home Assistant. Raises OSError when the drive is read-only.
     phone = {"id": _hex(4), "name": str(name or "Phone")[:40], "token": _hex(16)}
+    if kind == "service": phone["kind"] = "service"
     _save_phones((_phones() + [phone])[-_MAX_PHONES:])
     return phone
 
@@ -735,7 +739,7 @@ def _pair_finish(request):
             return _fail("Wrong code five times. Ask for a new one.", 403)
         return _fail("Wrong code", 403)
     try:
-        phone = add_phone(body.get("name"))
+        phone = add_phone(body.get("name"), body.get("kind"))
     except OSError:
         return _fail("The board could not save (its drive is read-only)", 500)
     _pair_end()
@@ -751,7 +755,8 @@ def _pair_check(request):
 def _pair_list(request):
     if not paired(request): return _not_paired()
     me = request.headers.get("x-pair-token", "")
-    return _json({"ok": True, "phones": [{"id": p["id"], "name": p["name"], "me": p["token"] == me} for p in _phones()]})
+    return _json({"ok": True, "phones": [{"id": p["id"], "name": p["name"], "me": p["token"] == me,
+                                          "kind": p.get("kind", "phone")} for p in _phones()]})
 
 
 @ampule.route("/system/pair/forget", method="POST")

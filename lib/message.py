@@ -1,7 +1,7 @@
 # A message on the display, over whatever it shows (system 1.096). For home automation such as
 # Home Assistant: "Someone at the door", "The washing is done".
 #
-#   POST /system/message   body {"text": "..", "seconds": 10, "colour": "orange"}
+#   POST /system/message   body {"text": "..", "seconds": 10, "colour": "orange", "wake": false}
 #                          -> {"ok": true, "shown": true, "seconds": 10, "pages": 1}
 #                          (a paired sender only, as the phone app: lib/app_settings.py)
 #   POST /system/message   body {"clear": true} takes it away before its time
@@ -17,6 +17,7 @@
 # picture of its own that is put in front (display.root_group) and taken away again. A press on the
 # button takes the message away and does nothing else. While the display is switched off (the
 # button, the LED switch, the on/off schedule) no message is shown: the answer says "shown": false.
+# With "wake": true the display is switched on for the message and off again when it ends.
 #
 # This file is loaded at the first message (lib/app_settings.py), so a board that never gets one
 # spends no memory on it. tick() runs after every ampule.listen() (lib/patches.py).
@@ -42,6 +43,7 @@ _pages = []         # each page: its lines
 _font = None
 _page = 0
 _next_page = 0.0
+_woke = ""          # the display was off and is on for this message: "led" (by hand) or "schedule"
 
 
 def showing():
@@ -123,7 +125,33 @@ def _draw():
     d.refresh()
 
 
-def show(text, seconds=10, colour=None):
+def _wake():
+    # Switches the display on as the button would; notes how, so clear() can switch it off again.
+    global _woke
+    import sys
+    sch = sys.modules.get("screen_schedule")
+    if sch and sch.wake():                      # off hours of the schedule
+        _woke = "schedule"
+    elif load_settings.led_off:                 # switched off by hand
+        sys.modules["web_interface"]._led_toggle()
+        _woke = "led"
+
+
+def _sleep_again():
+    global _woke
+    how, _woke = _woke, ""
+    if not how: return
+    try:
+        import sys
+        if how == "schedule":
+            sch = sys.modules.get("screen_schedule")
+            if sch: sch.unwake()
+        elif not load_settings.led_off:
+            sys.modules["web_interface"]._led_toggle()
+    except Exception as e: print("message:", e)
+
+
+def show(text, seconds=10, colour=None, wake=False):
     """Shows the text. Returns (shown, seconds it stays, pages)."""
     global _group, _bmp, _until, _pages, _font, _page, _next_page
     text = " ".join(str(text).replace("\r", "").replace("\t", " ").split(" "))[:MAX_TEXT].strip()
@@ -133,11 +161,14 @@ def show(text, seconds=10, colour=None):
         import sys
         sch = sys.modules.get("screen_schedule")
     except Exception: pass
-    if load_settings.led_off or (sch and sch.dark()): return False, 0, 0
+    if load_settings.led_off or (sch and sch.dark()):
+        if not wake: return False, 0, 0
+        _wake()
+        if load_settings.led_off or (sch and sch.dark()): return False, 0, 0
     d = load_screen.display
     w, h = d.width, d.height
     if _bmp is None or _bmp.width != w or _bmp.height != h:
-        clear()
+        clear(False)
         _bmp = displayio.Bitmap(w, h, 2)
     pal = displayio.Palette(2)
     pal[0] = 0
@@ -159,9 +190,10 @@ def show(text, seconds=10, colour=None):
     return True, seconds, len(_pages)
 
 
-def clear():
-    """Takes the message away; True when one was showing."""
-    global _group, _saved, _pages
+def clear(sleep=True):
+    """Takes the message away; True when one was showing. A display that was switched on for the
+    message is switched off again (not with sleep=False: the LED switch does its own switching)."""
+    global _group, _saved, _pages, _woke
     if _group is None: return False
     g, back = _group, _saved
     _group = _saved = None
@@ -173,6 +205,8 @@ def clear():
             d.root_group = back if back is not None else load_screen.rf_group
             d.refresh()
     except Exception as e: print("message:", e)
+    if sleep: _sleep_again()
+    else: _woke = ""
     return True
 
 
@@ -180,7 +214,7 @@ def tick():
     global _saved, _page, _next_page
     if _group is None: return
     now = time.monotonic()
-    if now >= _until or load_settings.led_off:
+    if now >= _until:
         clear()
         return
     try:
