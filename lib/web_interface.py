@@ -1059,7 +1059,7 @@ def set_brightness(request):
             settings["brightness"] = v
             _save_or_warn()
     except Exception as e: print("brightness:", e)
-    return (200, {}, "" if v is None else str(v))       # the step in use (system 1.100)
+    return (200, {}, "" if v is None else str(v))       # the step in use (system 1.101)
 
 @ampule.route("/system/color_correct", method='POST')
 def color_correct(request):
@@ -1394,12 +1394,12 @@ def _system_state(request):
         host = ip = bid = ""
     # How many phones are paired (the phone app's list of boards on the WiFi says "set up by
     # another phone"), and whether an update the board carries out by itself runs (lib/updater.py).
-    # (home automation that is paired counts as a service, not as a phone, since 1.100)
+    # (home automation that is paired counts as a service, not as a phone, since 1.101)
     try: phones = len([p for p in sys.modules["app_settings"]._phones() if p.get("kind", "phone") == "phone"])
     except Exception: phones = None
     try: updating = sys.modules["updater"].busy()
     except Exception: updating = False
-    # For home automation (system 1.100): the system's version, the brightness step and the board's
+    # For home automation (system 1.101): the system's version, the brightness step and the board's
     # top step, the WiFi signal, and whether a message shows (lib/message.py).
     bright, bright_max = _brightness()
     try: rssi = wifi.radio.ap_info.rssi
@@ -1496,7 +1496,7 @@ def _system_reset(request):
 
 @ampule.route('/system/led', method='POST')
 def led_toggle(request):
-    # The switch of the web pages: each call switches over. With ?on=1 or ?on=0 (system 1.100, for
+    # The switch of the web pages: each call switches over. With ?on=1 or ?on=0 (system 1.101, for
     # home automation) the display is switched on or off, and nothing happens when it already is.
     want = request.params.get("on") if request.params else None
     if want in ("0", "1") and _led_is_off() == (want == "0"):

@@ -45,10 +45,10 @@
 #   GET  /system/pair/list    the paired phones (names), POST /system/pair/forget {"id": ..}
 # "Unpair all" on the start screen (step to it with the button, hold to choose) forgets every phone.
 # Home automation (Home Assistant) pairs the same way. It says "kind": "service" when it hands in
-# the code (system 1.100): the list of paired senders then tells it from the phones, and the board
+# the code (system 1.101): the list of paired senders then tells it from the phones, and the board
 # does not count it as a phone (/system/state "phones"), so it does not look set up by another phone.
 #
-# A message on the display (system 1.100), over whatever it shows, from a paired sender:
+# A message on the display (system 1.101), over whatever it shows, from a paired sender:
 #   POST /system/message      body {"text": .., "seconds": 10, "colour": "orange", "wake": false} or {"clear": true}
 #                             -> {"ok": true, "shown": true/false, "seconds": .., "pages": ..}
 #                             (lib/message.py; "shown" is false while the display is switched off)
@@ -469,7 +469,7 @@ def _file(request):
     return (200, {"Content-Type": ctype, "Cache-Control": "no-store"}, data)
 
 
-# ---- A message on the display (system 1.100, lib/message.py) ----
+# ---- A message on the display (system 1.101, lib/message.py) ----
 @ampule.route("/system/message", method="POST")
 def _message(request):
     if not paired(request): return _not_paired()

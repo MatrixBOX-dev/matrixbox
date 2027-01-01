@@ -24,20 +24,20 @@ see the board can pair with it.
 | Request | Does |
 |---|---|
 | `POST /system/pair/start` body `{"name": "My script"}` | The board shows a code for two minutes (a running app is closed for that time and starts again afterwards) |
-| `POST /system/pair/finish` body `{"code": "123456", "name": "My script", "kind": "service"}` | `{"ok": true, "token": "...", "id": "..."}`. `kind` (1.100): send `"service"` from anything that is not a phone, so the phone app lists it apart and the board does not count it as a phone. A wrong code answers 403; five wrong codes or a code that has run out (410) need a new start |
+| `POST /system/pair/finish` body `{"code": "123456", "name": "My script", "kind": "service"}` | `{"ok": true, "token": "...", "id": "..."}`. `kind` (1.101): send `"service"` from anything that is not a phone, so the phone app lists it apart and the board does not count it as a phone. A wrong code answers 403; five wrong codes or a code that has run out (410) need a new start |
 | `GET /system/pair/check` | `{"ok": true, "paired": true}` when the token sent is known |
 | `GET /system/pair/list`, `POST /system/pair/forget` body `{"id": ".."}` | The paired senders, each with `id`, `name`, `kind` (`phone` or `service`) and `me`; forget one |
 
 Up to ten senders can be paired. "Unpair all" on the board's start screen forgets them all.
 Without a valid token the paired routes answer 401 with `{"ok": false, "pair": true}`.
 
-## Status (1.100 for the fields marked new)
+## Status (1.101 for the fields marked new)
 
 `GET /system/state`
 
 ```json
 {"app": "departures", "model": "2X", "host": "matrixbox-c194", "ip": "192.168.1.50",
- "id": "a0f262eac194", "led_off": false, "version": "1.100", "brightness": 4,
+ "id": "a0f262eac194", "led_off": false, "version": "1.101", "brightness": 4,
  "brightness_max": 5, "rssi": -58, "message": false, "boot": "4ccb57f7",
  "restart": false, "reboot_required": false, "phones": 1, "updating": false, "rerun": "departures"}
 ```
@@ -54,16 +54,16 @@ Without a valid token the paired routes answer 401 with `{"ok": false, "pair": t
 | `message` (new) | A message is showing |
 | `boot` | Changes at every start of the board |
 
-`GET /system/apps` lists the installed apps: `{"system": "1.100", "running": "departures",
+`GET /system/apps` lists the installed apps: `{"system": "1.101", "running": "departures",
 "free": .., "total": .., "apps": [{"name", "version", "description", "settings", "size"}]}`.
 
 ## The display
 
 | Request | Does |
 |---|---|
-| `POST /system/led?on=1` or `?on=0` (1.100) | Switches the display on or off; nothing happens when it already is. Answers `{"off": false}`. The app keeps running while the display is off |
+| `POST /system/led?on=1` or `?on=0` (1.101) | Switches the display on or off; nothing happens when it already is. Answers `{"off": false}`. The app keeps running while the display is off |
 | `POST /system/led` | Switches over (what the web page's switch does) |
-| `POST /system/brightness?v=3` | Sets the brightness step, 1 to `brightness_max`. Answers the step in use as text (1.100) |
+| `POST /system/brightness?v=3` | Sets the brightness step, 1 to `brightness_max`. Answers the step in use as text (1.101) |
 
 ## Apps (paired)
 
@@ -78,7 +78,7 @@ Without a valid token the paired routes answer 401 with `{"ok": false, "pair": t
 How apps describe their settings: `app-design.md` in
 [matrixbox-apps](https://github.com/MatrixBOX-dev/matrixbox-apps).
 
-## A message on the display (1.100, paired)
+## A message on the display (1.101, paired)
 
 `POST /system/message` body `{"text": "Someone at the door", "seconds": 15, "colour": "orange", "wake": false}`
 
