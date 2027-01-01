@@ -191,7 +191,6 @@ def host_name():
 
 def name_changed():
 
-
  return bool(_name) and _name != str(macid).lower()
 
 
@@ -276,8 +275,9 @@ _alt = [0, False]
 def home_tick():
 
 
- if not name_changed() or not wifi.radio.connected:
-  return
+
+
+
  now = time.monotonic()
  if now < _alt[0] + 3:
   return
@@ -292,7 +292,13 @@ def home_tick():
   return
  _alt[0] = now
  _alt[1] = not _alt[1]
- pprint(host_name() if _alt[1] else "IP: " + str(wifi.radio.ipv4_address), line=2)
+ if _alt[1]:
+  pprint(host_name(), line=2)
+ elif wifi.radio.connected:
+  _ip = wifi.radio.ipv4_address
+  pprint("IP: " + str(_ip) if _ip else "OFFLINE", line=2)
+ else:
+  pprint("No WiFi", line=2)
 
 
 def start_hotspot():
