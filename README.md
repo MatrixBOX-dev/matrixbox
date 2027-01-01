@@ -52,7 +52,7 @@ the instructions on the page.
 If you wish to contribute to this project, simply open a PR here. You can also
 reach us at
 
-- Our <a href="https://discord.gg/69WRVDja"> Discord server</a>
+- Our <a href="https://discord.gg/aXs7csnxU2"> Discord server</a>
 - [@matrixbox.app] on Instagram
 - [matrixbox.app]
 - [info@matrixbox.app][email]
