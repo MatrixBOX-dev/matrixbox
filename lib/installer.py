@@ -149,8 +149,7 @@ def _install_dir(app, third_party=False):
 
 
 def _leave_download():
-    # (the speed: an install ran at 240 MHz from 1.089 to 1.096; one that was cut off by a
-    # restart of this code could still be there)
+    # The board's normal speed again (a download runs at 240 MHz, see _download)
     try: microcontroller.cpu.frequency = 160000000
     except: pass
     os.chdir("/")
@@ -208,14 +207,22 @@ def _blocks(size, bs):
 
 def _download(app, third_party=False, _retried=False, _slim=True):
     """Step 1 of an install, see _check(). Too little memory for it (a MemoryError, see
-    low_memory) ends the install with that said on the display and in the log."""
+    low_memory) ends the install with that said on the display and in the log.
+
+    Every download runs at 240 MHz: this step, and each group of files in _write(). Every write
+    runs at the board's normal 160 MHz (_write(), and the disk-write guard in patches.py).
+    So it was from 1.089 to 1.096; 1.097 ran the whole install at 160, 1.098 put 240 back."""
+    try: microcontroller.cpu.frequency = 240000000
+    except: pass
     try:
-        return _check(app, third_party, _retried, _slim)
+        st = _check(app, third_party, _retried, _slim)
     except MemoryError:
         gc.collect()
         if app == "system": app = "/"
         return _stop_install(app, None, "Restart first", "Install of " + ("system" if app == "/" else str(app))
                              + " stopped: the board's memory is too full for a download. Nothing was changed. Restart the board and try again.")
+    _leave_download()   # normal speed again: the Apps page may wait a while before the write
+    return st
 
 
 def _check(app, third_party=False, _retried=False, _slim=True):
@@ -231,11 +238,7 @@ def _check(app, third_party=False, _retried=False, _slim=True):
     (see low_memory). Now only the version file is fetched here (it is small and says what the
     app needs); _write() fetches the rest a few files at a time.
 
-    The processor stays at its normal 160 MHz. 1.089 to 1.096 downloaded at 240 MHz because an
-    install was slow at 160; measured on an XS, the download of the whole system takes 8 s at
-    160 and 7 s at 240 (all files come over one connection). The time went to drawing the bar
-    twice and tidying the memory twice for each file, and 240 MHz is what made an XS on a
-    computer's USB port lose power (BROWNOUT)."""
+    Runs at 240 MHz, set by _download()."""
     if app == "system": app = "/"
     _name = "system" if app == "/" else str(app)
     os.chdir("/")
@@ -602,6 +605,9 @@ def _write(st):
         for group in _batches(items):
             gc.collect()   # a clean heap for this group
             if patches: patches.release()      # LEDs on again after the group before
+            # The group is downloaded at 240 MHz and written at the board's normal 160
+            try: microcontroller.cpu.frequency = 240000000
+            except: pass
             data = []
             for name, url, size in group:
                 _draw_progress(done + len(data), total, name)
@@ -619,6 +625,8 @@ def _write(st):
                     raise OSError(name + ": " + str(_size(pieces)) + " of " + str(size) + " bytes")
                 data.append((name, pieces))
                 pieces = None
+            try: microcontroller.cpu.frequency = 160000000
+            except: pass
             for name, pieces in data:
                 # A file could not be written: the new version file is not written either, so the
                 # old one stays and the Apps page still offers the update.

@@ -166,11 +166,15 @@ def _fetch(pool, ctx, base, path, size):
     staged = _free() >= size + 4096
     if not staged and _free() + have < size + 1024:
         raise OSError("no room for " + path)
-    # At the board's normal 160 MHz (1.091 to 1.096 downloaded at 240): all files come over one
-    # connection, so 240 saves about a second, and an XS on a computer's USB port lost power at it
-    try: microcontroller.cpu.frequency = 160000000
+    # The download at 240 MHz, the write at the board's normal 160 (as from 1.091 to 1.096; 1.097
+    # did both at 160): an XS on a computer's USB port lost power when it wrote to the drive at
+    # 240 (see lib/patches.py)
+    try: microcontroller.cpu.frequency = 240000000
     except: pass
-    data = _get(pool, ctx, base + path)
+    try: data = _get(pool, ctx, base + path)
+    finally:
+        try: microcontroller.cpu.frequency = 160000000
+        except: pass
     if size >= 0 and len(data) != size: raise OSError(path + ": " + str(len(data)) + " of " + str(size) + " bytes")
     target = path + ".new" if staged else path
     try:
