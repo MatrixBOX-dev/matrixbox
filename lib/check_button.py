@@ -116,6 +116,11 @@ def _event(strict):
     global _leave_at, _leave_n
     b = _read_button(strict)
     if b:
+        # A message on the display (lib/message.py): a press takes it away and does nothing else.
+        try:
+            m = sys.modules.get("message")
+            if m and m.clear(): return 0
+        except Exception as e: print("message:", e)
         # During the off hours of the display schedule (lib/screen_schedule.py) a press only
         # switches the display on.
         try:

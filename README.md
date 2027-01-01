@@ -65,12 +65,17 @@ reach us at
 - [gif-resizer] - A tool to resize GIF's so they can render properly on the
   device
 - [tools] - A collection of tools and helper files
+- [Home Assistant integration][matrixbox-homeassistant] - Control the board from
+  Home Assistant and show values from your home on it
+- [The board's local API](./docs/local-api.md) - The HTTP routes the board
+  answers on your own network, for scripts and home automation
 
 
 [@matrixbox.app]: https://www.instagram.com/matrixbox.online
 [CircuitPython]: https://circuitpython.org/
 [matrixbox-apps]: https://github.com/MatrixBOX-dev/matrixbox-apps
 [matrixbox-fonts]: https://github.com/MatrixBOX-dev/matrixbox-fonts
+[matrixbox-homeassistant]: https://github.com/MatrixBOX-dev/matrixbox-homeassistant
 [time]: https://github.com/MatrixBOX-dev/matrixbox-apps/tree/main/time
 [paint]: https://github.com/MatrixBOX-dev/matrixbox-apps/tree/main/paint
 [PuTTY]: https://en.wikipedia.org/wiki/PuTTY

@@ -217,6 +217,14 @@ def wake():
     return True
 
 
+def unwake():
+    """Takes back a wake(): the off hours go on (a message that had the display on has ended)."""
+    global _woken
+    if not _woken: return
+    _woken = False
+    _evaluate()
+
+
 def _days(y, m, d):
     # days since 1970-01-01
     if m <= 2: y -= 1
