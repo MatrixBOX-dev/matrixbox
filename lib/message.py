@@ -1,4 +1,4 @@
-# A message on the display, over whatever it shows (system 1.096). For home automation such as
+# A message on the display, over whatever it shows (system 1.100). For home automation such as
 # Home Assistant: "Someone at the door", "The washing is done".
 #
 #   POST /system/message   body {"text": "..", "seconds": 10, "colour": "orange", "wake": false}
