@@ -592,7 +592,7 @@ while 1:
             check_for_button_next_program()
             if ble_setup: ble_setup.poll()
             if _pair_poll: _pair_poll()      # a pairing code on the display (lib/app_settings.py)
-            wlan.home_tick()                 # a longer name on the WiFi: shown in turn with the address
+            wlan.home_tick()                 # the board's name, shown in turn with the address
             wlan.setup_tick(setup_open)
             wlan.close_setup_network(setup_open)   # after setup on a new network (wlan.connect_to_network)
 

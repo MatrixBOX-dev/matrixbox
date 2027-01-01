@@ -190,8 +190,7 @@ def host_name():
 
 
 def name_changed():
-    # True when the usual name was taken and the board uses a longer one: the start screen then
-    # shows it (home_tick), since it is not the name of the board's setup network.
+    # True when the usual name was taken and the board uses a longer one.
     return bool(_name) and _name != str(macid).lower()
 
 
@@ -274,10 +273,11 @@ _alt = [0, False]    # when the start screen's address row last changed, and whe
 
 
 def home_tick():
-    # Called by main.py's start-screen loop. On a board with a longer name (name_changed), the
-    # address row switches between "IP: ..." and the name every 3 seconds. Nothing otherwise.
-    if not name_changed() or not wifi.radio.connected:
-        return
+    # Called by main.py's start-screen loop. The address row switches every 3 seconds between
+    # the address ("IP: ...", or "No WiFi") and the board's name ("matrixbox-c194"), so a board
+    # can be told from the others by looking at it: the name is what the phone app, the
+    # router's list and the setup network show. (Until 1.096 only a board with a longer name,
+    # one that had met another board with its short name, showed its name here.)
     now = time.monotonic()
     if now < _alt[0] + 3:
         return
@@ -292,7 +292,13 @@ def home_tick():
         return
     _alt[0] = now
     _alt[1] = not _alt[1]
-    pprint(host_name() if _alt[1] else "IP: " + str(wifi.radio.ipv4_address), line=2)
+    if _alt[1]:
+        pprint(host_name(), line=2)
+    elif wifi.radio.connected:
+        _ip = wifi.radio.ipv4_address
+        pprint("IP: " + str(_ip) if _ip else "OFFLINE", line=2)
+    else:
+        pprint("No WiFi", line=2)
 
 
 def start_hotspot():
