@@ -101,6 +101,21 @@ def _post(request):
     return _json({"ok": True, "total": len(items)})
 
 
+def defer(item):
+    """An install asked for while the board's memory is too full for a download (see
+    installer.low_memory): the board restarts and installs it by itself, as a plan of one item.
+    False when that cannot be done (a plan is running, or the plan cannot be saved)."""
+    global _plan
+    if busy(): return False
+    _plan = {"items": [str(item)], "now": "", "done": [], "failed": [], "total": 1, "rerun": "", "error": "", "mem": 1}
+    _save(_plan)
+    if _read() is None:
+        _plan = None
+        return False
+    load_settings.restart_pending = True
+    return True
+
+
 def _catalogue():
     # The file list: the phone's (taken in _post), else the board reads it (data.t-skylt.se first).
     # The installer takes each app's files from load_settings.latest_available_apps (as the Apps page
@@ -129,6 +144,14 @@ def tick():
     if not wifi.radio.connected: return
     import gc, installer
     p = _plan
+    if not p.get("mem") and installer.low_memory():
+        # Too little memory for a download: only a restart frees it. Once per plan (right after
+        # a start the memory is free; if not, the install says why).
+        p["mem"] = 1
+        _save(p)
+        if _read() is not None:
+            load_settings.restart_pending = True
+            return
     item = p["items"].pop(0)
     p["now"] = item
     _save(p)

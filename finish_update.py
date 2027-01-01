@@ -12,8 +12,15 @@
 # file whose size on the board is not the size in that list. Files that get smaller are done
 # first, so room grows as it goes. Then the board restarts.
 #
+# Since 1.097 the installer writes a system update a few files at a time, and keeps a list of what
+# is still to come in /update_left.json until the last file is written. A board that restarts in
+# between (power lost, WiFi gone during the update) finds that list here at its next start: the
+# files on it are fetched, from the same commit the update came from.
+#
 # It uses nothing from lib to do this (lib may be cut off): only what CircuitPython has itself.
 import os, microcontroller
+
+_LEFT = "update_left.json"
 
 _ROOT = "/"
 _HOST = "raw.githubusercontent.com"
@@ -44,13 +51,28 @@ def _remove(path):
     except OSError: pass
 
 
+def _left():
+    """What the installer's list says is still to come: (address part, {file: size}, [files left]),
+    or None when there is no list (no update was cut off) or it cannot be read."""
+    try:
+        import json
+        with open(_ROOT + _LEFT) as f: d = json.load(f)
+        base, files, left = d["base"], d["files"], d["left"]
+        if not (isinstance(base, str) and base and isinstance(files, dict) and isinstance(left, list)): return None
+        return base, files, [p for p in left if p in files]
+    except Exception:
+        return None
+
+
 def needed():
-    """True when the last system update looks half done: the version file of the system before
+    """True when the last system update looks half done. Since 1.097: the installer's list of
+    files still to come is there. Before: the version file of the system before
     is still there next to the new one (an installer removes it only when every file was
     written), and the drive is full or a .py file ends exactly on a block of the drive (512
     bytes), as a file does that was cut off when the room ran out. A wrong yes costs one look at
     the list of files; a wrong no leaves the board as it was."""
     try:
+        if _size(_LEFT) >= 0: return True
         if len(_versions()) < 2: return False
         if _free() < 16384: return True
         for folder in ("", "lib/"):
@@ -144,15 +166,12 @@ def _fetch(pool, ctx, base, path, size):
     staged = _free() >= size + 4096
     if not staged and _free() + have < size + 1024:
         raise OSError("no room for " + path)
-    # The download at 240 MHz (at 160 it is painfully slow), the write at 160: an XS on a
-    # computer's USB port lost power when it wrote to the drive at 240 (see lib/patches.py)
-    try: microcontroller.cpu.frequency = 240000000
+    # At the board's normal 160 MHz (1.091 to 1.096 downloaded at 240): all files come over one
+    # connection, so 240 saves about a second, and an XS on a computer's USB port lost power at it
+    try: microcontroller.cpu.frequency = 160000000
     except: pass
-    try: data = _get(pool, ctx, base + path)
-    finally:
-        try: microcontroller.cpu.frequency = 160000000
-        except: pass
-    if len(data) != size: raise OSError(path + ": " + str(len(data)) + " of " + str(size) + " bytes")
+    data = _get(pool, ctx, base + path)
+    if size >= 0 and len(data) != size: raise OSError(path + ": " + str(len(data)) + " of " + str(size) + " bytes")
     target = path + ".new" if staged else path
     try:
         with open(_ROOT + target, "wb") as f: f.write(data)
@@ -178,6 +197,8 @@ def run(reason="the last update was cut off"):
     start = "https://" + _HOST + "/"
     if url[:len(start)] != start: return _stop("the system comes from another address")
     base = "/".join(url[len(start):].split("/")[:2]) + "/" + _BRANCH + "/"
+    left = _left()
+    if left is None and _size(_LEFT) >= 0: _remove(_LEFT)      # a list that cannot be read: the old way
     _say("Finishing", "update")
 
     # Room first
@@ -194,19 +215,31 @@ def run(reason="the last update was cut off"):
         pool, ctx = socketpool.SocketPool(wifi.radio), ssl.create_default_context()
     except Exception as e:
         return _stop("no WiFi (" + str(e) + ")")
-    try:
-        files = json.loads(_get(pool, ctx, base + "dist.json").decode())["files"]
-    except Exception as e:
-        return _stop("the list of files could not be read (" + str(e) + ")")
-    # The system: the top folder and lib, without the two files that are not for the board
-    files = {p: files[p] for p in files
-             if ("/" not in p or p[:4] == "lib/") and p not in ("README.md", "LICENSE.md")}
-    if not [p for p in files if p[0:1] == "v" and p[1:2].isdigit()]:
-        return _stop("the list of files has no version file")
-    todo = sorted((files[p] - max(_size(p), 0), p) for p in files if _size(p) != files[p])
-    if not todo:
-        print("finish_update: every file is whole")
-        return False
+    if left:
+        # The installer's own list (since 1.097): the files it had not written yet, from the
+        # commit it was installing. The version file comes last, as in the installer. (Its size
+        # in the list is the size without the older notes; here it is written as it is.)
+        base, sizes, names = left
+        files = {p: (-1 if p[0:1] == "v" and p[1:2].isdigit() and "/" not in p else sizes[p]) for p in names}
+        todo = sorted((("/" not in p and p[0:1] == "v" and p[1:2].isdigit()), p) for p in names)
+        if not todo:
+            _remove(_LEFT)
+            print("finish_update: nothing was left")
+            return False
+    else:
+        try:
+            files = json.loads(_get(pool, ctx, base + "dist.json").decode())["files"]
+        except Exception as e:
+            return _stop("the list of files could not be read (" + str(e) + ")")
+        # The system: the top folder and lib, without the two files that are not for the board
+        files = {p: files[p] for p in files
+                 if ("/" not in p or p[:4] == "lib/") and p not in ("README.md", "LICENSE.md")}
+        if not [p for p in files if p[0:1] == "v" and p[1:2].isdigit()]:
+            return _stop("the list of files has no version file")
+        todo = sorted((files[p] - max(_size(p), 0), p) for p in files if _size(p) != files[p])
+        if not todo:
+            print("finish_update: every file is whole")
+            return False
     for i, (grows, path) in enumerate(todo):
         _say("Finishing", "update " + str(i + 1) + "/" + str(len(todo)))
         print("finish_update:", path, files[path])
@@ -218,10 +251,16 @@ def run(reason="the last update was cut off"):
                 print("finish_update:", e)
                 if attempt == 3: return _stop(str(e))
     for p in files:
-        if _size(p) != files[p]: return _stop(p + " has the wrong size")
+        if files[p] >= 0 and _size(p) != files[p]: return _stop(p + " has the wrong size")
     # Whole. Now the version files of other systems can go (while one was there, this ran again).
-    for n in _versions():
-        if n not in files: _remove(n)
+    if left:
+        _remove(_LEFT)
+        new = [p for p in left[1] if "/" not in p and p[0:1] == "v" and p[1:2].isdigit()]
+        for n in _versions():
+            if new and n not in new: _remove(n)
+    else:
+        for n in _versions():
+            if n not in files: _remove(n)
     _close()
     _say("Update done", "Restarting")
     microcontroller.reset()
