@@ -75,6 +75,8 @@ function _busyWait(url,btn){
         // Install in two steps: the download, then the write (the ring turns through both). A failed download is
         // already shown on the display, so the page only goes back to the list.
         fetch(url+sep+'phase=download',{method:"POST"}).then(function(r){return r.text()}).then(function(t){
+            // "restart": the board's memory was too full for a download. It restarts and installs by itself.
+            if(t==='restart'){w.remove();_waitRestart();return}
             if(t!=='ready'){w.remove();if(window._pf)_pf();done();return}
             // "written" only when every file was written. Otherwise (storage full, a file that could not
             // be written) the board has said why: back to the list, and no question about a restart.

@@ -852,6 +852,11 @@ def webinterface_post(request):
     if "install" in request.params and request.params.get("phase") in ("download", "write"):
         try:
             if request.params["phase"] == "download":
+                # Too little memory for a download (installer.low_memory): the board restarts and
+                # installs by itself; the page waits for it ("restart").
+                if request.params.get("third_party") != "1" and installer.low_memory():
+                    import updater
+                    if updater.defer(request.params["install"]): return (200, {}, "restart")
                 return (200, {}, "ready" if stage_install(request.params["install"], request.params.get("third_party") == "1") else "failed")
             _done = commit_install(request.params["install"])
             # &restart=1 (the phone app): after a system update the board restarts by itself once
