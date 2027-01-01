@@ -157,23 +157,36 @@ def _leave_download():
 
 
 BATCH = 120000      # bytes of downloaded files kept in memory at a time (see _write)
-MEM_MIN = 200000    # bytes outside Python's own memory a download needs free (see low_memory)
+MEM_MIN = 65536     # bytes that must be free outside Python's own memory (see low_memory)
 LEFT_FILE = "/update_left.json"   # what a system update has not written yet (see _write and finish_update.py)
 
 
 def low_memory():
-    """True when too little memory is left for a download. The board's memory (about 2.3 MB) is
-    shared by Python and everything else (WiFi, Bluetooth, secure connections). Python takes
-    more in large steps when it needs it and never gives it back; after two steps about 100 KB
-    was left and no secure connection could be opened any more (MemoryError with no text, seen
-    on an XS on 1.090 in the middle of a system download). Only a restart frees it."""
+    """True when the board has too little memory left to open a secure connection, so a download
+    cannot start. The board's memory (about 2.3 MB) is shared by Python and everything else
+    (WiFi, Bluetooth, secure connections). Python takes more in large steps when it needs it
+    and never gives it back. Seen on an XS on 1.090 in the middle of a system download: about
+    100 KB was left, and every connection ended in a MemoryError with no text until the board
+    was restarted. Only a restart frees it.
+
+    How much is enough cannot be read from a number (an X with 150 KB left connected fine), so
+    the connection is tried: the one to the server the files come from, which the install then
+    goes on using. No WiFi or a server that does not answer is not a memory problem: False."""
     try:
         import espidf
         gc.collect()
-        return espidf.heap_caps_get_largest_free_block() < MEM_MIN
+        if espidf.heap_caps_get_free_size() < MEM_MIN: return True
     except Exception as e:
         print("memory check:", e)
-        return False
+    try:
+        r = requests.head(repo_base() + "repository.txt", timeout=10)
+        try: r.close()
+        except Exception: pass
+    except MemoryError:
+        return True
+    except Exception as e:
+        print("memory check:", e)
+    return False
 
 
 def _stop_install(app, app_path, short, why):
@@ -194,6 +207,18 @@ def _blocks(size, bs):
 
 
 def _download(app, third_party=False, _retried=False, _slim=True):
+    """Step 1 of an install, see _check(). Too little memory for it (a MemoryError, see
+    low_memory) ends the install with that said on the display and in the log."""
+    try:
+        return _check(app, third_party, _retried, _slim)
+    except MemoryError:
+        gc.collect()
+        if app == "system": app = "/"
+        return _stop_install(app, None, "Restart first", "Install of " + ("system" if app == "/" else str(app))
+                             + " stopped: the board's memory is too full for a download. Nothing was changed. Restart the board and try again.")
+
+
+def _check(app, third_party=False, _retried=False, _slim=True):
     """Step 1 of an install: everything is checked, nothing is written. The board's free memory,
     that every file is there and how large it is, what the app asks for (a newer system, shared
     fonts) and that the storage has room for all of it. Returns what _write() needs, or None
@@ -215,9 +240,6 @@ def _download(app, third_party=False, _retried=False, _slim=True):
     _name = "system" if app == "/" else str(app)
     os.chdir("/")
     clearscreen(False)
-    if low_memory():
-        return _stop_install(app, None, "Restart first", "Install of " + _name + " stopped: the board's memory is too full for a download. "
-                             "Nothing was changed. Restart the board and try again.")
     _ext_prefix = ""
     if third_party:
         _ext_raw, _ext_files, _ext_prefix = _third_party_bootstrapper_urls(app)
@@ -258,7 +280,7 @@ def _download(app, third_party=False, _retried=False, _slim=True):
             if _in_dist:
                 # The slim copy let us down (should not happen: it is read by commit id): the
                 # whole system from main.
-                return _download(app, third_party, _retried, _slim=False)
+                return _check(app, third_party, _retried, _slim=False)
             # A file that is gone (404) usually means the file list in memory is from before
             # a release (the version file is renamed on every release). Fetch the list again
             # and, if it changed, start over once with the new one.
@@ -267,7 +289,7 @@ def _download(app, third_party=False, _retried=False, _slim=True):
                 _fresh = get_updates(force=True)
                 if _fresh and _fresh.get(app, []) != _files:
                     load_settings.latest_available_apps = _fresh
-                    return _download(app, third_party, _retried=True)
+                    return _check(app, third_party, _retried=True)
             _draw_progress(x + 1, no_of_files, file, True, label="checking")
             return _stop_install(app, None, "Failed", "Install of " + _name + " failed: " + file + " (http " + str(_status) + ")")
         if _is_ver:
