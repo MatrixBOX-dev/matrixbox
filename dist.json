@@ -7,7 +7,7 @@
   "lib/adafruit_requests.py": 16533,
   "lib/ai_agent.py": 27824,
   "lib/ai_chat.py": 15343,
-  "lib/ampule.py": 8473,
+  "lib/ampule.py": 8758,
   "lib/app_settings.py": 20373,
   "lib/ble_setup.py": 7572,
   "lib/brightness.py": 4951,
@@ -29,13 +29,13 @@
   "lib/system_css.py": 19990,
   "lib/updater.py": 4575,
   "lib/web_components.py": 5487,
-  "lib/web_interface.py": 71138,
+  "lib/web_interface.py": 71226,
   "lib/wlan.py": 21196,
   "main.py": 15468,
   "repository.txt": 575,
   "safemode.py": 962,
   "system_prompt.md": 13646,
-  "v1.099": 35140
+  "v1.100": 35625
  },
- "source": "0ca9a3c7e533015247861fb24ef32c3e582bb213"
+ "source": "1714764a29ccbbae9df47bd120b305e68fd44eae"
 }
