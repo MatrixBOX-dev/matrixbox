@@ -44,6 +44,12 @@
 #   GET  /system/pair/check   {"ok": true, "paired": true/false} for the token sent
 #   GET  /system/pair/list    the paired phones (names), POST /system/pair/forget {"id": ..}
 # "Unpair all" on the start screen (step to it with the button, hold to choose) forgets every phone.
+# Home automation (Home Assistant) pairs the same way and is one of the "phones".
+#
+# A message on the display (system 1.096), over whatever it shows, from a paired sender:
+#   POST /system/message      body {"text": .., "seconds": 10, "colour": "orange"} or {"clear": true}
+#                             -> {"ok": true, "shown": true/false, "seconds": .., "pages": ..}
+#                             (lib/message.py; "shown" is false while the display is switched off)
 # The board's own web pages are not affected: they stay open on the local network as before.
 #
 # While an app runs it owns its values: it keeps them in memory and saves them itself, so a
@@ -459,6 +465,27 @@ def _file(request):
     ctype = {"gif": "image/gif", "png": "image/png", "jpg": "image/jpeg", "json": "application/json",
              "txt": "text/plain"}.get(path.rsplit(".", 1)[-1].lower(), "application/octet-stream")
     return (200, {"Content-Type": ctype, "Cache-Control": "no-store"}, data)
+
+
+# ---- A message on the display (system 1.096, lib/message.py) ----
+@ampule.route("/system/message", method="POST")
+def _message(request):
+    if not paired(request): return _not_paired()
+    body = _body(request)
+    import sys
+    m = sys.modules.get("message")
+    if body.get("clear"):
+        return _json({"ok": True, "shown": False, "cleared": bool(m and m.clear())})
+    text = body.get("text")
+    if not isinstance(text, str) or not text.strip(): return _fail("Send {\"text\": ..} or {\"clear\": true}")
+    try:
+        if m is None:
+            import message as m, patches
+            patches.message = m          # its clock is looked at after every ampule.listen()
+        shown, seconds, pages = m.show(text, body.get("seconds", 10), body.get("colour") or body.get("color"))
+    except Exception as e:
+        return _fail("Could not show the message: " + str(e), 500)
+    return _json({"ok": True, "shown": shown, "seconds": seconds, "pages": pages})
 
 
 # ---- System settings, for the phone app's own System settings screen ----
