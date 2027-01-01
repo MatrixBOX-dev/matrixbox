@@ -18,21 +18,27 @@ _bit_depth = 4  # current color bit depth; pass bit_depth=N to init_display() to
 # A 128x64 panel (2X) runs at one bit depth from start to restart, whatever an app asks for.
 # Switching depth rebuilds the panel buffer, and after a depth 4 display has run the 2X often
 # cannot get the 40 KB a depth 5 buffer needs: the rebuild failed and the board restarted.
-# The depth is 4: the panel then draws its rows about twice as often (fewer rolling bands on
-# camera). A 2X with an S3-Zero always runs at 5: its LEDs may get their power through the
-# controller (lib/power_guard.py), and its screens are then dimmed. At 4 a dimmed colour has
+# The depth is 4: the panel then draws its rows about twice as often (no flicker in dim colours,
+# fewer rolling bands on camera). A 2X with an S3-Zero whose LEDs may get their power through the
+# controller (lib/power_guard.py) runs at 5: its screens are dimmed, and at 4 a dimmed colour has
 # too few levels left (Departures' orange and amber became one colour, and the dimmest list
 # was still too bright for a weak supply). At 5 the lowest level is half as bright and
-# colours keep their tone when dimmed. The bands only ever mattered in photographs.
+# colours keep their tone when dimmed.
+# Since 1.099 that is only a board the power check has not found "full" (limited, or never
+# checked): from 1.068 every 2X with an S3-Zero ran at 5, and News' dim greys flickered on a
+# board with a good supply. A check that ends "full" shows at 4 from the next start.
 _zero = None
 
 def _s3_zero():
+    # True: a 2X on an S3-Zero that is dimmed, or may be (no "full" result from the power check).
     global _zero
     if _zero is None:
         _zero = False
         try:
             import power_guard
-            _zero = power_guard.applies()
+            if power_guard.applies():
+                st = power_guard.read_state()
+                _zero = not (isinstance(st, dict) and st.get("status") == "full")
         except Exception as e: print("power state:", e)
     return _zero
 
