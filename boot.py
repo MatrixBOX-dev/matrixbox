@@ -72,19 +72,30 @@ def _tidy():
 _STACK_KEY = "CIRCUITPY_PYSTACK_SIZE"
 _STACK = 4096
 
+# Python's memory (since system 1.099): CircuitPython starts it small and, each time it is full,
+# adds a block as large as all it has so far. The last such step (about 1 MB, after the Apps page)
+# took nearly all the board had left, and secure connections (https) then failed until a restart:
+# News without headlines, "MemoryError" in an update. With this line Python has 1.5 MB from the
+# start, in one piece, and about 600 KB stays free for WiFi and secure connections. (A 2X can
+# still add one block of about 360 KB for a moment, on the Apps page while an app runs; https
+# was tested to work then too, with about 215 KB free.)
+_HEAP_KEY = "CIRCUITPY_HEAP_START_SIZE"
+_HEAP = 1572864
+
 def _stack():
-    # True: this start has the bigger call stack. If not, the line is written for the next start
-    # (other lines of a settings.toml that is there are kept).
+    # True: this start has the bigger call stack and the fixed memory. If not, the lines are
+    # written for the next start (other lines of a settings.toml that is there are kept).
+    want = ((_STACK_KEY, _STACK), (_HEAP_KEY, _HEAP))
     try:
-        if int(os.getenv(_STACK_KEY) or 0) >= _STACK: return True
+        if all([int(os.getenv(k) or 0) >= v for k, v in want]): return True
     except Exception: pass
     try:
         try:
             with open("/settings.toml") as f: lines = f.read().split("\n")
         except OSError: lines = []
-        lines = [l for l in lines if not l.strip().startswith(_STACK_KEY)]
+        lines = [l for l in lines if not l.strip().startswith((_STACK_KEY, _HEAP_KEY))]
         while lines and not lines[-1].strip(): lines.pop()
-        lines.append(_STACK_KEY + "=" + str(_STACK))
+        for k, v in want: lines.append(k + "=" + str(v))
         with open("/settings.toml", "w") as f: f.write("\n".join(lines) + "\n")
     except Exception as e: print("settings.toml:", e)
     return False
