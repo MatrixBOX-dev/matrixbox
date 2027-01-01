@@ -150,7 +150,6 @@ def _install_dir(app, third_party=False):
 
 def _leave_download():
 
-
  try: microcontroller.cpu.frequency = 160000000
  except: pass
  os.chdir("/")
@@ -209,20 +208,24 @@ def _blocks(size, bs):
 def _download(app, third_party=False, _retried=False, _slim=True):
 
 
+
+
+
+
+ try: microcontroller.cpu.frequency = 240000000
+ except: pass
  try:
-  return _check(app, third_party, _retried, _slim)
+  st = _check(app, third_party, _retried, _slim)
  except MemoryError:
   gc.collect()
   if app == "system": app = "/"
   return _stop_install(app, None, "Restart first", "Install of " + ("system" if app == "/" else str(app))
 + " stopped: the board's memory is too full for a download. Nothing was changed. Restart the board and try again.")
+ _leave_download()
+ return st
 
 
 def _check(app, third_party=False, _retried=False, _slim=True):
-
-
-
-
 
 
 
@@ -602,6 +605,9 @@ def _write(st):
   for group in _batches(items):
    gc.collect()
    if patches: patches.release()
+
+   try: microcontroller.cpu.frequency = 240000000
+   except: pass
    data = []
    for name, url, size in group:
     _draw_progress(done + len(data), total, name)
@@ -619,6 +625,8 @@ def _write(st):
      raise OSError(name + ": " + str(_size(pieces)) + " of " + str(size) + " bytes")
     data.append((name, pieces))
     pieces = None
+   try: microcontroller.cpu.frequency = 160000000
+   except: pass
    for name, pieces in data:
 
 
