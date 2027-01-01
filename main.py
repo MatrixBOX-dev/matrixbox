@@ -546,6 +546,14 @@ except Exception as e:
     print("ble_setup:", e)
     ble_setup = None
 wlan.connect_to_network()
+# No WiFi at the start, in a start from boot.py (system 1.090: no USB). This run ends here, and
+# boot.py with it; CircuitPython then starts this file again, with USB, as every start was up to
+# 1.089. "WiFi over USB cable" on matrixbox.app/setup gives a board its network through the
+# serial console, and a board without WiFi is the one that needs it. From 1.090 to 1.094 that
+# page could not reach any board: a normal start had no USB, and a start with the button held
+# cannot save the network.
+# (_code is boot.py's own name: it is there only in a start from boot.py, so this happens once.)
+if not wifi.radio.connected and globals().get("_code"): raise SystemExit
 # A board that starts without WiFi and without an app of its own opens "WiFi setup" by itself.
 if not wifi.radio.connected and not autostart: setup_open = True
 

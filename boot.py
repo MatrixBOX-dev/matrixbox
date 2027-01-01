@@ -100,6 +100,9 @@ def _stack():
 # The same happens when a file above did not load, when main.py cannot be read or run, and when
 # the system stops with an error (the log gets a line first). And at the one start that has the
 # small call stack still: this file takes some of it for as long as the system runs.
+# And, since system 1.095, when the board finds no WiFi at its start: main.py then ends this run
+# itself (see there). A board without WiFi is the one that is set up over the USB cable
+# (matrixbox.app/setup talks to the serial console), so it must be a USB device.
 def _system():
     # main.py, ready to run. None: this file is to end.
     if _usb: return None            # (the board cannot write: the call stack is seen to next time)
@@ -133,7 +136,9 @@ def _stopped(e):
 _usb = _drive()
 _tidy()
 _code = _system()
-del check_if_button_pressed_on_boot, lock, _drive, _tidy, _system, _stack
+# (check_if_button_pressed_on_boot stays: the loop that matrixbox.app/flash adds at the end of
+# this file calls it. That loop is reached again when this file ends, see below.)
+del lock, _drive, _tidy, _system, _stack
 
 
 #try: clearscreen(True)
@@ -142,4 +147,7 @@ del check_if_button_pressed_on_boot, lock, _drive, _tidy, _system, _stack
 
 if _code:
     try: exec(_code, globals())
+    # main.py ended this run itself: the board found no WiFi at its start (since system 1.095).
+    # Nothing is wrong and nothing goes to the log; CircuitPython starts main.py next, with USB.
+    except SystemExit: pass
     except BaseException as _e: _stopped(_e)
