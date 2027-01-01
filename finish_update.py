@@ -168,9 +168,13 @@ def _fetch(pool, ctx, base, path, size):
   raise OSError("no room for " + path)
 
 
- try: microcontroller.cpu.frequency = 160000000
+
+ try: microcontroller.cpu.frequency = 240000000
  except: pass
- data = _get(pool, ctx, base + path)
+ try: data = _get(pool, ctx, base + path)
+ finally:
+  try: microcontroller.cpu.frequency = 160000000
+  except: pass
  if size >= 0 and len(data) != size: raise OSError(path + ": " + str(len(data)) + " of " + str(size) + " bytes")
  target = path + ".new" if staged else path
  try:
