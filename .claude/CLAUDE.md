@@ -20,8 +20,9 @@ This public repo is the MatrixBOX system: what customers' boards run (CircuitPyt
   XS or 2X, which have little free flash), and keep the board reachable if something fails.
 - Every board size works: XS 64x32, X 128x32, 2X 128x64, XL 192x32. Two board types: S3-Zero (4 MB
   flash) and N16R8 (16 MB).
-- CircuitPython limits (see `system_prompt.md`): no `str.isalnum`, no `rsplit`, no tuple argument to
-  `startswith`/`endswith`, no `hashlib`.
+- CircuitPython limits (see `system_prompt.md`): no `str.isalnum`. Do not count on `hashlib`: it is in
+  the 10.1.4 build tested on an S3-Zero, other builds are not checked. (`rsplit` and a tuple argument
+  to `startswith`/`endswith` work there, and the system uses them.)
 - Never write a UTF-8 byte-order mark into a board file (the board stops booting). Keep a file's
   existing line endings; check the diff size before committing.
 - Apps live in `MatrixBOX-dev/matrixbox-apps` and shared fonts in `MatrixBOX-dev/matrixbox-fonts`,
