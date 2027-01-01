@@ -75,6 +75,8 @@ function _busyWait(url,btn){
         // Install in two steps: the download, then the write (the ring turns through both). A failed download is
         // already shown on the display, so the page only goes back to the list.
         fetch(url+sep+'phase=download',{method:"POST"}).then(function(r){return r.text()}).then(function(t){
+            // "restart": the board's memory was too full for a download. It restarts and installs by itself.
+            if(t==='restart'){w.remove();_waitInstall();return}
             if(t!=='ready'){w.remove();if(window._pf)_pf();done();return}
             // "written" only when every file was written. Otherwise (storage full, a file that could not
             // be written) the board has said why: back to the list, and no question about a restart.
@@ -85,6 +87,22 @@ function _busyWait(url,btn){
         }).catch(fail);
     }
     if(window._whenHome)_whenHome(act,fail,function(a){w.textContent='Closing '+a+'...'});else act('');}
+// The board restarts, installs by itself (lib/updater.py) and, after a system update, restarts once more.
+// The page waits until the board is back and no longer updating, then loads again.
+function _waitInstall(){
+    var b=document.createElement('div');
+    b.style.cssText='position:fixed;top:52px;left:0;right:0;background:#ff8a1f;color:#000;text-align:center;font-weight:700;font-size:.86rem;padding:10px;z-index:200';
+    b.textContent='The board restarts to free memory, then installs by itself. This page reloads when it is done.';
+    document.body.appendChild(b);
+    var n=0,back=false,idle=0;
+    function again(){if(++n>=200)location.reload();else setTimeout(p,2000)}
+    function p(){_state().then(function(s){
+        if(s.boot!==_BOOT)back=true;
+        if(back&&!s.updating&&!s.restart){if(++idle>=3){location.reload();return}}else idle=0;
+        again();
+    },function(){idle=0;again()})}
+    setTimeout(p,3000);
+}
 function installthirdparty(app,e){_busyWait("/?install="+encodeURIComponent(app)+"&third_party=1",e.currentTarget)}
 function _sdIcon(v){
     var e=v.emoji||'',i=v.icon,n;

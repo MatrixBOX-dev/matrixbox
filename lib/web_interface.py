@@ -852,6 +852,11 @@ def webinterface_post(request):
  if "install" in request.params and request.params.get("phase") in ("download", "write"):
   try:
    if request.params["phase"] == "download":
+
+
+    if request.params.get("third_party") != "1" and installer.low_memory():
+     import updater
+     if updater.defer(request.params["install"]): return (200, {}, "restart")
     return (200, {}, "ready" if stage_install(request.params["install"], request.params.get("third_party") == "1") else "failed")
    _done = commit_install(request.params["install"])
 

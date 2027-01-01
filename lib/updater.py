@@ -101,6 +101,21 @@ lst.get("apps_sha"), lst.get("apps_branch") or "main")
  return _json({"ok": True, "total": len(items)})
 
 
+def defer(item):
+
+
+
+ global _plan
+ if busy(): return False
+ _plan = {"items": [str(item)], "now": "", "done": [], "failed": [], "total": 1, "rerun": "", "error": "", "mem": 1}
+ _save(_plan)
+ if _read() is None:
+  _plan = None
+  return False
+ load_settings.restart_pending = True
+ return True
+
+
 def _catalogue():
 
 
@@ -129,6 +144,14 @@ def tick():
  if not wifi.radio.connected: return
  import gc, installer
  p = _plan
+ if not p.get("mem") and installer.low_memory():
+
+
+  p["mem"] = 1
+  _save(p)
+  if _read() is not None:
+   load_settings.restart_pending = True
+   return
  item = p["items"].pop(0)
  p["now"] = item
  _save(p)
