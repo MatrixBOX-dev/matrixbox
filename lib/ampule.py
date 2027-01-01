@@ -160,6 +160,7 @@ def __read_request(client):
 # power at WiFi power 17 and 18, with the screen dimmed by the power guard; with the panel
 # off the same page went through. So on those boards only, the panel is off while a big
 # answer is sent. Small answers (the terminal, the status polls) never cut the power.
+TIDY_OVER = 16384       # answers over this many bytes are followed by a tidy-up of the memory (see listen)
 BLANK_OVER = 8192       # answers over this many bytes are sent with the panel off
 BLANK_AFTER_S = 0.3     # the radio still sends what is buffered when send() returns
 
@@ -294,7 +295,22 @@ def listen(socket):
                 if request.method != "GET" or request.params: raise
                 gc.collect()
                 status, headers, body = route["func"](request, *args)
+            big = isinstance(body, (str, bytes)) and len(body) > TIDY_OVER
+            if isinstance(body, str):
+                # The text of the page is let go as soon as its bytes are made: both are the
+                # size of the page, and the text was kept here until the page was sent.
+                try: body = body.encode("utf-8")
+                except MemoryError:
+                    gc.collect()
+                    body = body.encode("utf-8")
             __send_response(client, status, headers, body)
+            if big:
+                # After a big page the memory is tidied at once (since system 1.100). Building
+                # it can make Python take a second block of memory, which leaves too little
+                # for secure connections (https); a tidy-up right away gives that block back
+                # before anything that stays is made in it. (About 0.2 s, after big pages only.)
+                body = request = None
+                gc.collect()
         else:
             #__send_response(client, 404, {}, "Not found") # 2026-09-06 Trying to fix web-UI bug 
             #__send_response(client, 200, {}, """<meta http-equiv="refresh" content="0; url=../" />""")
