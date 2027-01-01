@@ -133,6 +133,7 @@ def _bootstrapper_urls(app):
 
 
 
+
 _staged = {}
 
 
@@ -148,9 +149,48 @@ def _install_dir(app, third_party=False):
 
 
 def _leave_download():
+
+
  try: microcontroller.cpu.frequency = 160000000
  except: pass
  os.chdir("/")
+
+
+BATCH = 120000
+MEM_MIN = 200000
+LEFT_FILE = "/update_left.json"
+
+
+def low_memory():
+
+
+
+
+
+ try:
+  import espidf
+  gc.collect()
+  return espidf.heap_caps_get_largest_free_block() < MEM_MIN
+ except Exception as e:
+  print("memory check:", e)
+  return False
+
+
+def _stop_install(app, app_path, short, why):
+
+
+ pprint(short, color="white", line=-1, _refresh=True)
+ load_settings.notify(why, "error")
+ load_settings.log_error(why)
+ time.sleep(2)
+ _drop_empty_folder(app, app_path)
+ _leave_download()
+ _back_to_home_screen()
+ return None
+
+
+def _blocks(size, bs):
+ return (size + bs - 1) // bs
 
 
 def _download(app, third_party=False, _retried=False, _slim=True):
@@ -158,7 +198,26 @@ def _download(app, third_party=False, _retried=False, _slim=True):
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
  if app == "system": app = "/"
+ _name = "system" if app == "/" else str(app)
+ os.chdir("/")
+ clearscreen(False)
+ if low_memory():
+  return _stop_install(app, None, "Restart first", "Install of " + _name + " stopped: the board's memory is too full for a download. "
+"Nothing was changed. Restart the board and try again.")
  _ext_prefix = ""
  if third_party:
   _ext_raw, _ext_files, _ext_prefix = _third_party_bootstrapper_urls(app)
@@ -168,136 +227,102 @@ def _download(app, third_party=False, _retried=False, _slim=True):
  applist = load_settings.latest_available_apps
  _files = _ext_files if _ext_files is not None else applist.get(app, [])
  no_of_files = len(_files)
- print("Applist: ", applist, " Files: ", no_of_files)
- os.chdir("/")
+ print("Files: ", no_of_files)
  app_path = "/"
+ _made = None
  if app != "/":
   app_path = _install_dir(app, third_party)
-  try: load_settings.make_dirs(app_path)
-  except Exception as e: print("install folder:", e)
-  try: os.chdir(app_path)
-  except: pass
+  try: os.stat(app_path)
+  except OSError: _made = app_path
  from load_screen import window
-
-
-
-
- try: microcontroller.cpu.frequency = 240000000
- except: pass
- clearscreen(False)
- downloads = []
  dist = _system_dist() if app == "/" and _slim else None
  gc.collect()
  window.fill(0)
+ items = []
+ have = {}
  for x, file in enumerate(_files):
-  if "/" in file:
-   parts = file.split("/")[:-1]
-   path = ""
-   for part in parts:
-    path = path + "/" + part if path else part
-
-
-    try: os.stat(path)
-    except OSError:
-     try: os.mkdir(path)
-     except: pass
-  print("File: ", file)
-  _draw_progress(x, no_of_files, file)
   _url = (_ext_raw + _ext_prefix + file) if _ext_raw else ((apps_base() + app + "/" + file) if app != "/" else (repo_base() + file))
-  if dist and file in dist[1]: _url = dist[0] + file
-  resp = requests.get(_url)
-  print(resp.status_code)
-  if dist and file in dist[1] and resp.status_code != 200:
-
-
-   try: resp.close()
-   except: pass
-   downloads = None
-   gc.collect()
-   _leave_download()
-   return _download(app, third_party, _retried, _slim=False)
+  _in_dist = bool(dist and file in dist[1])
+  if _in_dist: _url = dist[0] + file
+  _is_ver = _is_version_file(file)
+  if _in_dist and not _is_ver:
+   items.append((file, _url, dist[1][file]))
+   continue
+  _draw_progress(x, no_of_files, file, label="checking")
+  resp = requests.get(_url) if _is_ver else requests.head(_url)
+  print(file, resp.status_code)
   if resp.status_code != 200:
-   _draw_progress(x + 1, no_of_files, file, True)
+   _status = resp.status_code
    try: resp.close()
    except: pass
+   if _in_dist:
+
+
+    return _download(app, third_party, _retried, _slim=False)
 
 
 
-   if resp.status_code == 404 and not _retried and _ext_files is None:
-    downloads = None
-    gc.collect()
+   if _status == 404 and not _retried and _ext_files is None:
     pprint("Updating file list", color="white", line=-1, _refresh=True)
     _fresh = get_updates(force=True)
     if _fresh and _fresh.get(app, []) != _files:
      load_settings.latest_available_apps = _fresh
-     _leave_download()
      return _download(app, third_party, _retried=True)
-   pprint("Failed", color="white", line=-1, _refresh=True)
-   _why = "Install of " + ("system" if app == "/" else str(app)) + " failed: " + file + " (http " + str(resp.status_code) + ")"
-   load_settings.notify(_why, "error")
-   load_settings.log_error(_why)
-   time.sleep(2)
-   _leave_download()
-   _back_to_home_screen()
-   return None
+   _draw_progress(x + 1, no_of_files, file, True, label="checking")
+   return _stop_install(app, None, "Failed", "Install of " + _name + " failed: " + file + " (http " + str(_status) + ")")
+  if _is_ver:
 
-
-  data = _get_pieces(resp)
-  if dist and file in dist[1] and _size(data) != dist[1][file]:
-   print("slim system: " + file + " has another size than dist.json says")
-   downloads = data = None
-   gc.collect()
-   _leave_download()
-   return _download(app, third_party, _retried, _slim=False)
-  if "/" not in file and file[0:1] == "v" and file[1:2].isdigit():
-   data = [_latest_notes_only(file, _text(data)).encode("utf-8")]
-  downloads.append((file, data))
-  data = None
-  gc.collect()
-  _draw_progress(x + 1, no_of_files, file)
- os.chdir("/")
- gc.collect()
+   data = [_latest_notes_only(file, _text(_get_pieces(resp))).encode("utf-8")]
+   have[file] = data
+   items.append((file, _url, _size(data)))
+   data = None
+  else:
+   try: _len = int(resp.headers.get("content-length"))
+   except (TypeError, ValueError): _len = -1
+   try: resp.close()
+   except: pass
+   items.append((file, _url, _len))
+ fonts = []
  if app != "/":
 
-  needs, fonts = _requirements(downloads)
-  have = _system_version()
-  if needs and have and _ver_num(needs) > _ver_num(have):
-   downloads = None
-   gc.collect()
-   pprint("Update system", color="white", line=-1, _refresh=True)
-   _why = str(app) + " needs system v" + needs + " (this board has v" + have + "). Update the system first, then install " + str(app) + "."
-   load_settings.notify(_why, "error")
-   load_settings.log_error(_why)
-   time.sleep(2)
-   _leave_download()
-   _back_to_home_screen()
-   return None
+  needs, fonts = _requirements([(f, have[f]) for f in have])
+  have_sys = _system_version()
+  if needs and have_sys and _ver_num(needs) > _ver_num(have_sys):
+   return _stop_install(app, None, "Update system", str(app) + " needs system v" + needs + " (this board has v" + have_sys
++ "). Update the system first, then install " + str(app) + ".")
   for x, name in enumerate(fonts):
    fname = "font_" + name + ".py"
    _draw_progress(x, len(fonts), fname, label="fonts")
-   resp = requests.get(fonts_base() + fname)
-   ok = resp.status_code == 200
-   if ok: downloads.append((load_settings.FONTS_DIR + "/" + fname, _get_pieces(resp)))
+   resp = requests.head(fonts_base() + fname)
    _status = resp.status_code
-   resp.close()
-   gc.collect()
-   if not ok:
-    downloads = None
-    gc.collect()
+   try: _len = int(resp.headers.get("content-length"))
+   except (TypeError, ValueError): _len = -1
+   try: resp.close()
+   except: pass
+   if _status != 200:
     _draw_progress(x + 1, len(fonts), fname, True, label="fonts")
-    pprint("Failed", color="white", line=-1, _refresh=True)
-    _why = "Install of " + str(app) + " failed: font " + fname + " (http " + str(_status) + ")"
-    load_settings.notify(_why, "error")
-    load_settings.log_error(_why)
-    time.sleep(2)
-    _leave_download()
-    _back_to_home_screen()
-    return None
-   _draw_progress(x + 1, len(fonts), fname, label="fonts")
- else:
-  fonts = []
- _leave_download()
- return {"app": app, "downloads": downloads, "ext_raw": _ext_raw, "dir": app_path, "fonts": fonts}
+    return _stop_install(app, None, "Failed", "Install of " + str(app) + " failed: font " + fname + " (http " + str(_status) + ")")
+   items.append((load_settings.FONTS_DIR + "/" + fname, fonts_base() + fname, _len))
+
+
+
+ try:
+  bs = os.statvfs("/")[0] or 512
+  _need = 4 * bs
+  for name, _url, size in items:
+   path = name if name[0:1] == "/" else (app_path if app_path != "/" else "") + "/" + name
+   try: old = os.stat(path)[6]
+   except OSError: old = 0
+   _need += max(0, _blocks(max(size, 0), bs) - _blocks(old, bs)) * bs
+  _free = _free_space()
+ except Exception as e:
+  print("space check:", e); _need, _free = 0, 1
+ if _need > _free:
+  return _stop_install(app, None, "Storage full", "Install of " + _name + " stopped: not enough storage (" + _fmt_size(_need) + " needed, "
++ _fmt_size(_free) + " free). Nothing was changed. Delete an app or a downloaded skin and try again.")
+ gc.collect()
+ return {"app": app, "items": items, "have": have, "ext_raw": _ext_raw, "dir": app_path, "fonts": fonts, "made": _made,
+"base": dist[0] if dist else (repo_base() if app == "/" else "")}
 
 
 def _ver_num(v):
@@ -478,79 +503,154 @@ def _write_order(downloads):
  return sorted(downloads, key=_rank)
 
 
+def _batches(items):
+
+ out, group, total = [], [], 0
+ for it in items:
+  size = max(it[2], 0)
+  if group and total + size > BATCH:
+   out.append(group); group, total = [], 0
+  group.append(it); total += size
+ if group: out.append(group)
+ return out
+
+
+def _save_left(st, left):
+
+
+
+
+ raw = "https://raw.githubusercontent.com/"
+ base = st.get("base") or ""
+ if not base.startswith(raw): return
+ try:
+  with open(LEFT_FILE, "w") as f:
+   f.write(json.dumps({"base": base[len(raw):], "files": {it[0]: it[2] for it in st["items"]}, "left": left}))
+ except Exception as e:
+  print("update list:", e)
+
+
 def _write(st):
 
 
 
+
+
+
+
+
  app = st["app"]
- downloads = st["downloads"]
+ _name = "system" if app == "/" else str(app)
  _ext_raw = st["ext_raw"]
  app_path = st.get("dir") or "/"
- error_color = "green"
+ have = st.get("have") or {}
+ ok = True
+ written = 0
  from load_screen import window
  try:
-  try: microcontroller.cpu.frequency = 160000000
-  except: pass
+  import patches
+ except Exception: patches = None
+ try:
   os.chdir("/")
   if app != "/":
+   try: load_settings.make_dirs(app_path)
+   except Exception as e: print("install folder:", e)
    try: os.chdir(app_path)
    except: pass
   window.fill(0)
-  display.refresh()
-
-
-  try: _need, _free = _space_needed(downloads), _free_space()
-  except Exception as e:
-   print("space check:", e); _need, _free = 0, 1
-  if _need > _free:
-   downloads = None
-   gc.collect()
-   pprint("Storage full", color="white", line=-1, _refresh=True)
-   _why = ("Install of " + ("system" if app == "/" else str(app)) + " stopped: not enough storage (" + _fmt_size(_need) + " needed, "
-+ _fmt_size(_free) + " free). Nothing was changed. Delete an app or a downloaded skin and try again.")
-   load_settings.notify(_why, "error")
-   load_settings.log_error(_why)
-   time.sleep(2)
-   _drop_empty_folder(app, app_path)
-   _back_to_home_screen()
-   return False
-  if any(str(d[0]).startswith(load_settings.FONTS_DIR + "/") for d in downloads):
+  items = _write_order(st["items"])
+  total = len(items)
+  if any(it[0].startswith(load_settings.FONTS_DIR + "/") for it in items):
    try: load_settings.make_dirs(load_settings.FONTS_DIR)
    except Exception as e: print("fonts folder:", e)
-  gc.collect()
-  downloads = _write_order(downloads)
-  for fname, data in downloads:
+  for it in items:
+   if "/" in it[0] and it[0][0] != "/":
+    path = ""
+    for part in it[0].split("/")[:-1]:
+     path = path + "/" + part if path else part
 
 
-   if error_color == "red" and _is_version_file(fname): continue
-   if str(fname).startswith(load_settings.FONTS_DIR + "/") and _same_file(str(fname), data): continue
-   try:
-    with open(str(fname), "wb") as f:
-     for piece in data: f.write(piece)
-   except Exception as e:
-    error_color = "red"
-    _why = "Install: could not write " + str(fname) + " (" + str(e) + ")"
-    load_settings.notify(_why, "error")
-    load_settings.log_error(_why)
+     try: os.stat(path)
+     except OSError:
+      try: os.mkdir(path)
+      except: pass
+  left = [it[0] for it in items]
+  if app == "/": _save_left(st, left)
+  done = 0
+  for group in _batches(items):
    gc.collect()
-  downloads = None
+   if patches: patches.release()
+   data = []
+   for name, url, size in group:
+    _draw_progress(done + len(data), total, name)
+    if name in have:
+     data.append((name, have.pop(name)))
+     continue
+    resp = requests.get(url)
+    if resp.status_code != 200:
+     _status = resp.status_code
+     try: resp.close()
+     except: pass
+     raise OSError(name + " (http " + str(_status) + ")")
+    pieces = _get_pieces(resp)
+    if size >= 0 and _size(pieces) != size:
+     raise OSError(name + ": " + str(_size(pieces)) + " of " + str(size) + " bytes")
+    data.append((name, pieces))
+    pieces = None
+   for name, pieces in data:
+
+
+    if not ok and _is_version_file(name): continue
+    if name.startswith(load_settings.FONTS_DIR + "/") and _same_file(name, pieces): continue
+    try:
+     with open(name, "wb") as f:
+      for piece in pieces: f.write(piece)
+     written += 1
+    except Exception as e:
+     ok = False
+     _why = "Install: could not write " + name + " (" + str(e) + ")"
+     load_settings.notify(_why, "error")
+     load_settings.log_error(_why)
+   done += len(group)
+   left = left[len(group):]
+   if app == "/" and ok and left: _save_left(st, left)
+   data = None
   gc.collect()
-  ok = error_color != "red"
+  if patches: patches.release()
+  _draw_progress(total, total, items[-1][0] if items else "")
 
 
   if ok and app != "/":
    for name in st.get("fonts", []):
     try: os.remove(app_path + "/font_" + name + ".py")
     except OSError: pass
+ except Exception as e:
+
+
+
+  ok = False
+  _why = "Install of " + _name + " stopped: " + type(e).__name__ + " " + str(e) + ". "
+  if not written: _why += "Nothing was changed."
+  elif app == "/": _why += "Restart the board: it fetches the files that are left when it starts."
+  else: _why += "Install it again."
+  pprint("Failed", color="white", line=-1, _refresh=True)
+  load_settings.notify(_why[:200], "error")
+  load_settings.log_error(_why)
+  time.sleep(2)
+  if app == "/" and not written:
+   try: os.remove(LEFT_FILE)
+   except OSError: pass
  finally:
-  try: microcontroller.cpu.frequency = 160000000
-  except: pass
-  os.chdir("/")
+  _leave_download()
  if not ok:
 
 
+  if not written and st.get("made"): _drop_empty_folder(app, st["made"])
   _back_to_home_screen()
   return False
+ if app == "/":
+  try: os.remove(LEFT_FILE)
+  except OSError: pass
  _finish(app, _ext_raw, app_path)
  return True
 

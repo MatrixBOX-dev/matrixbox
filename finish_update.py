@@ -13,7 +13,14 @@
 
 
 
+
+
+
+
+
 import os, microcontroller
+
+_LEFT = "update_left.json"
 
 _ROOT = "/"
 _HOST = "raw.githubusercontent.com"
@@ -44,13 +51,28 @@ def _remove(path):
  except OSError: pass
 
 
+def _left():
+
+
+ try:
+  import json
+  with open(_ROOT + _LEFT) as f: d = json.load(f)
+  base, files, left = d["base"], d["files"], d["left"]
+  if not (isinstance(base, str) and base and isinstance(files, dict) and isinstance(left, list)): return None
+  return base, files, [p for p in left if p in files]
+ except Exception:
+  return None
+
+
 def needed():
 
 
 
 
 
+
  try:
+  if _size(_LEFT) >= 0: return True
   if len(_versions()) < 2: return False
   if _free() < 16384: return True
   for folder in ("", "lib/"):
@@ -146,13 +168,10 @@ def _fetch(pool, ctx, base, path, size):
   raise OSError("no room for " + path)
 
 
- try: microcontroller.cpu.frequency = 240000000
+ try: microcontroller.cpu.frequency = 160000000
  except: pass
- try: data = _get(pool, ctx, base + path)
- finally:
-  try: microcontroller.cpu.frequency = 160000000
-  except: pass
- if len(data) != size: raise OSError(path + ": " + str(len(data)) + " of " + str(size) + " bytes")
+ data = _get(pool, ctx, base + path)
+ if size >= 0 and len(data) != size: raise OSError(path + ": " + str(len(data)) + " of " + str(size) + " bytes")
  target = path + ".new" if staged else path
  try:
   with open(_ROOT + target, "wb") as f: f.write(data)
@@ -178,6 +197,8 @@ def run(reason="the last update was cut off"):
  start = "https://" + _HOST + "/"
  if url[:len(start)] != start: return _stop("the system comes from another address")
  base = "/".join(url[len(start):].split("/")[:2]) + "/" + _BRANCH + "/"
+ left = _left()
+ if left is None and _size(_LEFT) >= 0: _remove(_LEFT)
  _say("Finishing", "update")
 
 
@@ -194,19 +215,31 @@ def run(reason="the last update was cut off"):
   pool, ctx = socketpool.SocketPool(wifi.radio), ssl.create_default_context()
  except Exception as e:
   return _stop("no WiFi (" + str(e) + ")")
- try:
-  files = json.loads(_get(pool, ctx, base + "dist.json").decode())["files"]
- except Exception as e:
-  return _stop("the list of files could not be read (" + str(e) + ")")
+ if left:
 
- files = {p: files[p] for p in files
+
+
+  base, sizes, names = left
+  files = {p: (-1 if p[0:1] == "v" and p[1:2].isdigit() and "/" not in p else sizes[p]) for p in names}
+  todo = sorted((("/" not in p and p[0:1] == "v" and p[1:2].isdigit()), p) for p in names)
+  if not todo:
+   _remove(_LEFT)
+   print("finish_update: nothing was left")
+   return False
+ else:
+  try:
+   files = json.loads(_get(pool, ctx, base + "dist.json").decode())["files"]
+  except Exception as e:
+   return _stop("the list of files could not be read (" + str(e) + ")")
+
+  files = {p: files[p] for p in files
 if ("/" not in p or p[:4] == "lib/") and p not in ("README.md", "LICENSE.md")}
- if not [p for p in files if p[0:1] == "v" and p[1:2].isdigit()]:
-  return _stop("the list of files has no version file")
- todo = sorted((files[p] - max(_size(p), 0), p) for p in files if _size(p) != files[p])
- if not todo:
-  print("finish_update: every file is whole")
-  return False
+  if not [p for p in files if p[0:1] == "v" and p[1:2].isdigit()]:
+   return _stop("the list of files has no version file")
+  todo = sorted((files[p] - max(_size(p), 0), p) for p in files if _size(p) != files[p])
+  if not todo:
+   print("finish_update: every file is whole")
+   return False
  for i, (grows, path) in enumerate(todo):
   _say("Finishing", "update " + str(i + 1) + "/" + str(len(todo)))
   print("finish_update:", path, files[path])
@@ -218,10 +251,16 @@ if ("/" not in p or p[:4] == "lib/") and p not in ("README.md", "LICENSE.md")}
     print("finish_update:", e)
     if attempt == 3: return _stop(str(e))
  for p in files:
-  if _size(p) != files[p]: return _stop(p + " has the wrong size")
+  if files[p] >= 0 and _size(p) != files[p]: return _stop(p + " has the wrong size")
 
- for n in _versions():
-  if n not in files: _remove(n)
+ if left:
+  _remove(_LEFT)
+  new = [p for p in left[1] if "/" not in p and p[0:1] == "v" and p[1:2].isdigit()]
+  for n in _versions():
+   if new and n not in new: _remove(n)
+ else:
+  for n in _versions():
+   if n not in files: _remove(n)
  _close()
  _say("Update done", "Restarting")
  microcontroller.reset()
