@@ -100,9 +100,6 @@ def _stack():
 
 
 
-
-
-
 def _system():
 
  if _usb: return None
@@ -136,9 +133,7 @@ def _stopped(e):
 _usb = _drive()
 _tidy()
 _code = _system()
-
-
-del lock, _drive, _tidy, _system, _stack
+del check_if_button_pressed_on_boot, lock, _drive, _tidy, _system, _stack
 
 
 
@@ -147,7 +142,4 @@ del lock, _drive, _tidy, _system, _stack
 
 if _code:
  try: exec(_code, globals())
-
-
- except SystemExit: pass
  except BaseException as _e: _stopped(_e)

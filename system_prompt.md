@@ -18,10 +18,8 @@ IMPORTANT: No subprocess, no pip, no shell. Only CircuitPython stdlib + bundled 
 == REMOTE ACCESS ==
 The web file manager (/system/fm) is the way to move files from a PC. The /repl endpoint is also served: POST base64-encoded Python source, and it returns {"ok": bool, "output": base64}.
 
-USB (drive and serial console): on a normal start with WiFi the board is not a USB device. Since system 1.090
+USB (drive and serial console): on a normal start the board is not a USB device. Since system 1.090
 boot.py starts the system itself, and CircuitPython's USB never starts.
-  A board that finds no WiFi network at its start is a USB device (since system 1.095): the serial console is
-  on USB and the board can write its own files. That is what "WiFi over USB cable" on matrixbox.app/setup uses.
   To get USB: hold the button while the board starts. The display says "Unlocked drive", and the drive
   and the serial console (115200 baud) are on USB. In that start the board cannot write its own files.
   In the serial console, press Ctrl+C 2-3 times to interrupt the running program and drop into the CircuitPython REPL.

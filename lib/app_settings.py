@@ -61,6 +61,12 @@
 
 
 
+
+
+
+
+
+
 import json, os
 import ampule, load_settings
 
@@ -459,6 +465,27 @@ def _file(request):
  ctype = {"gif": "image/gif", "png": "image/png", "jpg": "image/jpeg", "json": "application/json",
 "txt": "text/plain"}.get(path.rsplit(".", 1)[-1].lower(), "application/octet-stream")
  return (200, {"Content-Type": ctype, "Cache-Control": "no-store"}, data)
+
+
+
+@ampule.route("/system/message", method="POST")
+def _message(request):
+ if not paired(request): return _not_paired()
+ body = _body(request)
+ import sys
+ m = sys.modules.get("message")
+ if body.get("clear"):
+  return _json({"ok": True, "shown": False, "cleared": bool(m and m.clear())})
+ text = body.get("text")
+ if not isinstance(text, str) or not text.strip(): return _fail("Send {\"text\": ..} or {\"clear\": true}")
+ try:
+  if m is None:
+   import message as m, patches
+   patches.message = m
+  shown, seconds, pages = m.show(text, body.get("seconds", 10), body.get("colour") or body.get("color"))
+ except Exception as e:
+  return _fail("Could not show the message: " + str(e), 500)
+ return _json({"ok": True, "shown": shown, "seconds": seconds, "pages": pages})
 
 
 
