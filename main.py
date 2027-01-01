@@ -547,6 +547,14 @@ except Exception as e:
  ble_setup = None
 wlan.connect_to_network()
 
+
+
+
+
+
+
+if not wifi.radio.connected and globals().get("_code"): raise SystemExit
+
 if not wifi.radio.connected and not autostart: setup_open = True
 
 while 1:
