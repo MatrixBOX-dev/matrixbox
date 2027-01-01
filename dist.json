@@ -1,7 +1,7 @@
 {
  "files": {
   ".claude/CLAUDE.md": 1827,
-  "boot.py": 2753,
+  "boot.py": 2752,
   "finish_update.py": 5651,
   "lib/adafruit_connection_manager.py": 7772,
   "lib/adafruit_requests.py": 16533,
@@ -31,11 +31,11 @@
   "lib/web_components.py": 5487,
   "lib/web_interface.py": 70962,
   "lib/wlan.py": 21142,
-  "main.py": 15388,
+  "main.py": 15468,
   "repository.txt": 575,
   "safemode.py": 962,
-  "system_prompt.md": 13414,
-  "v1.094": 32917
+  "system_prompt.md": 13646,
+  "v1.095": 33241
  },
- "source": "592a96577c93c5bde2fa716c9ee8a06ee240e8be"
+ "source": "d25ffdeee715c2cfc941a189c8fb367fb49b6143"
 }
