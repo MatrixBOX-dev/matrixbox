@@ -1,6 +1,6 @@
 {
  "files": {
-  ".claude/CLAUDE.md": 1827,
+  ".claude/CLAUDE.md": 2115,
   "boot.py": 2894,
   "docs/local-api.md": 6325,
   "finish_update.py": 6694,
@@ -39,5 +39,5 @@
   "system_prompt.md": 13646,
   "v1.101": 36260
  },
- "source": "cfa351abf420d7f64e676df19fb1778327f704a6"
+ "source": "4cf0a19e2f94591d9c2b1f4a1de1b6e779306f7d"
 }
