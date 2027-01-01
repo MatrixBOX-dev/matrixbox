@@ -34,11 +34,6 @@ def _led_toggle():
 
  if _schedule and _schedule.wake(): return False
 
- try:
-  _m = sys.modules.get("message")
-  if _m: _m.clear(False)
- except Exception as e: print("message:", e)
-
  if not load_settings.led_off and load_settings.wake_app(): return False
  load_settings.led_off = not load_settings.led_off
  load_screen.display.root_group.hidden = load_settings.led_off
@@ -1040,7 +1035,6 @@ def power_check(request):
 @ampule.route("/system/brightness", method='POST')
 def set_brightness(request):
 
- v = None
  try:
   br = sys.modules["brightness"]
   v = max(1, min(br.cap, int(request.params["v"])))
@@ -1049,7 +1043,7 @@ def set_brightness(request):
    settings["brightness"] = v
    _save_or_warn()
  except Exception as e: print("brightness:", e)
- return (200, {}, "" if v is None else str(v))
+ return (200, {}, "")
 
 @ampule.route("/system/color_correct", method='POST')
 def color_correct(request):
@@ -1361,9 +1355,6 @@ def _f_third_party_readme(request):
   return (503, {"Content-Type": "text/plain; charset=utf-8"}, "Notice could not be loaded.")
  return (200, {"Content-Type": "text/plain; charset=utf-8"}, readme)
 
-try: _SYSTEM_VERSION = load_settings.newest_version("/") or ""
-except Exception: _SYSTEM_VERSION = ""
-
 
 
 @ampule.route("/system/state")
@@ -1384,20 +1375,11 @@ def _system_state(request):
   host = ip = bid = ""
 
 
-
- try: phones = len([p for p in sys.modules["app_settings"]._phones() if p.get("kind", "phone") == "phone"])
+ try: phones = len(sys.modules["app_settings"]._phones())
  except Exception: phones = None
  try: updating = sys.modules["updater"].busy()
  except Exception: updating = False
-
-
- bright, bright_max = _brightness()
- try: rssi = wifi.radio.ap_info.rssi
- except Exception: rssi = None
- try: msg = sys.modules["message"].showing()
- except Exception: msg = False
  return (200, {"Content-Type": "application/json"}, json.dumps({
-"version": _SYSTEM_VERSION, "brightness": bright, "brightness_max": bright_max, "rssi": rssi, "message": msg,
 "app": a, "rerun": rerun, "boot": _BOOT_ID,
 "restart": bool(getattr(load_settings, "restart_pending", False)),
 "reboot_required": _reboot_required(),
@@ -1486,13 +1468,8 @@ def _system_reset(request):
 
 @ampule.route('/system/led', method='POST')
 def led_toggle(request):
-
-
- want = request.params.get("on") if request.params else None
- if want in ("0", "1") and _led_is_off() == (want == "0"):
-  return (200, {"Content-Type": "application/json"}, json.dumps({"off": want == "0"}))
  off = _led_toggle()
- return (200, {"Content-Type": "application/json"}, json.dumps({"off": off}))
+ return (200, {}, json.dumps({"off": off}))
 
 
 
