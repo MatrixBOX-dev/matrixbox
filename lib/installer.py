@@ -157,6 +157,7 @@ def _leave_download():
 
 BATCH = 120000
 MEM_MIN = 65536
+TLS_MEM = 262144
 LEFT_FILE = "/update_left.json"
 
 
@@ -185,7 +186,22 @@ def low_memory():
   return True
  except Exception as e:
   print("memory check:", e)
+  return _tls_short(e)
  return False
+
+
+def _tls_short(e):
+
+
+
+
+
+ try:
+  import espidf
+  return isinstance(e, OSError) and bool(e.errno) and e.errno <= -4096 and espidf.heap_caps_get_free_size() < TLS_MEM
+ except Exception as x:
+  print("memory check:", x)
+  return False
 
 
 def _stop_install(app, app_path, short, why):
