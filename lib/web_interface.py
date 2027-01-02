@@ -859,8 +859,17 @@ def webinterface_post(request):
  global settings
  print("POSTED! ", request.params)
 
- if "install" in request.params and request.params.get("phase") in ("download", "write"):
+
+
+
+ if "install" in request.params and request.params.get("phase") in ("start", "download", "write"):
   try:
+   if request.params["phase"] == "start":
+    import updater, wifi
+    if not wifi.radio.connected:
+     load_settings.notify("The board has no WiFi: nothing was installed", "error")
+     return (200, {}, "failed")
+    return (200, {}, updater.start(request.params["install"], request.params.get("third_party") == "1"))
    if request.params["phase"] == "download":
 
 

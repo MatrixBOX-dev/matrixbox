@@ -15,12 +15,16 @@
 
 
 
+
+
+
 import json, os, time
 import ampule, load_settings
 
 _FILE = "/update_plan.json"
 _plan = None
 _list_used = False
+_not_before = 0
 
 
 def _read():
@@ -61,7 +65,7 @@ def _status():
  p = _plan or {}
  return {"ok": True, "busy": busy(), "items": p.get("items", []), "now": p.get("now", ""),
 "done": p.get("done", []), "failed": p.get("failed", []), "total": p.get("total", 0),
-"rerun": p.get("rerun", ""), "error": p.get("error", "")}
+"rerun": p.get("rerun", ""), "error": p.get("error", ""), "mem": bool(p.get("mem"))}
 
 
 @ampule.route("/system/update")
@@ -99,6 +103,21 @@ lst.get("apps_sha"), lst.get("apps_branch") or "main")
  load_settings.run_next = None
  if app_settings._running(): app_settings._close_running()
  return _json({"ok": True, "total": len(items)})
+
+
+def start(item, third_party=False):
+
+
+
+
+ global _plan, _not_before
+ if busy(): return "busy"
+ item = "system" if item == "/" else str(item)
+
+ _plan = {"items": [item], "now": "", "done": [], "failed": [], "total": 1, "rerun": "", "error": "",
+"page": 1, "third": 1 if third_party else 0}
+ _not_before = time.monotonic() + 0.5
+ return "started"
 
 
 def defer(item):
@@ -142,6 +161,7 @@ def tick():
  if not busy() or load_settings.app_running: return
  import wifi
  if not wifi.radio.connected: return
+ if time.monotonic() < _not_before: return
  import gc, installer
  p = _plan
  if not p.get("mem") and installer.low_memory():
@@ -157,12 +177,18 @@ def tick():
  _save(p)
  gc.collect()
  ok = False
+ third = bool(p.get("third"))
+ said = load_settings._notice_n
  try:
-  if not _catalogue(): raise RuntimeError("the list of apps could not be read")
-  if item != "system" and item not in (installer._cached_apps or {}):
-   raise RuntimeError(item + " is not in the list of apps")
-  ok = installer.stage_install(item) and installer.commit_install(item) == "written"
-  if not ok: p["error"] = "Install of " + item + " stopped. The board's display said why."
+  if not third:
+   if not _catalogue(): raise RuntimeError("the list of apps could not be read")
+   if item != "system" and item not in (installer._cached_apps or {}):
+    raise RuntimeError(item + " is not in the list of apps")
+  ok = installer.stage_install(item, third) and installer.commit_install(item) == "written"
+  if not ok:
+   p["error"] = "Install of " + item + " stopped. The board's display said why."
+
+   if load_settings._notice_n != said and load_settings.notices: p["error"] = load_settings.notices[-1][1]
  except Exception as e:
   p["error"] = "Install of " + item + " stopped: " + type(e).__name__ + " " + str(e)
   try: installer._staged.pop(installer._key(item), None)
@@ -180,7 +206,7 @@ def tick():
   if not ok:
    p["failed"].extend(p["items"])
    p["items"] = []
-  else:
+  elif not p.get("page") or p.get("mem"):
    _save(p)
    load_settings.restart_pending = True
    return

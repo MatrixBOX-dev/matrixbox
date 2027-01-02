@@ -72,18 +72,26 @@ function _busyWait(url,btn){
             else done();
         }
         if(!inst){fetch(url,{method:"POST"}).then(after).catch(fail);return}
-        // Install in two steps: the download, then the write (the ring turns through both). A failed download is
-        // already shown on the display, so the page only goes back to the list.
-        fetch(url+sep+'phase=download',{method:"POST"}).then(function(r){return r.text()}).then(function(t){
-            // "restart": the board's memory was too full for a download. It restarts and installs by itself.
-            if(t==='restart'){w.remove();_waitInstall();return}
-            if(t!=='ready'){w.remove();if(window._pf)_pf();done();return}
-            // "written" only when every file was written. Otherwise (storage full, a file that could not
-            // be written) the board has said why: back to the list, and no question about a restart.
-            return fetch(url+sep+'phase=write',{method:"POST"}).then(function(r){return r.text()}).then(function(t){
-                if(t!=='written'){w.remove();if(window._pf)_pf();done();return}
-                after();
-            });
+        // One request: the board then downloads and writes by itself (lib/updater.py), also when this
+        // page is closed or the phone sleeps. The page only asks how far it is. The board does not
+        // answer while it works, so no answer means: ask again (about ten minutes long).
+        var lost=0;
+        function ask(){
+            var c=window.AbortController?new AbortController():null,t=setTimeout(function(){if(c)c.abort()},5000);
+            fetch('/system/update',c?{cache:'no-store',signal:c.signal}:{cache:'no-store'}).then(function(r){if(!r.ok||r.redirected)throw 0;return r.json()}).then(function(s){
+                clearTimeout(t);lost=0;
+                // "mem": the board's memory was too full for a download. It restarts and installs by itself.
+                if(s.mem){w.remove();_waitInstall();return}
+                if(s.busy){setTimeout(ask,2000);return}
+                if(s.failed.length){if(s.error)_toast(s.error,'error');done();return}
+                if(s.done.length)after();else done();
+            }).catch(function(){clearTimeout(t);if(++lost>=150)fail();else setTimeout(ask,2000)});
+        }
+        fetch(url+sep+'phase=start',{method:"POST"}).then(function(r){return r.text()}).then(function(t){
+            if(t==='started'){setTimeout(ask,2000);return}
+            if(t==='busy')_toast('The board is already installing something. Try again when it is done.','error');
+            else if(window._pf)_pf();
+            fail();
         }).catch(fail);
     }
     if(window._whenHome)_whenHome(act,fail,function(a){w.textContent='Closing '+a+'...'});else act('');}
