@@ -275,13 +275,13 @@ def close_setup():
     render_home_screen()
 
 def _menu(setup_first=False):
-    # The entries of the start page: the installed apps, "WiFi setup" and "Restart". The list is made
+    # The entries of the start page: the installed apps A-Z, "Restart" and "WiFi setup". The list is made
     # on first use (and again after an app was installed or removed, which empties it).
     # setup_first turns it so that "WiFi setup" is the entry shown.
     m = getattr(load_settings, "installed_apps_list", None)     # not there before first use
     if m is None: m = []
     if SETUP_ENTRY not in m:
-        m = [a for a in installed_apps() if a != "No apps found"] + [SETUP_ENTRY, RESTART_ENTRY]
+        m = [a for a in installed_apps() if a != "No apps found"] + [RESTART_ENTRY, SETUP_ENTRY]
         try:
             if sys.modules["app_settings"].has_phones(): m.append(UNPAIR_ENTRY)
         except Exception: pass
@@ -434,9 +434,9 @@ def installed_apps():
     return installed_apps if len(installed_apps) else ["No apps found"]
 
 def _menu_position(m):
-    # Where the entry shown (m[0]) is in the list as it was made: the apps, then "WiFi setup", then
-    # "Restart". The list is turned as the button steps through it, so "WiFi setup" tells how far.
-    try: return (len(m) - 2 - (UNPAIR_ENTRY in m) - m.index(SETUP_ENTRY)) % len(m)
+    # Where the entry shown (m[0]) is in the list as it was made: the apps, "Restart", "WiFi setup",
+    # then "Unpair all" if it is there. The list is turned as the button steps through it, so "WiFi setup" tells how far.
+    try: return (len(m) - 1 - (UNPAIR_ENTRY in m) - m.index(SETUP_ENTRY)) % len(m)
     except Exception: return 0
 
 def show_first_app():

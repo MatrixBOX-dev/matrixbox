@@ -41,7 +41,7 @@ def is_installed(name):
 
 
 def installed_apps():
-    """Names of the installed apps: those in /apps, then those still in the top folder."""
+    """Names of the installed apps, A-Z: those in /apps and those still in the top folder."""
     names = []
     for base in (APPS_DIR, "/"):
         try: entries = os.listdir(base)
@@ -49,7 +49,7 @@ def installed_apps():
         for name in entries:
             if name in names or not _valid_app_name(name): continue
             if _is_app(base.rstrip("/") + "/" + name): names.append(name)
-    return names
+    return sorted(names, key=lambda n: n.lower())     # (a folder lists them in no useful order)
 
 
 def make_dirs(path):
