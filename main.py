@@ -281,7 +281,7 @@ def _menu(setup_first=False):
  m = getattr(load_settings, "installed_apps_list", None)
  if m is None: m = []
  if SETUP_ENTRY not in m:
-  m = [a for a in installed_apps() if a != "No apps found"] + [SETUP_ENTRY, RESTART_ENTRY]
+  m = [a for a in installed_apps() if a != "No apps found"] + [RESTART_ENTRY, SETUP_ENTRY]
   try:
    if sys.modules["app_settings"].has_phones(): m.append(UNPAIR_ENTRY)
   except Exception: pass
@@ -436,7 +436,7 @@ def installed_apps():
 def _menu_position(m):
 
 
- try: return (len(m) - 2 - (UNPAIR_ENTRY in m) - m.index(SETUP_ENTRY)) % len(m)
+ try: return (len(m) - 1 - (UNPAIR_ENTRY in m) - m.index(SETUP_ENTRY)) % len(m)
  except Exception: return 0
 
 def show_first_app():
