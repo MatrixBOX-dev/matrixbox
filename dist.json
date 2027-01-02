@@ -22,7 +22,7 @@
   "lib/installer.py": 29437,
   "lib/js_code.py": 21482,
   "lib/load_screen.py": 16443,
-  "lib/load_settings.py": 5932,
+  "lib/load_settings.py": 5965,
   "lib/message.py": 5145,
   "lib/mxdraw.py": 3384,
   "lib/patches.py": 4598,
@@ -36,7 +36,7 @@
   "main.py": 15468,
   "safemode.py": 962,
   "system_prompt.md": 13646,
-  "v1.102": 36465
+  "v1.103": 36676
  },
- "source": "220dfa6cf359a15b215bc5104407743c3bc05922"
+ "source": "ea23344c59176533d26a6610963ee95aca3e8b81"
 }

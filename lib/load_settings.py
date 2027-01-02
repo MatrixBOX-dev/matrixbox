@@ -49,7 +49,7 @@ def installed_apps():
   for name in entries:
    if name in names or not _valid_app_name(name): continue
    if _is_app(base.rstrip("/") + "/" + name): names.append(name)
- return names
+ return sorted(names, key=lambda n: n.lower())
 
 
 def make_dirs(path):
