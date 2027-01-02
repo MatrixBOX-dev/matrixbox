@@ -157,6 +157,7 @@ def _leave_download():
 
 BATCH = 120000      # bytes of downloaded files kept in memory at a time (see _write)
 MEM_MIN = 65536     # bytes that must be free outside Python's own memory (see low_memory)
+TLS_MEM = 262144    # a TLS error with less than this free counts as too little memory (see _tls_short)
 LEFT_FILE = "/update_left.json"   # what a system update has not written yet (see _write and finish_update.py)
 
 
@@ -185,7 +186,22 @@ def low_memory():
         return True
     except Exception as e:
         print("memory check:", e)
+        return _tls_short(e)
     return False
+
+
+def _tls_short(e):
+    """True when a secure connection failed for lack of memory but did not say so. The TLS code
+    gives its own error numbers (-4096 and below), and a shortage shows as several of them: seen
+    were OSError -12288, -15104 and -10368. An X on 1.098 with 130 KB free ended its update with
+    -12288 that way instead of restarting. The same numbers can mean something else (a
+    certificate, say), so they only count when little memory is free."""
+    try:
+        import espidf
+        return isinstance(e, OSError) and bool(e.errno) and e.errno <= -4096 and espidf.heap_caps_get_free_size() < TLS_MEM
+    except Exception as x:
+        print("memory check:", x)
+        return False
 
 
 def _stop_install(app, app_path, short, why):
