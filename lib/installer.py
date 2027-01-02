@@ -133,7 +133,8 @@ def _bootstrapper_urls(app):
 # An install from the Apps page is two requests: the check (memory, file sizes, storage; nothing is
 # written) and the install itself (the files are downloaded and written a few at a time).
 # _staged keeps what the check found until the second request comes. The requests are still
-# called phase=download and phase=write, as the Apps page and the phone app send them.
+# called phase=download and phase=write, as the phone app sends them. Since 1.104 the Apps page
+# sends one request, and the board does both steps by itself (updater.start).
 _staged = {}
 
 

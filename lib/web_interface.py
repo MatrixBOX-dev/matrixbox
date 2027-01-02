@@ -858,9 +858,18 @@ def select_app():
 def webinterface_post(request):
     global settings
     print("POSTED! ", request.params)
-    # The Apps page installs in two requests: the download, then the write (see installer.py).
-    if "install" in request.params and request.params.get("phase") in ("download", "write"):
+    # The Apps page installs with one request (phase=start): the board does the rest by itself
+    # (updater.start) and the page asks GET /system/update how far it is. The two requests of
+    # before 1.104, the download and then the write (see installer.py), still work: the phone app
+    # and a page that was open during the update send them.
+    if "install" in request.params and request.params.get("phase") in ("start", "download", "write"):
         try:
+            if request.params["phase"] == "start":
+                import updater, wifi
+                if not wifi.radio.connected:
+                    load_settings.notify("The board has no WiFi: nothing was installed", "error")
+                    return (200, {}, "failed")
+                return (200, {}, updater.start(request.params["install"], request.params.get("third_party") == "1"))
             if request.params["phase"] == "download":
                 # Too little memory for a download (installer.low_memory): the board restarts and
                 # installs by itself; the page waits for it ("restart").
