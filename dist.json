@@ -1,6 +1,6 @@
 {
  "files": {
-  ".claude/CLAUDE.md": 1827,
+  ".claude/CLAUDE.md": 2246,
   "boot.py": 2894,
   "docs/local-api.md": 6325,
   "finish_update.py": 6694,
@@ -19,7 +19,7 @@
   "lib/font_large.py": 29275,
   "lib/font_mini.py": 8708,
   "lib/font_small.py": 15309,
-  "lib/installer.py": 29164,
+  "lib/installer.py": 29437,
   "lib/js_code.py": 21482,
   "lib/load_screen.py": 16443,
   "lib/load_settings.py": 5932,
@@ -34,10 +34,9 @@
   "lib/web_interface.py": 72061,
   "lib/wlan.py": 21196,
   "main.py": 15468,
-  "repository.txt": 575,
   "safemode.py": 962,
   "system_prompt.md": 13646,
-  "v1.101": 36260
+  "v1.102": 36465
  },
- "source": "2ffe41cb1eface705e12500a845c50302dcd9b82"
+ "source": "196b70342962c3b3ca4c5372372b8f96d1e4d7fe"
 }
